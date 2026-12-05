@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
+import { useAuth } from '../../../data/auth';
 import { NotificationsScreen } from '../../../features/profile/NotificationsScreen';
 
 export default function SettingsNotifications() {
   const router = useRouter();
-  return <NotificationsScreen onBack={() => router.back()} />;
+  const { session } = useAuth();
+  return <NotificationsScreen admin={session?.role === 'admin'} onBack={() => router.back()} />;
 }

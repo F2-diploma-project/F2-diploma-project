@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { ScreenHeader, SegmentTabs } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
+import type { MenuService, PosStatus } from '../../data/menu';
 import { initials, type Me, type ProfileService, type TodaySummary } from '../../data/profile';
 import { useTheme, type ThemePreference } from '../../theme';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
@@ -14,11 +15,16 @@ import { SettingsDivider, SettingsRow } from './SettingsRow';
 const ROLE_LABEL: Record<Me['staff']['role'], string> = { cashier: 'Касир', admin: 'Адміністратор' };
 const VERSION = appConfig.expo.version.split('.').slice(0, 2).join('.');
 
-type Load = { state: 'loading' } | { state: 'ready'; me: Me; today: TodaySummary } | { state: 'error' };
+type Load = { state: 'loading' } | { state: 'ready'; me: Me; today: TodaySummary | null; pos: PosStatus | null } | { state: 'error' };
 
 interface Props {
+  /** `admin` — «Налаштування» адміністратора: замість підсумку дня — каса й імпорт залишків. */
+  variant?: 'cashier' | 'admin';
   login: string;
   service: ProfileService;
+  posService?: Pick<MenuService, 'pos'>;
+  onPos?: () => void;
+  onImport?: () => void;
   onNotifications: () => void;
   onHelp: () => void;
   onSignOut: () => void;
@@ -40,8 +46,9 @@ function Metric({ icon, value, label }: { icon: IconName; value: number; label: 
   );
 }
 
-/** Профіль касира: хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід. */
-export function ProfileScreen({ login, service, onNotifications, onHelp, onSignOut }: Props) {
+/** Профіль касира (хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід) або «Налаштування» адміністратора. */
+export function ProfileScreen({ variant = 'cashier', login, service, posService, onPos, onImport, onNotifications, onHelp, onSignOut }: Props) {
+  const isAdmin = variant === 'admin';
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
@@ -50,14 +57,14 @@ export function ProfileScreen({ login, service, onNotifications, onHelp, onSignO
 
   useEffect(() => {
     let alive = true;
-    Promise.all([service.me(login), service.today()]).then(
-      ([me, today]) => alive && setLoad({ state: 'ready', me, today }),
+    Promise.all([service.me(login), isAdmin ? null : service.today(), isAdmin && posService ? posService.pos() : null]).then(
+      ([me, today, pos]) => alive && setLoad({ state: 'ready', me, today, pos }),
       () => alive && setLoad({ state: 'error' }),
     );
     return () => {
       alive = false;
     };
-  }, [service, login, reloadKey]);
+  }, [service, posService, isAdmin, login, reloadKey]);
 
   const card = { backgroundColor: c.card, borderRadius: t.radius.card };
   const themes: { value: ThemePreference; label: string }[] = [
@@ -94,7 +101,7 @@ export function ProfileScreen({ login, service, onNotifications, onHelp, onSignO
       </View>
     );
   } else {
-    const { me, today } = load;
+    const { me, today, pos } = load;
     top = (
       <>
         <View style={[card, styles.row, { padding: t.space.lg, gap: t.space.lg }]}>
@@ -112,6 +119,7 @@ export function ProfileScreen({ login, service, onNotifications, onHelp, onSignO
             </View>
           </View>
         </View>
+        {today ? (
         <View style={[card, { padding: t.space.lg, gap: t.space.md }]}>
           <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Сьогодні</Text>
           <View style={[styles.row, { gap: t.space.sm }]}>
@@ -119,13 +127,26 @@ export function ProfileScreen({ login, service, onNotifications, onHelp, onSignO
             <Metric icon="check_circle" value={today.redeemed_orders} label={`${plural(today.redeemed_orders, ['замовлення', 'замовлення', 'замовлень'])} видано`} />
           </View>
         </View>
+        ) : null}
+        {pos ? (
+          <View style={[card, { paddingVertical: t.space.xs }]}>
+            <SettingsRow icon="point_of_sale" title="Каса" subtitle={pos.connected ? `${pos.provider} · підключено` : 'Не підключено'} onPress={onPos} />
+            <SettingsDivider />
+            <SettingsRow
+              icon="sync"
+              title="Імпорт залишків"
+              subtitle={pos.connected && pos.import_time ? `Щодня о ${pos.import_time}${pos.import_before_close_min === 60 ? ', за годину до закриття' : ''}` : 'Після підключення каси'}
+              onPress={pos.connected ? onImport : undefined}
+            />
+          </View>
+        ) : null}
       </>
     );
   }
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
-      <ScreenHeader title="Профіль" />
+      <ScreenHeader title={isAdmin ? 'Налаштування' : 'Профіль'} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset, gap: t.space.md }}>
         {top}
         <View style={[card, { paddingVertical: t.space.xs }]}>
@@ -139,9 +160,9 @@ export function ProfileScreen({ login, service, onNotifications, onHelp, onSignO
             <SegmentTabs items={themes} value={t.preference} onChange={t.setPreference} />
           </View>
           <SettingsDivider />
-          <SettingsRow icon="notifications" title="Сповіщення" subtitle="Нові замовлення й готові чернетки" onPress={onNotifications} />
+          <SettingsRow icon="notifications" title="Сповіщення" subtitle={isAdmin ? 'Замовлення, чернетки й помилки каси' : 'Нові замовлення й готові чернетки'} onPress={onNotifications} />
           <SettingsDivider />
-          <SettingsRow icon="help" title="Допомога" subtitle="Як публікувати лоти й видавати замовлення" onPress={onHelp} />
+          <SettingsRow icon="help" title="Допомога" subtitle={isAdmin ? undefined : 'Як публікувати лоти й видавати замовлення'} onPress={onHelp} />
         </View>
         <View style={[card, { paddingVertical: t.space.xs }]}>
           <SettingsRow icon="logout" title="Вийти" tone="error" onPress={onSignOut} />

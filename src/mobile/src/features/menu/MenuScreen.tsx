@@ -1,0 +1,131 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Icon } from '../../components/icons/Icon';
+import { useBottomNavInset } from '../../components/ui/BottomNav';
+import { Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
+import type { Category, MenuItem, MenuService, PosStatus } from '../../data/menu';
+import { useTheme } from '../../theme';
+import { MenuItemCard } from './MenuItemCard';
+
+type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; items: MenuItem[]; categories: Category[]; pos: PosStatus };
+
+export interface MenuScreenProps {
+  service: MenuService;
+  onOpenItem: (id: string) => void;
+  onAddManual: () => void;
+  onConnectPos: () => void;
+  onSearch?: () => void;
+}
+
+const ALL = 'all';
+
+/** «Меню» адміністратора: фільтри-категорії закріплені під шапкою, прокручується лише список. */
+export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos, onSearch }: MenuScreenProps) {
+  const t = useTheme();
+  const c = t.colors;
+  const bottomInset = useBottomNavInset();
+  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [category, setCategory] = useState(ALL);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    // Список беремо цілком (як `GET /menu-items` без фільтра) і фільтруємо на місці — перемикання категорій без очікування.
+    Promise.all([service.list(), service.categories(), service.pos()]).then(
+      ([items, categories, pos]) => alive && setLoad({ state: 'ready', items, categories, pos }),
+      () => alive && setLoad({ state: 'error' }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [service, reloadKey]);
+
+  const visible = useMemo(() => (load.state === 'ready' ? load.items.filter((i) => category === ALL || i.category_id === category) : []), [load, category]);
+
+  const addButton = (
+    <Button mode="outlined" icon={({ color }) => <Icon name="add" color={color} size={18} />} onPress={onAddManual} accessibilityLabel="Додати позицію вручну" style={{ borderRadius: t.radius.full, borderColor: c.outline }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
+      Додати позицію вручну
+    </Button>
+  );
+
+  let body: React.ReactNode;
+  if (load.state === 'loading') {
+    body = (
+      <View style={styles.center}>
+        <ActivityIndicator color={c.primary} size="large" />
+        <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Завантажуємо меню…</Text>
+      </View>
+    );
+  } else if (load.state === 'error') {
+    body = (
+      <View style={styles.center}>
+        <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося завантажити меню. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
+      </View>
+    );
+  } else if (load.items.length === 0) {
+    body = (
+      <View style={styles.center}>
+        <EmptyState
+          icon="point_of_sale"
+          title="Меню ще порожнє"
+          text={load.pos.connected ? `Позиції з каси ${load.pos.provider ?? ''} зʼявляться після найближчого імпорту. Або додайте їх вручну.` : 'Підключіть касу Poster або Syrve — меню й залишки підтягнуться самі. Або додайте позиції вручну.'}
+          actions={
+            <>
+              {!load.pos.connected ? (
+                <Button mode="contained" icon={({ color }) => <Icon name="link" color={color} size={18} />} onPress={onConnectPos} accessibilityLabel="Підключити касу" style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
+                  Підключити касу
+                </Button>
+              ) : null}
+              {addButton}
+            </>
+          }
+        />
+      </View>
+    );
+  } else {
+    const pos = load.pos;
+    body = (
+      <>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBar} contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }} accessibilityRole="radiogroup">
+          <FilterChip role="radio" label="Усе" selected={category === ALL} onPress={() => setCategory(ALL)} />
+          {load.categories.map((cat) => (
+            <FilterChip key={cat.id} role="radio" label={cat.name} selected={category === cat.id} onPress={() => setCategory(cat.id)} />
+          ))}
+        </ScrollView>
+        <FlatList
+          data={visible}
+          keyExtractor={(i) => i.id}
+          renderItem={({ item }) => <MenuItemCard item={item} onPress={() => onOpenItem(item.id)} />}
+          ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
+          ListHeaderComponent={
+            pos.connected ? (
+              <View style={{ marginBottom: t.space.sm }}>
+                <Banner kind="info" icon="point_of_sale" text={`Меню й залишки підтягуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
+              </View>
+            ) : undefined
+          }
+          ListEmptyComponent={<Text style={[t.type.bodyMedium, styles.empty, { color: c.onSurfaceVariant, padding: t.space.xl }]}>У цій категорії ще немає позицій.</Text>}
+          ListFooterComponent={<View style={{ marginTop: t.space.sm }}>{addButton}</View>}
+          contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset }}
+        />
+      </>
+    );
+  }
+
+  const hasItems = load.state === 'ready' && load.items.length > 0;
+  return (
+    <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
+      <ScreenHeader title="Меню" action={hasItems ? { icon: 'search', label: 'Пошук у меню', onPress: () => onSearch?.() } : undefined} />
+      {body}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
+  chipsBar: { flexGrow: 0 },
+  empty: { textAlign: 'center' },
+});

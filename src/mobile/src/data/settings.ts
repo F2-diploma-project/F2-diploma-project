@@ -10,9 +10,11 @@ export interface NotificationPrefs {
   orders: boolean;
   /** Готові чернетки з фото — коли розпізнавання завершилось. */
   drafts: boolean;
+  /** Помилки імпорту з каси — лише для адміністратора. */
+  importErrors: boolean;
 }
 
-export const DEFAULT_NOTIFICATIONS: NotificationPrefs = { orders: true, drafts: true };
+export const DEFAULT_NOTIFICATIONS: NotificationPrefs = { orders: true, drafts: true, importErrors: true };
 
 const THEMES: ThemePreference[] = ['light', 'dark', 'system'];
 
@@ -43,6 +45,7 @@ export async function loadNotificationPrefs(): Promise<NotificationPrefs> {
     return {
       orders: typeof p.orders === 'boolean' ? p.orders : DEFAULT_NOTIFICATIONS.orders,
       drafts: typeof p.drafts === 'boolean' ? p.drafts : DEFAULT_NOTIFICATIONS.drafts,
+      importErrors: typeof p.importErrors === 'boolean' ? p.importErrors : DEFAULT_NOTIFICATIONS.importErrors,
     };
   } catch {
     return DEFAULT_NOTIFICATIONS;
