@@ -12,7 +12,7 @@ export default function Login() {
       service={authService}
       onSignedIn={(s) => {
         signIn(s);
-        // Екрани адміністратора — наступним кроком; поки обидві ролі потрапляють на лоти.
+        // Обидві ролі починають з «Лотів»; набір вкладок залежить від ролі.
         router.replace('/lots');
       }}
     />

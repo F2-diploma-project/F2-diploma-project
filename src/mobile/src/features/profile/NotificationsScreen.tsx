@@ -7,13 +7,14 @@ import { DEFAULT_NOTIFICATIONS, loadNotificationPrefs, saveNotificationPrefs, ty
 import { useTheme } from '../../theme';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
 
-const ROWS: { key: keyof NotificationPrefs; title: string; subtitle: string; icon: 'shopping_bag' | 'photo_camera' }[] = [
+const ROWS: { key: keyof NotificationPrefs; title: string; subtitle: string; icon: 'shopping_bag' | 'photo_camera' | 'point_of_sale'; adminOnly?: boolean }[] = [
   { key: 'orders', title: 'Нові замовлення', subtitle: 'Звук і сповіщення, коли покупець оплатив лот', icon: 'shopping_bag' },
   { key: 'drafts', title: 'Готові чернетки з фото', subtitle: 'Коли розпізнавання вітрини завершилось', icon: 'photo_camera' },
+  { key: 'importErrors', title: 'Помилки імпорту з каси', subtitle: 'Коли залишки з каси не вдалося завантажити', icon: 'point_of_sale', adminOnly: true },
 ];
 
-/** Налаштування сповіщень (лише вибір; самі пуш-сповіщення з'являться разом із бекендом). */
-export function NotificationsScreen({ onBack }: { onBack: () => void }) {
+/** Налаштування сповіщень (лише вибір; самі пуш-сповіщення з'являться разом із бекендом). Адміністратор бачить ще помилки імпорту з каси. */
+export function NotificationsScreen({ onBack, admin = false }: { onBack: () => void; admin?: boolean }) {
   const t = useTheme();
   const c = t.colors;
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATIONS);
@@ -37,7 +38,7 @@ export function NotificationsScreen({ onBack }: { onBack: () => void }) {
       <TopBar title="Сповіщення" onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: t.space.sm, gap: t.space.md }}>
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, paddingVertical: t.space.xs }}>
-          {ROWS.map((r, i) => (
+          {ROWS.filter((r) => admin || !r.adminOnly).map((r, i) => (
             <View key={r.key}>
               {i > 0 ? <SettingsDivider /> : null}
               <SettingsRow

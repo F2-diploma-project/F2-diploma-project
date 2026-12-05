@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { useTheme } from '../../theme';
@@ -5,8 +6,8 @@ import { Icon, type IconName } from '../icons/Icon';
 
 const PHOTOS = [require('../../../assets/photos/croissant_b.jpg'), require('../../../assets/photos/coffee.jpg')];
 
-/** Порожній стан з ілюстрацією: коло з іконкою між двома фото страв. */
-export function EmptyState({ icon, title, text, actionLabel, onAction, tone = 'primary' }: { icon: IconName; title: string; text: string; actionLabel?: string; onAction?: () => void; tone?: 'primary' | 'error' }) {
+/** Порожній стан з ілюстрацією: коло з іконкою між двома фото страв. `actions` — власні дії під текстом (проміжок 24). */
+export function EmptyState({ icon, title, text, actionLabel, onAction, actions, tone = 'primary' }: { icon: IconName; title: string; text: string; actionLabel?: string; onAction?: () => void; actions?: ReactNode; tone?: 'primary' | 'error' }) {
   const t = useTheme();
   const c = t.colors;
   const circleBg = tone === 'error' ? c.errorContainer : c.primaryContainer;
@@ -27,6 +28,7 @@ export function EmptyState({ icon, title, text, actionLabel, onAction, tone = 'p
           {actionLabel}
         </Button>
       ) : null}
+      {actions ? <View style={[styles.actions, { marginTop: t.space.xl - t.space.md, gap: t.space.md }]}>{actions}</View> : null}
     </View>
   );
 }
@@ -39,4 +41,5 @@ const styles = StyleSheet.create({
   right: { right: 0, transform: [{ rotate: '8deg' }] },
   circle: { position: 'absolute', left: 52, top: 12, width: 72, height: 72, borderRadius: 36, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
+  actions: { alignSelf: 'stretch' },
 });

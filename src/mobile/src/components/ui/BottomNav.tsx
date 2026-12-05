@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
@@ -16,10 +16,18 @@ function useNavBottom() {
   return Math.max(insets.bottom, 12) + 12;
 }
 
-/** Скільки місця знизу займає навігація разом із проміжком 12 над нею — для головної дії над навігацією. */
+/** Чи стоїть кнопка камери над навігацією (адміністратор: 5 пунктів, поруч не влазить). */
+const FabAboveContext = createContext(false);
+export const BottomNavFabAbove = FabAboveContext.Provider;
+
+/**
+ * Скільки місця знизу займають навігація (і кнопка камери над нею в адміністратора) разом із проміжком 12 —
+ * щоб останній рядок списку зупинявся над ними.
+ */
 export function useBottomNavInset() {
   const t = useTheme();
-  return useNavBottom() + t.size.navHeight + t.space.md;
+  const fabAbove = useContext(FabAboveContext);
+  return useNavBottom() + t.size.navHeight + t.space.md + (fabAbove ? t.size.navHeight + t.space.md : 0);
 }
 
 /** Тінь «F2/Тінь м’яка» (y 8, розмиття 28, 8 %) — навігація й кнопка біля неї. */
@@ -31,14 +39,21 @@ export const SOFT_SHADOW = {
   elevation: 6,
 } as const;
 
-/** Висяча нижня навігація (варіант B): рівні пункти, активний залитий капсулою; `accessory` — кнопка праворуч у тому ж ряду. */
-export function BottomNav({ items, active, onPress, accessory }: { items: NavItem[]; active: string; onPress: (key: string) => void; accessory?: ReactNode }) {
+/**
+ * Висяча нижня навігація (варіант B): рівні пункти, активний залитий капсулою.
+ * `accessory` — кнопка камери: праворуч у тому ж ряду (касир) або над навігацією біля правого краю (`accessoryAbove`, адміністратор).
+ */
+export function BottomNav({ items, active, onPress, accessory, accessoryAbove = false }: { items: NavItem[]; active: string; onPress: (key: string) => void; accessory?: ReactNode; accessoryAbove?: boolean }) {
   const t = useTheme();
   const c = t.colors;
   const bottom = useNavBottom();
   const width = items.length <= 3 ? 264 : 388;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
+      {accessoryAbove && accessory ? (
+        // Відступ справа 16 від краю екрана (обгортка вже відступає на 12), 12 — до навігації.
+        <View testID="camera-fab-above" pointerEvents="box-none" style={[styles.above, { paddingRight: t.space.lg - 12, marginBottom: t.space.md }]}>{accessory}</View>
+      ) : null}
       <View testID="bottom-nav-row" pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
       <View accessibilityRole="tablist" style={[styles.bar, SOFT_SHADOW, { width, maxWidth: '100%', backgroundColor: c.card, borderRadius: t.radius.full, padding: 6 }]}>
         {items.map((item) => {
@@ -59,7 +74,7 @@ export function BottomNav({ items, active, onPress, accessory }: { items: NavIte
           );
         })}
       </View>
-      {accessory}
+      {accessoryAbove ? null : accessory}
       </View>
     </View>
   );
@@ -68,5 +83,6 @@ export function BottomNav({ items, active, onPress, accessory }: { items: NavIte
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   bar: { flexDirection: 'row' },
+  above: { alignSelf: 'stretch', alignItems: 'flex-end' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 2, gap: 2 },
 });

@@ -1,0 +1,77 @@
+import { render, screen, userEvent } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import type { AnalyticsService } from '../../../data/analytics';
+import { createMockBackend } from '../../../data/mockStore';
+import { ThemeProvider } from '../../../theme';
+import { AnalyticsScreen } from '../AnalyticsScreen';
+
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
+
+const wrap = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
+// Пʼятниця, 4 грудня 2026 року, 20:05.
+const now = () => new Date('2026-12-04T20:05:00');
+const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMockBackend({ delayMs: 0, now, ...opts }).analytics;
+
+describe('Аналітика', () => {
+  it('7 днів: відновлений дохід, врятовані товари й порівняння з минулим тижнем', async () => {
+    await wrap(<AnalyticsScreen service={service()} now={now} />);
+    expect(await screen.findByText('12 300 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('182 шт')).toBeOnTheScreen();
+    expect(screen.getByText('+18 % до минулого тижня')).toBeOnTheScreen();
+    expect(screen.getByText(/^\+\d+ шт до минулого тижня$/)).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: '7 днів' })).toBeSelected();
+  });
+
+  it('графік за тиждень: сім днів, найкращий день, значення в тисячах', async () => {
+    await wrap(<AnalyticsScreen service={service()} now={now} />);
+    expect(await screen.findByText('Продажі за тиждень, ₴')).toBeOnTheScreen();
+    for (const day of ['Сб', 'Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт']) expect(screen.getByText(day)).toBeOnTheScreen();
+    expect(screen.getByText('2,6')).toBeOnTheScreen();
+    expect(screen.getByText('Значення в тисячах гривень. Найкращий день — п’ятниця.')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Продажі за тиждень: .*Пт 2,6 тис\. ₴/)).toBeOnTheScreen();
+  });
+
+  it('перемикач на 30 днів', async () => {
+    const user = userEvent.setup();
+    await wrap(<AnalyticsScreen service={service()} now={now} />);
+    await screen.findByText('Продажі за тиждень, ₴');
+    await user.press(screen.getByRole('tab', { name: '30 днів' }));
+    expect(await screen.findByText('Продажі за 30 днів, ₴')).toBeOnTheScreen();
+    expect(screen.getAllByText(/до попередніх 30 днів$/)).toHaveLength(2);
+    expect(screen.getByRole('tab', { name: '30 днів' })).toBeSelected();
+  });
+
+  it('час оновлення', async () => {
+    await wrap(<AnalyticsScreen service={service()} now={now} />);
+    expect(await screen.findByText('Оновлено сьогодні о 20:05')).toBeOnTheScreen();
+  });
+
+  it('ще немає продажів — порожній стан без перемикача', async () => {
+    await wrap(<AnalyticsScreen service={service({ sales: 'none' })} now={now} />);
+    expect(await screen.findByRole('header', { name: 'Ще немає продажів' })).toBeOnTheScreen();
+    expect(screen.getByText('Показники з’являться після першого виданого замовлення.')).toBeOnTheScreen();
+    expect(screen.queryByRole('tab', { name: '7 днів' })).toBeNull();
+  });
+
+  it('не вдалося оновити — банер і збережені дані', async () => {
+    const real = service();
+    let broken = false;
+    const flaky: AnalyticsService = {
+      summary: (p) => (broken ? Promise.reject(new Error('NETWORK')) : real.summary(p)),
+      salesTrend: (f, t) => (broken ? Promise.reject(new Error('NETWORK')) : real.salesTrend(f, t)),
+    };
+    const user = userEvent.setup();
+    await wrap(<AnalyticsScreen service={flaky} now={now} />);
+    await screen.findByText('12 300 ₴');
+    broken = true;
+    await user.press(screen.getByRole('button', { name: 'Оновити' }));
+    expect(await screen.findByText('Не вдалося оновити дані. Показуємо збережені о 20:05.')).toBeOnTheScreen();
+    expect(screen.getByText('12 300 ₴')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Оновлено/)).toBeNull();
+  });
+
+  it('немає зв’язку з першого разу — повтор', async () => {
+    await wrap(<AnalyticsScreen service={service({ fail: true })} now={now} />);
+    expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
+  });
+});
