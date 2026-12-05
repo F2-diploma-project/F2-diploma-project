@@ -11,6 +11,33 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    # The e2e tests run migrations into their own schema and need real PostgreSQL and Redis.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: b2b
+          POSTGRES_PASSWORD: b2b
+          POSTGRES_DB: b2b
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U b2b -d b2b"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://b2b:b2b@localhost:5432/b2b
+      REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: src/backend

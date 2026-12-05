@@ -43,8 +43,20 @@ docker compose up -d --wait
 Серверна частина, з `src/backend/`:
 
 ```bash
-npm ci && cp .env.example .env && npm run start:dev
+npm ci && cp .env.example .env && npm run build
+npm run keys:generate   # вставити обидва рядки JWT_* у .env; там же задати SEED_PASSWORD
+npm run migrate         # створює схему b2b і таблиці з файлів migrations/
+npm run seed:dev        # тестовий заклад «Пекарня «Жито»»: admin.maria, cashier.olena
+npm run start:dev
 ```
+
+Перший адміністратор справжнього закладу створюється командою (пароль вводиться в терміналі й не показується):
+
+```bash
+npm run admin:create -- --login admin.taras --name "Тарас Бойко" --venue-name "Кав'ярня «Зерно»" --venue-address "вул. Січових Стрільців, 5, Львів" --lat 49.84 --lng 24.03
+```
+
+Тести бекенду (`npm test`) потребують запущених PostgreSQL і Redis: міграції застосовуються в окрему схему `b2b_test`, а Redis використовує базу 15.
 
 Мобільний застосунок, з `src/mobile/`:
 
