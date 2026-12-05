@@ -1,4 +1,3 @@
-import { generateKeyPairSync } from 'node:crypto';
 import { INestApplication, ModuleMetadata } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Redis } from 'ioredis';
@@ -48,13 +47,8 @@ export interface TokenPairBody {
 }
 
 export async function createTestApp(extraImports: ModuleMetadata['imports'] = []): Promise<TestApp> {
-  const { privateKey, publicKey } = generateKeyPairSync('rsa', {
-    modulusLength: 2048,
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-  });
-  process.env.JWT_PRIVATE_KEY = privateKey;
-  process.env.JWT_PUBLIC_KEY = publicKey;
+  // Test keys are set by test/support/setup-env.ts before the app module is imported.
+  const privateKey = process.env.JWT_PRIVATE_KEY ?? '';
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, ...extraImports] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
