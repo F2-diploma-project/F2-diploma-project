@@ -4,6 +4,7 @@ import type { AuthenticatedUser, Role } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
+import { LotsService } from '../lots/lots.service';
 
 export interface MeResponse {
   staff: { id: string; login: string; display_name: string; role: Role };
@@ -27,7 +28,10 @@ interface MeRow {
 @Controller('v1/venue/me')
 @Roles('admin', 'cashier')
 export class MeController {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly lots: LotsService,
+  ) {}
 
   @Get()
   async getMe(@CurrentUser() user: AuthenticatedUser): Promise<MeResponse> {
@@ -55,8 +59,8 @@ export class MeController {
     );
     const row = result.rows[0];
     if (!row) throw ApiError.unauthorized();
-    // Lots and redemptions are not stored yet; the counters will query lot_status_history
-    // and redemption_log once those tables exist.
-    return { date: row.today, published_lots: 0, redeemed_orders: 0 };
+    const publishedLots = await this.lots.countPublishedToday(user.venueId, user.userId);
+    // Orders and redemptions are not stored yet; redeemed_orders will count redemption_log rows then.
+    return { date: row.today, published_lots: publishedLots, redeemed_orders: 0 };
   }
 }

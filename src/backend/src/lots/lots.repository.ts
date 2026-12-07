@@ -1,0 +1,318 @@
+import { Pool, PoolClient } from 'pg';
+
+export const LOT_STATUSES = ['draft', 'active', 'sold_out', 'withdrawn'] as const;
+export type LotStatus = (typeof LOT_STATUSES)[number];
+
+type Db = Pool | PoolClient;
+
+export interface BundleItem {
+  name: string;
+  quantity: number;
+}
+
+/** A position in a list ordered by (updated_at, id); `at` keeps the microseconds of updated_at. */
+export interface LotPosition {
+  at: string;
+  id: string;
+}
+
+export interface LotRecord {
+  id: string;
+  venueId: string;
+  menuItemId: string | null;
+  name: string;
+  description: string | null;
+  basePriceMinor: number;
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  allergens: string[];
+  isBundle: boolean;
+  bundleItems: BundleItem[];
+  status: LotStatus;
+  version: number;
+  publishedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  position: LotPosition;
+}
+
+export interface FeedVenue {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface FeedLotRecord extends LotRecord {
+  venue: FeedVenue;
+}
+
+export interface NewLot {
+  venueId: string;
+  menuItemId: string | null;
+  name: string;
+  description: string | null;
+  basePriceMinor: number;
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  allergens: string[];
+  bundleItems: BundleItem[];
+}
+
+export interface LotFields {
+  name: string;
+  description: string | null;
+  basePriceMinor: number;
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  allergens: string[];
+  status: LotStatus;
+}
+
+interface LotRow {
+  id: string;
+  venue_id: string;
+  menu_item_id: string | null;
+  name: string;
+  description: string | null;
+  base_price_minor: number;
+  quantity: number;
+  pickup_from: Date;
+  pickup_to: Date;
+  allergens: string[];
+  is_bundle: boolean;
+  bundle_items: BundleItem[];
+  status: LotStatus;
+  version: number;
+  published_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  position_at: string;
+}
+
+interface FeedLotRow extends LotRow {
+  venue_name: string;
+  venue_address: string;
+  venue_latitude: string;
+  venue_longitude: string;
+}
+
+const LOT_COLUMNS = `
+  l.id, l.venue_id, l.menu_item_id, l.name, l.description, l.base_price_minor, l.quantity,
+  l.pickup_from, l.pickup_to, l.allergens, l.is_bundle, l.status, l.version, l.published_at,
+  l.created_at, l.updated_at,
+  to_char(l.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at,
+  COALESCE(
+    (SELECT json_agg(json_build_object('name', b.name, 'quantity', b.quantity) ORDER BY b.position)
+     FROM lot_bundle_items b WHERE b.lot_id = l.id),
+    '[]'::json
+  ) AS bundle_items`;
+
+const FEED_COLUMNS = `${LOT_COLUMNS},
+  v.name AS venue_name, v.address AS venue_address,
+  v.latitude AS venue_latitude, v.longitude AS venue_longitude`;
+
+// Fixed SQL text: queries never receive interpolated strings (design doc, section 2.8).
+const SELECT_IN_VENUE_FOR_UPDATE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2 FOR UPDATE OF l`;
+const SELECT_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2`;
+const LIST_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l
+       WHERE l.venue_id = $1
+         AND ($2::lot_status IS NULL OR l.status = $2::lot_status)
+         AND ($3::timestamptz IS NULL OR (l.updated_at, l.id) < ($3::timestamptz, $4::uuid))
+       ORDER BY l.updated_at DESC, l.id DESC
+       LIMIT $5`;
+const FEED_PAGE = `SELECT ${FEED_COLUMNS} FROM lots l JOIN venues v ON v.id = l.venue_id
+       WHERE l.status <> 'draft'
+         AND ($1::timestamptz IS NOT NULL OR l.status = 'active')
+         AND ($1::timestamptz IS NULL OR l.updated_at > $1::timestamptz)
+         AND ($2::timestamptz IS NULL OR (l.updated_at, l.id) > ($2::timestamptz, $3::uuid))
+       ORDER BY l.updated_at, l.id
+       LIMIT $4`;
+const FIND_PUBLISHED = `SELECT ${FEED_COLUMNS} FROM lots l JOIN venues v ON v.id = l.venue_id
+       WHERE l.id = $1 AND l.status <> 'draft'`;
+
+function toRecord(row: LotRow): LotRecord {
+  return {
+    id: row.id,
+    venueId: row.venue_id,
+    menuItemId: row.menu_item_id,
+    name: row.name,
+    description: row.description,
+    basePriceMinor: row.base_price_minor,
+    quantity: row.quantity,
+    pickupFrom: row.pickup_from,
+    pickupTo: row.pickup_to,
+    allergens: row.allergens,
+    isBundle: row.is_bundle,
+    bundleItems: row.bundle_items,
+    status: row.status,
+    version: row.version,
+    publishedAt: row.published_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    position: { at: row.position_at, id: row.id },
+  };
+}
+
+function toFeedRecord(row: FeedLotRow): FeedLotRecord {
+  return {
+    ...toRecord(row),
+    venue: {
+      id: row.venue_id,
+      name: row.venue_name,
+      address: row.venue_address,
+      latitude: Number(row.venue_latitude),
+      longitude: Number(row.venue_longitude),
+    },
+  };
+}
+
+/** SQL of the `lots` module (the only writer of lots, lot_bundle_items and lot_status_history). */
+export const lotsRepository = {
+  async insert(client: PoolClient, lot: NewLot): Promise<string> {
+    const result = await client.query<{ id: string }>(
+      `INSERT INTO lots (venue_id, menu_item_id, name, description, base_price_minor, quantity,
+                         pickup_from, pickup_to, allergens, is_bundle)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [
+        lot.venueId,
+        lot.menuItemId,
+        lot.name,
+        lot.description,
+        lot.basePriceMinor,
+        lot.quantity,
+        lot.pickupFrom,
+        lot.pickupTo,
+        lot.allergens,
+        lot.bundleItems.length > 0,
+      ],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Lot was not inserted');
+    for (const [index, item] of lot.bundleItems.entries()) {
+      await client.query('INSERT INTO lot_bundle_items (lot_id, position, name, quantity) VALUES ($1, $2, $3, $4)', [
+        row.id,
+        index + 1,
+        item.name,
+        item.quantity,
+      ]);
+    }
+    return row.id;
+  },
+
+  /** A lot of the venue; `forUpdate` locks the row until the end of the transaction. */
+  async findInVenue(db: Db, venueId: string, lotId: string, forUpdate = false): Promise<LotRecord | null> {
+    const result = await db.query<LotRow>(
+      forUpdate
+        ? SELECT_IN_VENUE_FOR_UPDATE
+        : SELECT_IN_VENUE,
+      [venueId, lotId],
+    );
+    const row = result.rows[0];
+    return row ? toRecord(row) : null;
+  },
+
+  /** Venue lots, newest change first, after `after` in that order. */
+  async listInVenue(
+    db: Db,
+    venueId: string,
+    status: LotStatus | null,
+    after: LotPosition | null,
+    limit: number,
+  ): Promise<LotRecord[]> {
+    const result = await db.query<LotRow>(
+      LIST_IN_VENUE,
+      [venueId, status, after?.at ?? null, after?.id ?? null, limit],
+    );
+    return result.rows.map(toRecord);
+  },
+
+  /** Writes every editable field and the status, and increments the version (updated_at is set by trigger). */
+  async update(client: PoolClient, lotId: string, fields: LotFields, publish: boolean): Promise<void> {
+    await client.query(
+      `UPDATE lots SET name = $2, description = $3, base_price_minor = $4, quantity = $5,
+                       pickup_from = $6, pickup_to = $7, allergens = $8, status = $9,
+                       published_at = CASE WHEN $10::boolean THEN clock_timestamp() ELSE published_at END,
+                       version = version + 1
+       WHERE id = $1`,
+      [
+        lotId,
+        fields.name,
+        fields.description,
+        fields.basePriceMinor,
+        fields.quantity,
+        fields.pickupFrom,
+        fields.pickupTo,
+        fields.allergens,
+        fields.status,
+        publish,
+      ],
+    );
+  },
+
+  async insertStatusChange(
+    client: PoolClient,
+    lotId: string,
+    from: LotStatus | null,
+    to: LotStatus,
+    changedBy: string | null,
+  ): Promise<void> {
+    await client.query(
+      'INSERT INTO lot_status_history (lot_id, from_status, to_status, changed_by) VALUES ($1, $2, $3, $4)',
+      [lotId, from, to, changedBy],
+    );
+  },
+
+  /** Lots published (draft → active) by the employee during the venue's current calendar day. */
+  async countPublishedToday(db: Db, venueId: string, userId: string): Promise<number> {
+    const result = await db.query<{ count: string }>(
+      `SELECT count(*) AS count
+       FROM lot_status_history h
+       JOIN lots l ON l.id = h.lot_id
+       JOIN venues v ON v.id = l.venue_id
+       WHERE l.venue_id = $1 AND h.changed_by = $2
+         AND h.from_status = 'draft' AND h.to_status = 'active'
+         AND h.changed_at >= date_trunc('day', now() AT TIME ZONE v.timezone) AT TIME ZONE v.timezone
+         AND h.changed_at < (date_trunc('day', now() AT TIME ZONE v.timezone) + interval '1 day') AT TIME ZONE v.timezone`,
+      [venueId, userId],
+    );
+    return Number(result.rows[0]?.count ?? 0);
+  },
+
+  /**
+   * One feed page, oldest change first. Without `since` only active lots are listed (first sync);
+   * with it, every lot that is not a draft and changed strictly after `since`.
+   */
+  async feedPage(db: Db, since: string | null, after: LotPosition | null, limit: number): Promise<FeedLotRecord[]> {
+    const result = await db.query<FeedLotRow>(
+      FEED_PAGE,
+      [since, after?.at ?? null, after?.id ?? null, limit],
+    );
+    return result.rows.map(toFeedRecord);
+  },
+
+  /** A lot visible to the B2C module (any venue, never a draft). */
+  async findPublished(db: Db, lotId: string): Promise<FeedLotRecord | null> {
+    const result = await db.query<FeedLotRow>(
+      FIND_PUBLISHED,
+      [lotId],
+    );
+    const row = result.rows[0];
+    return row ? toFeedRecord(row) : null;
+  },
+
+  /** Database clock minus 5 s (contract: a lot committed slightly late lands in the next poll). */
+  async feedServerTime(db: Db): Promise<string> {
+    const result = await db.query<{ server_time: string }>(
+      `SELECT to_char((clock_timestamp() - interval '5 seconds') AT TIME ZONE 'UTC',
+                      'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS server_time`,
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Server time was not read');
+    return row.server_time;
+  },
+};
