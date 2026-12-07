@@ -19,12 +19,12 @@ describe('Екран «Лоти» касира', () => {
     expect(screen.queryByText('Сирник із родзинками')).toBeNull();
   });
 
-  it('головна дія стоїть над нижньою навігацією з урахуванням безпечної зони (iPhone)', async () => {
+  it('головна дія стоїть над нижньою навігацією 24 від низу екрана (iPhone)', async () => {
     const metrics = { frame: { x: 0, y: 0, width: 402, height: 874 }, insets: { top: 62, left: 0, right: 0, bottom: 34 } };
     await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><LotsScreen service={createMockLotsService({ delayMs: 0 })} /></ThemeProvider></SafeAreaProvider>);
     await screen.findByText('Круасан з мигдалем');
-    // навігація: 34 + 12 знизу, висота 70; між нею й кнопкою 12
-    expect(StyleSheet.flatten(screen.getByTestId('lots-footer').props.style).bottom).toBe(34 + 12 + 70 + 12);
+    // навігація: 24 знизу (дизайн-система), висота 70; між нею й кнопкою 12
+    expect(StyleSheet.flatten(screen.getByTestId('lots-footer').props.style).bottom).toBe(24 + 70 + 12);
   });
 
   it('кількість у вкладках', async () => {

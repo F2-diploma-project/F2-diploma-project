@@ -10,6 +10,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Details:** On sign-out the app tells the server, which cancels this login's keys, so a copied key from that phone no longer works. Other phones of the same employee stay signed in. If there is no internet, the app still signs out on the phone after at most 5 seconds. The server always answers "done", so it never reveals whether a session existed.
 **Technical details:** One new public endpoint `POST /v1/auth/logout` in docs/api/openapi.yaml (takes the refresh token, revokes its whole token chain, always 204). The mobile app calls it from sign-out with a short timeout. No database, schema, dependency or deployment changes; the B2C contract is unchanged.
 
+### Add staff management and manual draft lots to the mobile app — 08:15 UTC
+
+**Summary:** Admins can now add, switch off and anonymize cashiers in the app, and staff can add a lot by hand with a photo from the phone gallery.
+**Details:** New «Персонал» section in admin settings: list of cashiers with status, a switch to turn sign-in on or off (with confirmation), «Додати касира» with name, login and a temporary password of at least 12 characters, and a cashier screen that anonymizes the person on request. «Нова чернетка» now takes a gallery photo, pickup time, regular and new price. Icons beside text are centred.
+**Technical details:** Four new admin-only screens and one reworked draft screen in the mobile app. Data still comes from the built-in mock that mirrors the `/v1/venue/staff` API contract; no server, database or deployment changes.
+
 ### Add lots and the marketplace feed to the backend — 08:08 UTC
 
 **Summary:** Staff can now create, edit, publish and withdraw lots, and the marketplace app can pick up published lots.
