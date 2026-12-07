@@ -154,6 +154,14 @@ describe('Новий касир', () => {
     expect(screen.getByRole('button', { name: 'Сховати пароль' })).toBeOnTheScreen();
   });
 
+  it('телефон не пропонує зберегти чи підставити пароль адміністратора', async () => {
+    await setup();
+    for (const label of ["Ім'я", 'Логін', 'Тимчасовий пароль']) {
+      expect(screen.getByLabelText(label)).toHaveProp('textContentType', 'none');
+      expect(screen.getByLabelText(label)).toHaveProp('autoComplete', 'off');
+    }
+  });
+
   it('створює касира', async () => {
     const { user, onCreated, service } = await setup();
     await fill(user);

@@ -61,11 +61,11 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
           <Banner kind="info" icon="info" text="Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно." />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           <View>
-            <TextInput {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" textContentType="name" right={show('display_name') ? errorIcon : undefined} />
+            <TextInput {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" right={show('display_name') ? errorIcon : undefined} />
             {helper('display_name')}
           </View>
           <View>
-            <TextInput {...field('Логін', 'login')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} textContentType="username" right={show('login') ? errorIcon : undefined} />
+            <TextInput {...field('Логін', 'login')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" right={show('login') ? errorIcon : undefined} />
             {helper('login', 'Латиниця, цифри, крапка, дефіс або _')}
           </View>
           <View>
@@ -76,7 +76,8 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
               secureTextEntry={!visible}
               autoCapitalize="none"
               autoCorrect={false}
-              textContentType="newPassword"
+              autoComplete="off"
+              textContentType="none"
               right={
                 <TextInput.Icon
                   icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} size={24} />}

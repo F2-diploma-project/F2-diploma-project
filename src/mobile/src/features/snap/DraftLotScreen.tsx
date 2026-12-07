@@ -275,11 +275,11 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <Button mode="outlined" onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} accessibilityLabel={isDraft ? 'Зберегти чернетку' : 'Зберегти'} style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
+        <Button mode="outlined" onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} accessibilityLabel={isDraft ? 'Зберегти чернетку' : 'Зберегти'} style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={[t.type.labelLarge, { marginHorizontal: t.space.sm }]}>
           {isDraft ? 'Зберегти чернетку' : 'Зберегти'}
         </Button>
         {isDraft ? (
-          <Button mode="contained" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} accessibilityLabel="Опублікувати" style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
+          <Button mode="contained" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} accessibilityLabel="Опублікувати" style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={[t.type.labelLarge, { marginHorizontal: t.space.sm }]}>
             Опублікувати
           </Button>
         ) : null}

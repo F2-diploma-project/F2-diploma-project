@@ -8,5 +8,5 @@ export default function Cashier() {
   const { session } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   if (session?.role !== 'admin') return <Redirect href="/lots" />;
-  return <CashierScreen service={backend.staff} staffId={id} onBack={() => router.back()} onAnonymized={() => router.back()} />;
+  return <CashierScreen service={backend.staff} staffId={id} onBack={() => router.back()} onAnonymized={() => router.dismissTo('/settings/staff')} />;
 }
