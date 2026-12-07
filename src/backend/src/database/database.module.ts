@@ -18,6 +18,8 @@ const CONNECTION_TIMEOUT_MS = 1000;
         const pool = new Pool({
           connectionString: config.get('DATABASE_URL', { infer: true }),
           connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+          // DB_SCHEMA is validated as a plain identifier, so it is safe in the startup option.
+          options: `-c search_path=${config.get('DB_SCHEMA', { infer: true })}`,
         });
         pool.on('error', (error) => {
           logger.error(`Idle client error: ${describeError(error)}`);
