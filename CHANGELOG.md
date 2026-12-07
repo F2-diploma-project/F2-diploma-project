@@ -4,6 +4,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-07
 
+### Add real sign-out for staff — 13:33 UTC
+
+**Summary:** Tapping "Вийти" in the staff app now ends the session on the server too, not just on the phone.
+**Details:** On sign-out the app tells the server, which cancels this login's keys, so a copied key from that phone no longer works. Other phones of the same employee stay signed in. If there is no internet, the app still signs out on the phone after at most 5 seconds. The server always answers "done", so it never reveals whether a session existed.
+**Technical details:** One new public endpoint `POST /v1/auth/logout` in docs/api/openapi.yaml (takes the refresh token, revokes its whole token chain, always 204). The mobile app calls it from sign-out with a short timeout. No database, schema, dependency or deployment changes; the B2C contract is unchanged.
+
 ### Add lots and the marketplace feed to the backend — 08:08 UTC
 
 **Summary:** Staff can now create, edit, publish and withdraw lots, and the marketplace app can pick up published lots.
