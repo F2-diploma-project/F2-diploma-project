@@ -47,7 +47,7 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
     style: { backgroundColor: c.surface },
     error: Boolean(show(key)),
   });
-  // Правило форм (рішення Марії, 2026-12-07): проміжок між полями завжди однаковий (space.lg);
+  // Правило форм (рішення Марії, 2026-12-07): проміжок між полями завжди однаковий (space.sm, як на вході);
   // підказка лише тоді, коли є текст, — порожнього місця під полем не лишаємо.
   const helper = (key: keyof CreateCashierRequest, hint?: string) => {
     const err = show(key);
@@ -62,7 +62,7 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           <Banner kind="info" icon="info" text="Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно." />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
-          <View testID="cashier-fields" style={{ gap: t.space.lg }}>
+          <View testID="cashier-fields" style={{ gap: t.space.sm }}>
             <View>
               <TextInput {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" right={show('display_name') ? errorIcon : undefined} />
               {helper('display_name')}

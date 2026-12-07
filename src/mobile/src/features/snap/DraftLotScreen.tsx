@@ -227,6 +227,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           <PhotoTile photo={isNew ? photo : lot.photo} status={isDraft ? 'Чернетка' : 'Опубліковано'} onPick={isNew ? pick : undefined} />
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
+          <View testID="draft-fields" style={{ gap: t.space.sm }}>
           <View>
             <TextInput {...field('Назва', 'name')} value={form.name} onChangeText={(name) => set({ name })} />
             {errorText('name')}
@@ -264,6 +265,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
               ) : null}
             </View>
           )}
+          </View>
           <View style={{ gap: t.space.sm }}>
             <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
             <View style={[styles.chips, { gap: t.space.sm }]}>

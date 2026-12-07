@@ -128,6 +128,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
           ) : null}
           {fromPos ? <Banner kind="info" icon="point_of_sale" text={`Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`} /> : null}
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
+          <View testID="menu-fields" style={{ gap: t.space.sm }}>
           <View>
             <TextInput {...field} label="Назва" accessibilityLabel="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={Boolean(show('name'))} maxLength={MENU_NAME_MAX} />
             {show('name') ? <FieldHint type="error">{show('name')}</FieldHint> : null}
@@ -164,6 +165,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
                 ))}
               </Menu>
             </View>
+          </View>
           </View>
           <View style={{ gap: t.space.sm }}>
             <View style={{ gap: t.space.xs }}>
