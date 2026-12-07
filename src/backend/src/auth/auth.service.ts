@@ -99,6 +99,11 @@ export class AuthService {
     return outcome.pair;
   }
 
+  /** Revokes every token of the chain this token belongs to; unknown or already revoked tokens are a no-op. */
+  async logout(refreshToken: string): Promise<void> {
+    await refreshTokensRepository.revokeFamilyOfToken(this.pool, hashRefreshToken(refreshToken));
+  }
+
   private securityEvent(event: string, fields: Record<string, string>): void {
     this.logger.warn(JSON.stringify({ event, ...fields }));
   }

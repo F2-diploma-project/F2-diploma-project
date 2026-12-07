@@ -25,4 +25,11 @@ export class AuthController {
   refresh(@Body() body: RefreshRequest): Promise<TokenPair> {
     return this.auth.refresh(body.refresh_token);
   }
+
+  /** Always 204, so the answer does not reveal whether the session existed. */
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  logout(@Body() body: RefreshRequest): Promise<void> {
+    return this.auth.logout(body.refresh_token);
+  }
 }

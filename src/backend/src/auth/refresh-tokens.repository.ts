@@ -98,6 +98,16 @@ export const refreshTokensRepository = {
     return result.rowCount === 1;
   },
 
+  /** Revokes every token of the chain that contains the token with this hash (one statement, so no race). */
+  async revokeFamilyOfToken(db: Queryable, tokenHash: Buffer): Promise<void> {
+    await db.query(
+      `UPDATE refresh_tokens SET revoked_at = now()
+       WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1)
+         AND revoked_at IS NULL`,
+      [tokenHash],
+    );
+  },
+
   async revokeAllForUser(db: Queryable, userId: string): Promise<void> {
     await db.query(
       'UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
