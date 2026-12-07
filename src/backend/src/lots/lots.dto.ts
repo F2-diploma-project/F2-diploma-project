@@ -17,7 +17,7 @@ import {
   ValidateNested,
   ValidationOptions,
 } from 'class-validator';
-import type { LotRecord, LotStatus } from './lots.repository';
+import type { FeedLotRecord, LotRecord, LotStatus } from './lots.repository';
 import { LOT_STATUSES } from './lots.repository';
 
 export const NAME_MAX = 200;
@@ -211,6 +211,76 @@ export function toVenueLotResponse(lot: LotRecord): VenueLotResponse {
     version: lot.version,
     published_at: lot.publishedAt?.toISOString() ?? null,
     created_at: lot.createdAt.toISOString(),
+    updated_at: lot.updatedAt.toISOString(),
+  };
+}
+
+export const FEED_PAGE_MAX = 200;
+
+export class LotsFeedQuery {
+  @IsOptional()
+  @IsString()
+  @IsDateTimeWithZone()
+  updated_since?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(CURSOR_MAX_LENGTH)
+  cursor?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(FEED_PAGE_MAX)
+  limit?: number;
+}
+
+/** `Lot` schema of the B2C contract: no internal fields (version, menu_item_id, published_at), never a draft. */
+export interface LotResponse {
+  id: string;
+  venue: { id: string; name: string; address: string; location: { lat: number; lng: number } };
+  name: string;
+  description: string | null;
+  category: string | null;
+  base_price_minor: number;
+  currency: 'UAH';
+  quantity: number;
+  pickup_from: string;
+  pickup_to: string;
+  allergens: string[];
+  photo_url: string | null;
+  is_bundle: boolean;
+  bundle_items: BundleItemResponse[];
+  status: Exclude<LotStatus, 'draft'>;
+  updated_at: string;
+}
+
+export function toLotResponse(lot: FeedLotRecord): LotResponse {
+  if (lot.status === 'draft') throw new Error('A draft lot must never reach the B2C module');
+  return {
+    id: lot.id,
+    venue: {
+      id: lot.venue.id,
+      name: lot.venue.name,
+      address: lot.venue.address,
+      location: { lat: lot.venue.latitude, lng: lot.venue.longitude },
+    },
+    name: lot.name,
+    description: lot.description,
+    // Category comes from the menu item, and the menu (catalog) is not built yet.
+    category: null,
+    base_price_minor: lot.basePriceMinor,
+    currency: 'UAH',
+    quantity: lot.quantity,
+    pickup_from: lot.pickupFrom.toISOString(),
+    pickup_to: lot.pickupTo.toISOString(),
+    allergens: lot.allergens,
+    // Lot photos are not stored yet (recognition / object storage is a later task).
+    photo_url: null,
+    is_bundle: lot.isBundle,
+    bundle_items: lot.bundleItems,
+    status: lot.status,
     updated_at: lot.updatedAt.toISOString(),
   };
 }

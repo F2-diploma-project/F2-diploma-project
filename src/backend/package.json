@@ -16,6 +16,9 @@
     "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "admin:create": "node --env-file-if-exists=.env dist/cli/create-admin.js",
     "seed:dev": "node --env-file-if-exists=.env dist/cli/seed-dev.js",
+    "apikey:create": "node --env-file-if-exists=.env dist/cli/api-key.js create",
+    "apikey:list": "node --env-file-if-exists=.env dist/cli/api-key.js list",
+    "apikey:revoke": "node --env-file-if-exists=.env dist/cli/api-key.js revoke",
     "keys:generate": "node dist/cli/generate-jwt-keys.js"
   },
   "dependencies": {
