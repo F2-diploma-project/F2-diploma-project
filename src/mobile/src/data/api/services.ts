@@ -43,8 +43,8 @@ export function createApiAuthService(client: ApiClient, storage: KeyValueStorage
   });
 
   const logout = async () => {
-    // Сервер поки не має виклику виходу — ключі стираються лише з телефона.
-    await client.clear();
+    // Відкликає вхід на сервері; без зв'язку ключі однаково стираються з телефона.
+    await client.logout();
     await storage.deleteItem(SESSION_KEY);
   };
 

@@ -31,8 +31,24 @@ describe('вхід через бекенд', () => {
     expect(err).toMatchObject(expected);
   });
 
+  it('вихід відкликає вхід на сервері', async () => {
+    const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'GET /v1/venue/me': [json(200, ME_ADMIN)], 'POST /v1/auth/logout': [json(204)] });
+    await t.auth.login('admin.maria', 'correct-horse-battery');
+    await t.auth.logout!();
+    expect(t.calls.at(-1)).toMatchObject({ url: `${BASE}/v1/auth/logout`, body: { refresh_token: tokenPair(1).refresh_token } });
+    expect(t.storage.dump()).toEqual({});
+  });
+
+  it('вихід без зв’язку однаково стирає вхід з телефона', async () => {
+    const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'GET /v1/venue/me': [json(200, ME_ADMIN)], 'POST /v1/auth/logout': ['offline'] });
+    await t.auth.login('admin.maria', 'correct-horse-battery');
+    await expect(t.auth.logout!()).resolves.toBeUndefined();
+    await expect(t.auth.restore!()).resolves.toBeNull();
+    expect(t.storage.dump()).toEqual({});
+  });
+
   it('вхід переживає перезапуск, вихід — ні', async () => {
-    const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'GET /v1/venue/me': [json(200, ME_ADMIN)] });
+    const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'GET /v1/venue/me': [json(200, ME_ADMIN)], 'POST /v1/auth/logout': [json(204)] });
     await t.auth.login('admin.maria', 'correct-horse-battery');
     const restarted = createApiAuthService(createApiClient({ baseUrl: BASE, storage: t.storage, fetchFn: t.fetchFn }), t.storage);
     await expect(restarted.restore!()).resolves.toEqual({ role: 'admin', login: 'admin.maria' });

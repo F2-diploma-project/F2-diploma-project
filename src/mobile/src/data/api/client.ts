@@ -9,6 +9,8 @@ export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 export const REFRESH_TOKEN_KEY = 'f2.refresh_token';
 /** Оновлюємо короткий ключ заздалегідь, щоб він не сплив дорогою до сервера. */
 const EXPIRY_MARGIN_MS = 30_000;
+/** Вихід не чекає сервера довше за це: людина натиснула «Вийти» — вона має вийти одразу. */
+export const LOGOUT_TIMEOUT_MS = 5_000;
 
 /** `NETWORK` — немає зв'язку чи відповіді; `SESSION_EXPIRED` — потрібно увійти знову; решта — `code` з тіла `Error`. */
 export class ApiRequestError extends Error {
@@ -42,6 +44,8 @@ export interface ApiClient {
   hasSession(): Promise<boolean>;
   /** Стирає ключі з телефона. */
   clear(): Promise<void>;
+  /** Відкликає вхід на сервері (не довше `LOGOUT_TIMEOUT_MS`) і стирає ключі з телефона — навіть без зв'язку. */
+  logout(): Promise<void>;
   onSessionExpired(listener: () => void): () => void;
 }
 
@@ -56,9 +60,9 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
   let refreshing: Promise<void> | null = null;
   const listeners = new Set<() => void>();
 
-  async function send(method: 'GET' | 'POST', path: string, body?: unknown, accessToken?: string): Promise<unknown> {
+  async function send(method: 'GET' | 'POST', path: string, body?: unknown, accessToken?: string, timeout = timeoutMs): Promise<unknown> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeout);
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -145,6 +149,20 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     },
 
     clear,
+
+    async logout() {
+      // Тихе оновлення ще йде — дочекатися, щоб відкликати вже новий ключ.
+      await refreshing?.catch(() => undefined);
+      const refreshToken = await storage.getItem(REFRESH_TOKEN_KEY);
+      // Спершу стерти з телефона: навіть якщо застосунок закриють посеред запиту, входу на телефоні вже немає.
+      await clear();
+      if (!refreshToken) return;
+      try {
+        await send('POST', '/v1/auth/logout', { refresh_token: refreshToken }, undefined, Math.min(timeoutMs, LOGOUT_TIMEOUT_MS));
+      } catch {
+        // Немає зв'язку чи збій сервера: ключ на телефоні вже стерто, а на сервері він сам сплине.
+      }
+    },
 
     onSessionExpired(listener) {
       listeners.add(listener);
