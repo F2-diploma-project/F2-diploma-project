@@ -1,32 +1,68 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button, HelperText, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, FilterChip } from '../../components/ui';
+import { Banner, FilterChip, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
+import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
 import { useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const RANGE = /^\s*(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})\s*$/;
+const DASH = ' – ';
+
+/** Пояснення для фото з галереї (Snap & Sell радить камеру застосунку — тут камери немає). */
+const PHOTO_PROBLEM_TEXT: Record<Exclude<ImageProblem, null>, string> = {
+  TYPE: 'Підходять лише фото JPEG або PNG.',
+  SIZE: 'Фото завелике — до 10 МБ. Виберіть інше фото.',
+};
 
 interface Form {
   name: string;
   quantity: string;
-  pickupTo: string;
+  /** Новий лот — проміжок «19:00 – 21:00»; наявний — лише «Забрати до». */
+  pickup: string;
+  regular: string;
   price: string;
   allergens: AllergenCode[];
 }
 
-const validate = (f: Form) => {
+const toMinor = (v: string) => {
+  const n = Number(v.replace(',', '.').trim());
+  return v.trim() && Number.isFinite(n) ? Math.round(n * 100) : null;
+};
+const minutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+const pad = (hhmm: string) => (hhmm.length === 4 ? `0${hhmm}` : hhmm);
+
+/** Розбір «19:00 – 21:00» → [від, до] або null. */
+const parseRange = (v: string): [string, string] | null => {
+  const m = RANGE.exec(v);
+  if (!m) return null;
+  const [from, to] = [pad(m[1]), pad(m[2])];
+  return TIME.test(from) && TIME.test(to) ? [from, to] : null;
+};
+
+const validate = (f: Form, isNew: boolean) => {
   const qty = Number(f.quantity);
-  const price = Number(f.price.replace(',', '.'));
+  const price = toMinor(f.price);
+  const regular = toMinor(f.regular);
+  const range = parseRange(f.pickup);
+  let pickup: string | null;
+  if (isNew) pickup = !range ? 'Час у форматі 19:00 – 21:00' : minutes(range[1]) <= minutes(range[0]) ? 'Кінець раніше за початок' : null;
+  else pickup = TIME.test(f.pickup) ? null : 'Час у форматі 21:00';
   return {
-    name: f.name.trim() ? (f.name.trim().length > 200 ? 'Не довше 200 символів' : null) : 'Вкажіть назву',
+    name: f.name.trim() ? (f.name.trim().length > 200 ? 'Не довше 200 символів' : null) : 'Вкажіть назву лота',
     quantity: Number.isInteger(qty) && qty >= 1 ? null : 'Щонайменше 1',
-    pickupTo: TIME.test(f.pickupTo) ? null : 'Час у форматі 21:00',
-    price: Number.isFinite(price) && price > 0 ? null : 'Вкажіть ціну',
+    pickup,
+    regular: !isNew || !f.regular.trim() ? null : regular === null || regular < 1 ? 'Вкажіть ціну, наприклад 95' : null,
+    price: price === null || price < 1 ? 'Вкажіть ціну' : isNew && regular !== null && regular > 0 && price >= regular ? 'Нова ціна має бути нижчою за звичайну' : null,
   };
 };
 
@@ -36,6 +72,7 @@ const newLot = (): StaffLot => {
   pickup.setHours(21, 0, 0, 0);
   return { id: 'new', name: '', base_price_minor: 0, regular_price_minor: null, quantity: 1, unit: 'pcs', pickup_to: pickup.toISOString(), status: 'draft', is_bundle: false, allergens: [], version: 0, photo: null };
 };
+const NEW_FORM: Form = { name: '', quantity: '1', pickup: `19:00${DASH}21:00`, regular: '', price: '', allergens: [] };
 
 /** Дата сьогодні з часом HH:MM → ISO. */
 const todayAt = (hhmm: string, base: string) => {
@@ -45,7 +82,43 @@ const todayAt = (hhmm: string, base: string) => {
   return d.toISOString();
 };
 
-/** Редагування й публікація чернетки лота (з фото вітрини або вручну). */
+/** Плитка фото: фото страви з міткою «Чернетка» і «Змінити фото» або порожня плитка «Додати фото» (Figma «24/25 Нова чернетка»). */
+function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status: string; onPick?: () => void }) {
+  const t = useTheme();
+  const c = t.colors;
+  if (!photo && onPick) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Додати фото, виберіть із галереї телефону"
+        onPress={onPick}
+        style={({ pressed }) => [styles.photo, styles.empty, { borderRadius: t.radius.lg, borderColor: c.outline, gap: t.space.xs, opacity: pressed ? 0.7 : 1 }]}
+      >
+        <View style={[styles.circle, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full, marginBottom: t.space.sm }]}>
+          <Icon name="photo_library" color={c.primary} size={24} />
+        </View>
+        <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Додати фото</Text>
+        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Виберіть із галереї телефону</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={[styles.photo, styles.filled, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
+      {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      <View style={[styles.pill, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
+        <Icon name="edit" color={c.onSurface} size={16} />
+        <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{status}</Text>
+      </View>
+      {onPick ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Змінити фото" onPress={onPick} hitSlop={6} style={[styles.change, { backgroundColor: c.card, borderRadius: t.radius.full, paddingHorizontal: t.space.lg }]}>
+          <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Змінити фото</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Редагування й публікація чернетки лота (з фото вітрини) або нова чернетка вручну (`lotId === 'new'`). */
 export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }: {
   lotId: string;
   service: LotsService;
@@ -55,24 +128,26 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
 }) {
   const t = useTheme();
   const c = t.colors;
-  const [lot, setLot] = useState<StaffLot | null>(() => (lotId === 'new' ? newLot() : null));
-  const [form, setForm] = useState<Form | null>(() => (lotId === 'new' ? { name: '', quantity: '1', pickupTo: '21:00', price: '', allergens: [] } : null));
+  const isNew = lotId === 'new';
+  const [lot, setLot] = useState<StaffLot | null>(() => (isNew ? newLot() : null));
+  const [form, setForm] = useState<Form | null>(() => (isNew ? NEW_FORM : null));
+  const [photo, setPhoto] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    if (lotId === 'new') return;
+    if (isNew) return;
     service.get(lotId).then((l) => {
       if (!alive) return;
       setLot(l);
-      setForm({ name: l.name, quantity: String(l.quantity), pickupTo: formatTime(l.pickup_to), price: String(l.base_price_minor / 100), allergens: l.allergens });
+      setForm({ name: l.name, quantity: String(l.quantity), pickup: formatTime(l.pickup_to), regular: '', price: String(l.base_price_minor / 100), allergens: l.allergens });
     }).catch(() => alive && setError('Не вдалося відкрити лот. Спробуйте ще раз.'));
     return () => {
       alive = false;
     };
-  }, [lotId, service]);
+  }, [lotId, isNew, service]);
 
   if (!lot || !form) {
     return (
@@ -82,12 +157,26 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
     );
   }
 
-  const errors = validate(form);
+  const errors = validate(form, isNew);
   const show = (k: keyof typeof errors) => (touched ? errors[k] : null);
-  const priceMinor = Math.round(Number(form.price.replace(',', '.')) * 100);
-  const discount = Number.isFinite(priceMinor) ? formatDiscount(priceMinor, lot.regular_price_minor) : null;
+  const priceMinor = toMinor(form.price) ?? 0;
+  const regularMinor = isNew ? toMinor(form.regular) : lot.regular_price_minor;
+  const discount = priceMinor > 0 ? formatDiscount(priceMinor, regularMinor) : null;
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const toggle = (a: AllergenCode) => set({ allergens: form.allergens.includes(a) ? form.allergens.filter((x) => x !== a) : [...form.allergens, a] });
+
+  const pick = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+    if (result.canceled || !result.assets?.length) return;
+    const a = result.assets[0];
+    const issue = checkImage({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null });
+    if (issue) {
+      setError(PHOTO_PROBLEM_TEXT[issue]);
+      return;
+    }
+    setError(null);
+    setPhoto(a.uri);
+  };
 
   const save = async (mode: 'save' | 'publish') => {
     setTouched(true);
@@ -95,8 +184,14 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
     if (Object.values(errors).some(Boolean)) return;
     setBusy(mode);
     try {
-      const values = { name: form.name.trim(), quantity: Number(form.quantity), pickup_to: todayAt(form.pickupTo, lot.pickup_to), base_price_minor: priceMinor, allergens: form.allergens };
-      const updated = lot.id === 'new' ? await service.create(values) : await service.update(lot.id, { version: lot.version, ...values });
+      const common = { name: form.name.trim(), quantity: Number(form.quantity), base_price_minor: priceMinor, allergens: form.allergens };
+      let updated: StaffLot;
+      if (isNew) {
+        const [from, to] = parseRange(form.pickup)!;
+        updated = await service.create({ ...common, pickup_from: todayAt(from, lot.pickup_to), pickup_to: todayAt(to, lot.pickup_to), regular_price_minor: regularMinor && regularMinor > 0 ? regularMinor : null, photo });
+      } else {
+        updated = await service.update(lot.id, { version: lot.version, ...common, pickup_to: todayAt(form.pickup, lot.pickup_to) });
+      }
       setLot(updated);
       if (mode === 'publish') {
         await service.publish(updated.id);
@@ -113,50 +208,62 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
     }
   };
 
-  const field = { mode: 'outlined' as const, theme: { roundness: t.radius.md }, style: { backgroundColor: c.surface } };
+  const field = (label: string, key: keyof typeof errors) => ({
+    mode: 'outlined' as const,
+    label,
+    accessibilityLabel: label,
+    theme: { roundness: t.radius.md },
+    style: { backgroundColor: c.surface },
+    error: Boolean(show(key)),
+    right: show(key) ? <TextInput.Icon icon={() => <Icon name="error" color={c.error} size={24} />} accessibilityLabel="Помилка" /> : undefined,
+  });
+  const errorText = (key: keyof typeof errors) => (show(key) ? <HelperText type="error">{show(key)}</HelperText> : null);
+  const isDraft = lot.status === 'draft';
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
-      <View style={[styles.row, { paddingHorizontal: t.space.sm, paddingVertical: t.space.sm }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={onBack} style={styles.icon}>
-          <Icon name="arrow_back" color={c.onSurface} />
-        </Pressable>
-        <Text accessibilityRole="header" style={[t.type.titleLarge, styles.flex, { color: c.onSurface }]}>{lot.id === 'new' ? 'Новий лот' : 'Чернетка лота'}</Text>
-      </View>
+      {isNew ? <TopBar title="Нова чернетка" onClose={onBack} /> : <TopBar title="Чернетка лота" onBack={onBack} />}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }} keyboardShouldPersistTaps="handled">
-          <View style={[styles.photo, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant }]}>
-            {lot.photo ? <Image source={imageSource(lot.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-            <View style={[styles.status, { backgroundColor: c.surfaceVariant, borderRadius: t.radius.full }]}>
-              <Icon name="edit" color={c.onSurfaceVariant} size={16} />
-              <Text style={[t.type.labelLarge, { color: c.onSurfaceVariant }]}>{lot.status === 'draft' ? 'Чернетка' : 'Опубліковано'}</Text>
-            </View>
-          </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+          <PhotoTile photo={isNew ? photo : lot.photo} status={isDraft ? 'Чернетка' : 'Опубліковано'} onPick={isNew ? pick : undefined} />
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View>
-            <TextInput {...field} label="Назва" accessibilityLabel="Назва" value={form.name} onChangeText={(name) => set({ name })} error={Boolean(show('name'))} />
-            {show('name') ? <HelperText type="error">{show('name')}</HelperText> : null}
+            <TextInput {...field('Назва', 'name')} value={form.name} onChangeText={(name) => set({ name })} />
+            {errorText('name')}
           </View>
           <View style={[styles.row, styles.top, { gap: t.space.md }]}>
             <View style={styles.flex}>
-              <TextInput {...field} label="Кількість" accessibilityLabel="Кількість" value={form.quantity} onChangeText={(quantity) => set({ quantity })} keyboardType="number-pad" error={Boolean(show('quantity'))} />
-              {show('quantity') ? <HelperText type="error">{show('quantity')}</HelperText> : null}
+              <TextInput {...field('Кількість', 'quantity')} value={form.quantity} onChangeText={(quantity) => set({ quantity })} keyboardType="number-pad" />
+              {errorText('quantity')}
             </View>
             <View style={styles.flex}>
-              <TextInput {...field} label="Забрати до" accessibilityLabel="Забрати до" value={form.pickupTo} onChangeText={(pickupTo) => set({ pickupTo })} keyboardType="numbers-and-punctuation" error={Boolean(show('pickupTo'))} />
-              {show('pickupTo') ? <HelperText type="error">{show('pickupTo')}</HelperText> : null}
+              <TextInput {...field(isNew ? 'Час видачі' : 'Забрати до', 'pickup')} value={form.pickup} onChangeText={(pickup) => set({ pickup })} keyboardType="numbers-and-punctuation" />
+              {errorText('pickup')}
             </View>
           </View>
-          <View>
-            <TextInput {...field} label="Нова ціна, ₴" accessibilityLabel="Нова ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} keyboardType="decimal-pad" error={Boolean(show('price'))} />
-            {show('price') ? (
-              <HelperText type="error">{show('price')}</HelperText>
-            ) : lot.regular_price_minor ? (
-              <HelperText type="info">
-                {`Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ')}
-              </HelperText>
-            ) : null}
-          </View>
+          {isNew ? (
+            <View style={[styles.row, styles.top, { gap: t.space.md }]}>
+              <View style={styles.flex}>
+                <TextInput {...field('Звичайна ціна, ₴', 'regular')} value={form.regular} onChangeText={(regular) => set({ regular })} keyboardType="decimal-pad" />
+                {errorText('regular')}
+              </View>
+              <View style={styles.flex}>
+                <TextInput {...field('Нова ціна, ₴', 'price')} value={form.price} onChangeText={(price) => set({ price })} keyboardType="decimal-pad" />
+                {show('price') ? errorText('price') : discount ? <HelperText type="info">{`Знижка ${discount.replace('−', '')}`}</HelperText> : null}
+              </View>
+            </View>
+          ) : (
+            <View>
+              <TextInput {...field('Нова ціна, ₴', 'price')} value={form.price} onChangeText={(price) => set({ price })} keyboardType="decimal-pad" />
+              {show('price') ? (
+                errorText('price')
+              ) : lot.regular_price_minor ? (
+                <HelperText type="info">
+                  {`Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ')}
+                </HelperText>
+              ) : null}
+            </View>
+          )}
           <View style={{ gap: t.space.sm }}>
             <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
             <View style={[styles.chips, { gap: t.space.sm }]}>
@@ -168,10 +275,10 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <Button mode="outlined" onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} accessibilityLabel="Зберегти" style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Зберегти
+        <Button mode="outlined" onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} accessibilityLabel={isDraft ? 'Зберегти чернетку' : 'Зберегти'} style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
+          {isDraft ? 'Зберегти чернетку' : 'Зберегти'}
         </Button>
-        {lot.status === 'draft' ? (
+        {isDraft ? (
           <Button mode="contained" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} accessibilityLabel="Опублікувати" style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
             Опублікувати
           </Button>
@@ -186,8 +293,11 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', padding: 16 },
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { alignItems: 'flex-start' },
-  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  photo: { height: 168, overflow: 'hidden', padding: 12 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4, paddingLeft: 8, paddingRight: 12 },
+  photo: { height: 168, overflow: 'hidden' },
+  filled: { justifyContent: 'space-between', alignItems: 'flex-start' },
+  empty: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 8, paddingRight: 12 },
+  change: { minHeight: 36, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
 });

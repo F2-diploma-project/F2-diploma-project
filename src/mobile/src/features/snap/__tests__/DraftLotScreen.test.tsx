@@ -4,6 +4,8 @@ import { createMockBackend } from '../../../data/mockStore';
 import { DraftLotScreen } from '../DraftLotScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
+const mockPick = jest.fn();
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (...a: unknown[]) => mockPick(...a) }));
 
 const setup = async (lotId = 'lot-syrnyk') => {
   const backend = createMockBackend({ delayMs: 0 });
@@ -40,8 +42,8 @@ describe('Чернетка лота', () => {
     await user.type(screen.getByLabelText('Кількість'), '0');
     await user.clear(screen.getByLabelText('Забрати до'));
     await user.type(screen.getByLabelText('Забрати до'), '25:99');
-    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
-    expect(screen.getByText('Вкажіть назву')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    expect(screen.getByText('Вкажіть назву лота')).toBeOnTheScreen();
     expect(screen.getByText('Щонайменше 1')).toBeOnTheScreen();
     expect(screen.getByText('Час у форматі 21:00')).toBeOnTheScreen();
     expect(spy).not.toHaveBeenCalled();
@@ -51,7 +53,7 @@ describe('Чернетка лота', () => {
     const { user, backend, onSaved } = await setup();
     const spy = jest.spyOn(backend.lots, 'update');
     await user.press(screen.getByRole('checkbox', { name: 'Горіхи' }));
-    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith('lot-syrnyk', expect.objectContaining({ version: 1, allergens: expect.arrayContaining(['nuts', 'milk', 'eggs']) }));
   });
@@ -66,21 +68,103 @@ describe('Чернетка лота', () => {
   it('конфлікт версій — зрозуміле пояснення', async () => {
     const { user, backend } = await setup();
     await backend.lots.update('lot-syrnyk', { version: 1, quantity: 5 });
-    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     expect(await screen.findByText(/Лот щойно змінив інший працівник/)).toBeOnTheScreen();
   });
 
-  it('новий лот вручну створюється через create', async () => {
+});
+
+describe('Нова чернетка (лот вручну)', () => {
+  const setupNew = async () => {
     const backend = createMockBackend({ delayMs: 0 });
-    const spy = jest.spyOn(backend.lots, 'create');
-    const onSaved = jest.fn();
+    const props = { onBack: jest.fn(), onSaved: jest.fn(), onPublished: jest.fn() };
     const user = userEvent.setup();
-    await render(<ThemeProvider><DraftLotScreen lotId="new" service={backend.lots} onBack={jest.fn()} onSaved={onSaved} onPublished={jest.fn()} /></ThemeProvider>);
-    expect(screen.getByRole('header', { name: 'Новий лот' })).toBeOnTheScreen();
-    await user.type(screen.getByLabelText('Назва'), 'Пиріг з вишнею');
-    await user.type(screen.getByLabelText('Нова ціна, ₴'), '55');
-    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await render(<ThemeProvider><DraftLotScreen lotId="new" service={backend.lots} {...props} /></ThemeProvider>);
+    return { backend, user, ...props };
+  };
+  const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByLabelText('Назва'), 'Круасан з мигдалем');
+    await user.clear(screen.getByLabelText('Кількість'));
+    await user.type(screen.getByLabelText('Кількість'), '3');
+    await user.type(screen.getByLabelText('Звичайна ціна, ₴'), '95');
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '45');
+  };
+
+  beforeEach(() => mockPick.mockReset());
+
+  it('шапка з хрестиком, порожня плитка «Додати фото», час видачі за замовчуванням', async () => {
+    const { user, onBack } = await setupNew();
+    expect(screen.getByRole('header', { name: 'Нова чернетка' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' })).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('19:00 – 21:00')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Закрити' }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('знижка рахується від звичайної ціни', async () => {
+    const { user } = await setupNew();
+    await fill(user);
+    expect(screen.getByText('Знижка 53 %')).toBeOnTheScreen();
+  });
+
+  it('помилки: без назви, кінець раніше за початок — нічого не створюється', async () => {
+    const { user, backend } = await setupNew();
+    const spy = jest.spyOn(backend.lots, 'create');
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '45');
+    await user.clear(screen.getByLabelText('Час видачі'));
+    await user.type(screen.getByLabelText('Час видачі'), '21:00 – 19:00');
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    expect(screen.getByText('Вкажіть назву лота')).toBeOnTheScreen();
+    expect(screen.getByText('Кінець раніше за початок')).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('звичайна ціна не може бути меншою за нову', async () => {
+    const { user } = await setupNew();
+    await user.type(screen.getByLabelText('Назва'), 'Кіш');
+    await user.type(screen.getByLabelText('Звичайна ціна, ₴'), '40');
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '45');
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    expect(screen.getByText('Нова ціна має бути нижчою за звичайну')).toBeOnTheScreen();
+  });
+
+  it('фото з галереї: HEIC відхиляється з поясненням', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///x.heic', mimeType: 'image/heic', fileSize: 1000 }] });
+    const { user } = await setupNew();
+    await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    expect(await screen.findByText('Підходять лише фото JPEG або PNG.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Змінити фото' })).toBeNull();
+  });
+
+  it('фото з галереї: завелике відхиляється', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///x.jpg', mimeType: 'image/jpeg', fileSize: 20_000_000 }] });
+    const { user } = await setupNew();
+    await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    expect(await screen.findByText('Фото завелике — до 10 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+  });
+
+  it('зберігає чернетку з фото, часом видачі й звичайною ціною', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///croissant.jpg', mimeType: 'image/jpeg', fileSize: 1000 }] });
+    const { user, backend, onSaved } = await setupNew();
+    const spy = jest.spyOn(backend.lots, 'create');
+    await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    expect(await screen.findByRole('button', { name: 'Змінити фото' })).toBeOnTheScreen();
+    expect(screen.getByText('Чернетка')).toBeOnTheScreen();
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ name: 'Пиріг з вишнею', base_price_minor: 5500, quantity: 1 }));
+    const arg = spy.mock.calls[0][0];
+    expect(arg).toEqual(expect.objectContaining({ name: 'Круасан з мигдалем', quantity: 3, base_price_minor: 4500, regular_price_minor: 9500, photo: 'file:///croissant.jpg' }));
+    expect(new Date(arg.pickup_from!).getHours()).toBe(19);
+    expect(new Date(arg.pickup_to).getHours()).toBe(21);
+  });
+
+  it('опублікувати одразу', async () => {
+    const { user, backend, onPublished } = await setupNew();
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(onPublished).toHaveBeenCalled());
+    const [id] = onPublished.mock.calls[0];
+    expect((await backend.lots.get(id)).status).toBe('active');
   });
 });
