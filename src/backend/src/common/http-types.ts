@@ -4,6 +4,7 @@ export interface HttpRequest {
   headers: Record<string, string | string[] | undefined>;
   header(name: string): string | undefined;
   user?: unknown;
+  apiClient?: unknown;
 }
 
 export interface HttpResponse {
