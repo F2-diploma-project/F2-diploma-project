@@ -16,6 +16,8 @@ export default function AdminSettings() {
       login={session.login}
       service={backend.profile}
       posService={backend.menu}
+      staffService={backend.staff}
+      onStaff={() => router.push('/settings/staff')}
       onPos={() => router.push('/pos')}
       onImport={() => router.push('/pos')}
       onNotifications={() => router.push('/settings/notifications')}
