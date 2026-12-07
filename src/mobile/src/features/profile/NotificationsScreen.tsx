@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TopBar } from '../../components/ui';
+import { Toggle, TopBar } from '../../components/ui';
 import { DEFAULT_NOTIFICATIONS, loadNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '../../data/settings';
 import { useTheme } from '../../theme';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
@@ -45,7 +44,7 @@ export function NotificationsScreen({ onBack, admin = false }: { onBack: () => v
                 icon={r.icon}
                 title={r.title}
                 subtitle={r.subtitle}
-                trailing={<Switch value={prefs[r.key]} onValueChange={() => toggle(r.key)} color={c.primary} accessibilityLabel={`${r.title}, ${r.subtitle}`} />}
+                trailing={<Toggle value={prefs[r.key]} onValueChange={() => toggle(r.key)} accessibilityLabel={`${r.title}, ${r.subtitle}`} />}
               />
             </View>
           ))}

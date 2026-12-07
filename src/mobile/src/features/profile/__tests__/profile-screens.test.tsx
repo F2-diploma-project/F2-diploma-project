@@ -103,10 +103,23 @@ describe('Допомога', () => {
 });
 
 describe('Налаштування адміністратора', () => {
-  const admin = (extra: Partial<Parameters<typeof ProfileScreen>[0]> = {}, pos: 'connected' | 'none' = 'connected') => {
-    const backend = createMockBackend({ delayMs: 0, pos });
-    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.menu} onPos={jest.fn()} onImport={jest.fn()} {...handlers()} {...extra} />;
+  const admin = (extra: Partial<Parameters<typeof ProfileScreen>[0]> = {}, pos: 'connected' | 'none' = 'connected', staff: 'ok' | 'none' = 'ok') => {
+    const backend = createMockBackend({ delayMs: 0, pos, staff });
+    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.menu} staffService={backend.staff} onStaff={jest.fn()} onPos={jest.fn()} onImport={jest.fn()} {...handlers()} {...extra} />;
   };
+
+  it('рядок «Персонал»: скільки касирів і скільки вимкнено', async () => {
+    const onStaff = jest.fn();
+    const user = userEvent.setup();
+    await wrap(admin({ onStaff }));
+    await user.press(await screen.findByRole('button', { name: 'Персонал, 3 касири · 1 вимкнений' }));
+    expect(onStaff).toHaveBeenCalled();
+  });
+
+  it('рядок «Персонал» без касирів', async () => {
+    await wrap(admin({}, 'connected', 'none'));
+    expect(await screen.findByRole('button', { name: 'Персонал, Ще немає касирів' })).toBeOnTheScreen();
+  });
 
   it('заголовок «Налаштування», роль, без підсумку «Сьогодні»', async () => {
     await wrap(admin());
