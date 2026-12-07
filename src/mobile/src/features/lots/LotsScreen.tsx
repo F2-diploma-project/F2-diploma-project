@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { filterByName } from '../../data/search';
 import type { LotsService, StaffLot, VenueLotStatus } from '../../data/types';
 import { useTheme } from '../../theme';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
@@ -17,7 +19,6 @@ export interface LotsScreenProps {
   publishedCount?: number;
   initialTab?: 'active' | 'draft' | 'sold_out';
   onOpenLot?: (lotId: string) => void;
-  onSearch?: () => void;
   /** Відступ знизу під висячу навігацію. */
   bottomInset?: number;
 }
@@ -28,7 +29,7 @@ const EMPTY_TEXT: Record<Tab, [string, string]> = {
   sold_out: ['Розпроданих лотів немає', 'Тут будуть лоти, які вже купили повністю.'],
 };
 
-export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onSearch, bottomInset: bottomInsetProp }: LotsScreenProps) {
+export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, bottomInset: bottomInsetProp }: LotsScreenProps) {
   const navInset = useBottomNavInset();
   const bottomInset = bottomInsetProp ?? navInset;
   const t = useTheme();
@@ -40,6 +41,10 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
   const [bulkToast, setBulkToast] = useState(Boolean(publishedCount));
 
   const [reloadKey, setReloadKey] = useState(0);
+  // null — пошук закритий; рядок — пошук відкритий (може бути порожнім).
+  const [query, setQuery] = useState<string | null>(null);
+  const searching = query !== null;
+  const shown = useMemo(() => (load.state === 'ready' ? filterByName(load.lots, query ?? '') : []), [load, query]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,7 +99,11 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
-      <ScreenHeader title="Лоти" action={{ icon: 'search', label: 'Пошук лотів', onPress: () => onSearch?.() }} />
+      <ScreenHeader
+        title="Лоти"
+        action={{ icon: 'search', label: 'Пошук лотів', onPress: () => setQuery('') }}
+        search={searching ? { value: query, onChangeText: setQuery, label: 'Пошук лотів', onClose: () => setQuery(null) } : undefined}
+      />
       <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
         <SegmentTabs items={tabs} value={tab} onChange={changeTab} />
       </View>
@@ -110,18 +119,35 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         </View>
       ) : (
         <FlatList
-          data={load.lots}
+          data={shown}
           keyExtractor={(l) => l.id}
           renderItem={({ item }) => <LotCard lot={item} onPress={item.status === 'draft' && onOpenLot ? () => onOpenLot(item.id) : undefined} />}
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
-            tab === 'draft' && load.lots.length > 0 ? (
+            tab === 'draft' && load.lots.length > 0 && !searching ? (
               <View style={{ marginBottom: t.space.sm }}>
                 <Banner kind="info" icon="photo_camera" text="Чернетки з фото вітрини. Перевірте назву, кількість і ціну — і публікуйте." />
               </View>
             ) : undefined
           }
-          ListEmptyComponent={<View style={styles.emptyWrap}><EmptyState icon="sell" title={EMPTY_TEXT[tab][0]} text={EMPTY_TEXT[tab][1]} /></View>}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              {searching && query.trim() && load.lots.length > 0 ? (
+                <EmptyState
+                  icon="search"
+                  title="Нічого не знайдено"
+                  text="Перевірте назву або спробуйте коротше слово."
+                  actions={
+                    <Button mode="contained-tonal" onPress={() => setQuery('')} accessibilityLabel="Очистити пошук" labelStyle={t.type.labelLarge}>
+                      Очистити пошук
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState icon="sell" title={EMPTY_TEXT[tab][0]} text={EMPTY_TEXT[tab][1]} />
+              )}
+            </View>
+          }
           contentContainerStyle={[styles.list, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}
         />
       )}

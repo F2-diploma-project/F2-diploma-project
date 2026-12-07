@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
+import { filterByName } from '../../data/search';
 import type { Category, MenuItem, MenuService, PosStatus } from '../../data/menu';
 import { useTheme } from '../../theme';
 import { MenuItemCard } from './MenuItemCard';
@@ -16,19 +17,20 @@ export interface MenuScreenProps {
   onOpenItem: (id: string) => void;
   onAddManual: () => void;
   onConnectPos: () => void;
-  onSearch?: () => void;
 }
 
 const ALL = 'all';
 
 /** «Меню» адміністратора: фільтри-категорії закріплені під шапкою, прокручується лише список. */
-export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos, onSearch }: MenuScreenProps) {
+export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: MenuScreenProps) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [category, setCategory] = useState(ALL);
   const [reloadKey, setReloadKey] = useState(0);
+  // null — пошук закритий; рядок — пошук відкритий (може бути порожнім).
+  const [query, setQuery] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -42,7 +44,7 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos, onS
     };
   }, [service, reloadKey]);
 
-  const visible = useMemo(() => (load.state === 'ready' ? load.items.filter((i) => category === ALL || i.category_id === category) : []), [load, category]);
+  const visible = useMemo(() => (load.state === 'ready' ? filterByName(load.items.filter((i) => category === ALL || i.category_id === category), query ?? '') : []), [load, category, query]);
 
   const addButton = (
     <Button mode="outlined" icon={({ color }) => <Icon name="add" color={color} size={18} />} onPress={onAddManual} accessibilityLabel="Додати позицію вручну" style={{ borderRadius: t.radius.full, borderColor: c.outline }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
@@ -100,13 +102,30 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos, onS
           renderItem={({ item }) => <MenuItemCard item={item} onPress={() => onOpenItem(item.id)} />}
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
-            pos.connected ? (
+            pos.connected && query === null ? (
               <View style={{ marginBottom: t.space.sm }}>
                 <Banner kind="info" icon="point_of_sale" text={`Меню й залишки підтягуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
               </View>
             ) : undefined
           }
-          ListEmptyComponent={<Text style={[t.type.bodyMedium, styles.empty, { color: c.onSurfaceVariant, padding: t.space.xl }]}>У цій категорії ще немає позицій.</Text>}
+          ListEmptyComponent={
+            query?.trim() ? (
+              <View style={styles.emptyWrap}>
+                <EmptyState
+                  icon="search"
+                  title="Нічого не знайдено"
+                  text="Перевірте назву або спробуйте коротше слово."
+                  actions={
+                    <Button mode="contained-tonal" onPress={() => setQuery('')} accessibilityLabel="Очистити пошук" labelStyle={t.type.labelLarge}>
+                      Очистити пошук
+                    </Button>
+                  }
+                />
+              </View>
+            ) : (
+              <Text style={[t.type.bodyMedium, styles.empty, { color: c.onSurfaceVariant, padding: t.space.xl }]}>У цій категорії ще немає позицій.</Text>
+            )
+          }
           ListFooterComponent={<View style={{ marginTop: t.space.sm }}>{addButton}</View>}
           contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset }}
         />
@@ -117,7 +136,11 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos, onS
   const hasItems = load.state === 'ready' && load.items.length > 0;
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
-      <ScreenHeader title="Меню" action={hasItems ? { icon: 'search', label: 'Пошук у меню', onPress: () => onSearch?.() } : undefined} />
+      <ScreenHeader
+        title="Меню"
+        action={hasItems ? { icon: 'search', label: 'Пошук у меню', onPress: () => setQuery('') } : undefined}
+        search={hasItems && query !== null ? { value: query, onChangeText: setQuery, label: 'Пошук у меню', onClose: () => setQuery(null) } : undefined}
+      />
       {body}
     </SafeAreaView>
   );
@@ -128,4 +151,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
   chipsBar: { flexGrow: 0 },
   empty: { textAlign: 'center' },
+  emptyWrap: { paddingTop: 24 },
 });
