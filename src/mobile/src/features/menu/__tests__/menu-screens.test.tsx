@@ -30,6 +30,36 @@ describe('Меню', () => {
     expect(screen.queryByText('Круасан з мигдалем')).toBeNull();
   });
 
+  it('пошук за назвою в шапці, порожній результат і вихід', async () => {
+    const user = userEvent.setup();
+    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await screen.findByText('Круасан з мигдалем');
+    await user.press(screen.getByRole('button', { name: 'Пошук у меню' }));
+    await user.type(screen.getByLabelText('Пошук у меню'), 'лимонад');
+    expect(screen.getByText('Лимонад домашній')).toBeOnTheScreen();
+    expect(screen.queryByText('Круасан з мигдалем')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Усе' })).toBeOnTheScreen();
+
+    await user.clear(screen.getByLabelText('Пошук у меню'));
+    await user.type(screen.getByLabelText('Пошук у меню'), 'піца');
+    expect(screen.getByText('Нічого не знайдено')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Очистити пошук' }));
+    expect(await screen.findByText('Круасан з мигдалем')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Закрити пошук' }));
+    expect(screen.getByRole('header', { name: 'Меню' })).toBeOnTheScreen();
+  });
+
+  it('пошук діє в межах вибраної категорії', async () => {
+    const user = userEvent.setup();
+    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await screen.findByText('Круасан з мигдалем');
+    await user.press(screen.getByRole('radio', { name: 'Напої' }));
+    await user.press(screen.getByRole('button', { name: 'Пошук у меню' }));
+    await user.type(screen.getByLabelText('Пошук у меню'), 'круасан');
+    expect(screen.getByText('Нічого не знайдено')).toBeOnTheScreen();
+  });
+
   it('відкриття позиції й «Додати позицію вручну» останнім рядком', async () => {
     const h = handlers();
     const user = userEvent.setup();

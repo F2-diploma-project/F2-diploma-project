@@ -73,4 +73,51 @@ describe('Екран «Лоти» касира', () => {
     await screen.findByText('Круасан з мигдалем');
     expect(screen.queryByRole('button', { name: 'Сфотографувати вітрину' })).toBeNull();
   });
+
+  describe('пошук', () => {
+    it('лупа відкриває поле в шапці й шукає за назвою в поточній вкладці', async () => {
+      const user = userEvent.setup();
+      await show();
+      await screen.findByText('Круасан з мигдалем');
+      await user.press(screen.getByRole('button', { name: 'Пошук лотів' }));
+      await user.type(screen.getByLabelText('Пошук лотів'), 'кіш');
+      expect(screen.getByText('Кіш зі шпинатом')).toBeOnTheScreen();
+      expect(screen.queryByText('Круасан з мигдалем')).toBeNull();
+      // вкладки лишаються на місці
+      expect(screen.getByRole('tab', { name: 'Активні · 4' })).toBeOnTheScreen();
+    });
+
+    it('нічого не знайдено → порожній стан, «Очистити пошук» повертає список', async () => {
+      const user = userEvent.setup();
+      await show();
+      await screen.findByText('Круасан з мигдалем');
+      await user.press(screen.getByRole('button', { name: 'Пошук лотів' }));
+      await user.type(screen.getByLabelText('Пошук лотів'), 'піца');
+      expect(screen.getByText('Нічого не знайдено')).toBeOnTheScreen();
+      await user.press(screen.getByRole('button', { name: 'Очистити пошук' }));
+      expect(await screen.findByText('Круасан з мигдалем')).toBeOnTheScreen();
+    });
+
+    it('«Закрити пошук» повертає заголовок і повний список', async () => {
+      const user = userEvent.setup();
+      await show();
+      await screen.findByText('Круасан з мигдалем');
+      await user.press(screen.getByRole('button', { name: 'Пошук лотів' }));
+      await user.type(screen.getByLabelText('Пошук лотів'), 'кіш');
+      await user.press(screen.getByRole('button', { name: 'Закрити пошук' }));
+      expect(screen.getByRole('header', { name: 'Лоти' })).toBeOnTheScreen();
+      expect(screen.getByText('Круасан з мигдалем')).toBeOnTheScreen();
+    });
+
+    it('перемикання вкладки шукає в новій вкладці', async () => {
+      const user = userEvent.setup();
+      await show();
+      await screen.findByText('Круасан з мигдалем');
+      await user.press(screen.getByRole('button', { name: 'Пошук лотів' }));
+      await user.type(screen.getByLabelText('Пошук лотів'), 'сирник');
+      expect(screen.getByText('Нічого не знайдено')).toBeOnTheScreen();
+      await user.press(screen.getByRole('tab', { name: 'Чернетки · 2' }));
+      expect(await screen.findByText('Сирник із родзинками')).toBeOnTheScreen();
+    });
+  });
 });
