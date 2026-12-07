@@ -1,5 +1,6 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useAuth } from '../../../data/auth';
+import { profileService } from '../../../data/services';
 import { backend } from '../../../data/mockStore';
 import { ProfileScreen } from '../../../features/profile/ProfileScreen';
 
@@ -14,7 +15,7 @@ export default function AdminSettings() {
       key={focused ? 'focused' : 'blurred'}
       variant="admin"
       login={session.login}
-      service={backend.profile}
+      service={profileService}
       posService={backend.menu}
       staffService={backend.staff}
       onStaff={() => router.push('/settings/staff')}

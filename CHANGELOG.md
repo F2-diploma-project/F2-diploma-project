@@ -10,6 +10,18 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Details:** New «Персонал» section in admin settings: list of cashiers with status, a switch to turn sign-in on or off (with confirmation), «Додати касира» with name, login and a temporary password of at least 12 characters, and a cashier screen that anonymizes the person on request. «Нова чернетка» now takes a gallery photo, pickup time, regular and new price. Icons beside text are centred.
 **Technical details:** Four new admin-only screens and one reworked draft screen in the mobile app. Data still comes from the built-in mock that mirrors the `/v1/venue/staff` API contract; no server, database or deployment changes.
 
+### Add lots and the marketplace feed to the backend — 08:08 UTC
+
+**Summary:** Staff can now create, edit, publish and withdraw lots, and the marketplace app can pick up published lots.
+**Details:** Staff create a draft lot or a two-to-three item bundle, edit it, publish it and withdraw it. If two people edit the same lot at once, the second gets a clear conflict instead of overwriting. The marketplace (Тема 1) reads new and changed lots page by page with its own access key, which can be revoked at any time. "My day" now counts the lots an employee published today. Menu items and categories come in a separate task.
+**Technical details:** New role-gated `/v1/venue/lots*` endpoints (admin and cashier) and two API-key endpoints for the B2C module (`/v1/lots/feed`, `/v1/lots/{id}`) per docs/api/openapi.yaml and contracts/b2c-contract.yaml, which is unchanged. Database change: a migration adds lots, bundle items, lot status history and API keys (only key hashes are stored). New commands create, list and revoke B2C keys. No new dependencies or environment variables.
+
+### Connect mobile login and profile to the backend — 08:06 UTC
+
+**Summary:** Staff can now sign in to the mobile app with their real account, and the app remembers them after a restart.
+**Details:** Login and the profile screen talk to the real server when the app is switched to backend mode; other screens stay on test data for now. Sign-in keys are kept in the phone's secure storage, renewed silently every 15 minutes, and erased on sign-out. Wrong password, locked account, too many attempts and no connection show the existing messages.
+**Technical details:** Mobile app only, no backend or database change. Uses the existing login, token refresh, `/v1/venue/me` and `/v1/venue/me/today` endpoints. New dependency `expo-secure-store`. A data-source switch (`EXPO_PUBLIC_DATA_SOURCE`, `EXPO_PUBLIC_API_URL`) keeps test data as the default. Sign-out does not yet revoke the session on the server: the contract has no logout endpoint.
+
 ## 2026-12-05
 
 ### Add staff login and roles to the backend — 17:13 UTC

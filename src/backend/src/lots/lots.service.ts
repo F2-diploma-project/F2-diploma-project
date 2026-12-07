@@ -1,0 +1,209 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Pool, PoolClient } from 'pg';
+import { ApiError } from '../common/api-error';
+import { PG_POOL } from '../database/database.module';
+import { withTransaction } from '../database/transaction';
+import { decodeFeedCursor, decodeVenueCursor, encodeFeedCursor, encodeVenueCursor } from './lot-cursor';
+import { CreateLotRequest, UpdateLotRequest, VENUE_PAGE_DEFAULT } from './lots.dto';
+import { FeedLotRecord, LotFields, LotRecord, LotStatus, lotsRepository } from './lots.repository';
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface FeedPage extends Page<FeedLotRecord> {
+  serverTime: string;
+}
+
+export const FEED_PAGE_DEFAULT = 100;
+
+/** Statuses whose fields may still be changed (contract: PATCH is allowed for draft and active). */
+const EDITABLE: readonly LotStatus[] = ['draft', 'active'];
+
+function parseTime(value: string, field: string): Date {
+  const time = new Date(value);
+  if (Number.isNaN(time.getTime())) throw ApiError.validation([{ field, issue: `${field} is not a valid date-time` }]);
+  return time;
+}
+
+function checkPickupWindow(from: Date, to: Date): void {
+  if (to.getTime() <= from.getTime()) {
+    throw ApiError.validation([{ field: 'pickup_to', issue: 'pickup_to must be later than pickup_from' }]);
+  }
+}
+
+@Injectable()
+export class LotsService {
+  private readonly logger = new Logger('Lots');
+
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  async create(userId: string, venueId: string, body: CreateLotRequest): Promise<LotRecord> {
+    const bundleItems = body.bundle_items ?? [];
+    const menuItemId = body.menu_item_id ?? null;
+    if (menuItemId !== null && bundleItems.length > 0) {
+      throw ApiError.validation([{ field: 'menu_item_id', issue: 'a bundle is not linked to a menu item' }]);
+    }
+    const pickupFrom = parseTime(body.pickup_from, 'pickup_from');
+    const pickupTo = parseTime(body.pickup_to, 'pickup_to');
+    checkPickupWindow(pickupFrom, pickupTo);
+    // The menu (catalog module) is not built yet, so no menu item can belong to the venue.
+    if (menuItemId !== null) throw this.notFound(userId, 'menu_item', menuItemId);
+
+    const lot = await withTransaction(this.pool, async (client) => {
+      const lotId = await lotsRepository.insert(client, {
+        venueId,
+        menuItemId,
+        name: body.name,
+        description: body.description ?? null,
+        basePriceMinor: body.base_price_minor,
+        quantity: body.quantity,
+        pickupFrom,
+        pickupTo,
+        allergens: body.allergens ?? [],
+        bundleItems: bundleItems.map((item) => ({ name: item.name, quantity: item.quantity })),
+      });
+      await lotsRepository.insertStatusChange(client, lotId, null, 'draft', userId);
+      return this.reload(client, venueId, lotId);
+    });
+    this.logger.log(JSON.stringify({ event: 'lot.created', lot_id: lot.id, user_id: userId }));
+    return lot;
+  }
+
+  async get(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
+    const lot = await lotsRepository.findInVenue(this.pool, venueId, lotId);
+    if (!lot) throw this.notFound(userId, 'lot', lotId);
+    return lot;
+  }
+
+  async list(
+    venueId: string,
+    status: LotStatus | undefined,
+    cursor: string | undefined,
+    limit = VENUE_PAGE_DEFAULT,
+  ): Promise<Page<LotRecord>> {
+    const after = cursor === undefined ? null : decodeVenueCursor(cursor);
+    const rows = await lotsRepository.listInVenue(this.pool, venueId, status ?? null, after, limit + 1);
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return { items, nextCursor: rows.length > limit && last ? encodeVenueCursor(last.position) : null };
+  }
+
+  /** Optimistic locking: the change applies only on the version the client read. */
+  async update(userId: string, venueId: string, lotId: string, body: UpdateLotRequest): Promise<LotRecord> {
+    const { version, ...changes } = body;
+    const values: unknown[] = Object.values(changes);
+    if (values.every((value) => value === undefined)) {
+      throw ApiError.validation([{ field: 'body', issue: 'must contain at least one field to change' }]);
+    }
+
+    return withTransaction(this.pool, async (client) => {
+      const lot = await this.lockForChange(client, userId, venueId, lotId);
+      if (!EDITABLE.includes(lot.status)) throw ApiError.invalidStateTransition(lot.status);
+      if (lot.version !== version) throw ApiError.versionConflict(version, lot.version);
+
+      const fields: LotFields = {
+        name: changes.name ?? lot.name,
+        description: changes.description === undefined ? lot.description : changes.description,
+        basePriceMinor: changes.base_price_minor ?? lot.basePriceMinor,
+        quantity: changes.quantity ?? lot.quantity,
+        pickupFrom: changes.pickup_from === undefined ? lot.pickupFrom : parseTime(changes.pickup_from, 'pickup_from'),
+        pickupTo: changes.pickup_to === undefined ? lot.pickupTo : parseTime(changes.pickup_to, 'pickup_to'),
+        allergens: changes.allergens ?? lot.allergens,
+        status: lot.status,
+      };
+      checkPickupWindow(fields.pickupFrom, fields.pickupTo);
+      // An active lot with nothing left is sold out (LotStatus in the contract).
+      if (lot.status === 'active' && fields.quantity === 0) fields.status = 'sold_out';
+
+      await lotsRepository.update(client, lot.id, fields, false);
+      if (fields.status !== lot.status) {
+        await lotsRepository.insertStatusChange(client, lot.id, lot.status, fields.status, userId);
+      }
+      return this.reload(client, venueId, lot.id);
+    });
+  }
+
+  /** draft → active: needs something to sell and a pickup window that has not ended. */
+  async publish(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
+    return this.transition(userId, venueId, lotId, 'draft', 'active', (lot) => {
+      const issues: { field: string; issue: string }[] = [];
+      if (lot.quantity < 1) issues.push({ field: 'quantity', issue: 'quantity must be at least 1 to publish' });
+      if (lot.pickupTo.getTime() <= Date.now()) {
+        issues.push({ field: 'pickup_to', issue: 'pickup window has already ended' });
+      }
+      if (issues.length > 0) throw ApiError.validation(issues);
+    });
+  }
+
+  /** active → withdrawn. */
+  async withdraw(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
+    return this.transition(userId, venueId, lotId, 'active', 'withdrawn', () => undefined);
+  }
+
+  /** Counter of GET /v1/venue/me/today. */
+  countPublishedToday(venueId: string, userId: string): Promise<number> {
+    return lotsRepository.countPublishedToday(this.pool, venueId, userId);
+  }
+
+  /** One page of the B2C feed; a cursor continues the snapshot its first page started. */
+  async feed(updatedSince: string | undefined, cursor: string | undefined, limit = FEED_PAGE_DEFAULT): Promise<FeedPage> {
+    const continued = cursor === undefined ? null : decodeFeedCursor(cursor);
+    const since =
+      continued?.since ?? (updatedSince === undefined ? null : parseTime(updatedSince, 'updated_since').toISOString());
+    const serverTime = continued?.serverTime ?? (await lotsRepository.feedServerTime(this.pool));
+
+    const rows = await lotsRepository.feedPage(this.pool, since, continued?.position ?? null, limit + 1);
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    const nextCursor =
+      rows.length > limit && last ? encodeFeedCursor({ position: last.position, since, serverTime }) : null;
+    return { items, nextCursor, serverTime };
+  }
+
+  /** A lot for the B2C module; drafts and unknown ids are both 404 LOT_NOT_FOUND. */
+  async getPublished(lotId: string): Promise<FeedLotRecord> {
+    const lot = await lotsRepository.findPublished(this.pool, lotId);
+    if (!lot) throw ApiError.lotNotFound(lotId);
+    return lot;
+  }
+
+  private async transition(
+    userId: string,
+    venueId: string,
+    lotId: string,
+    from: LotStatus,
+    to: LotStatus,
+    check: (lot: LotRecord) => void,
+  ): Promise<LotRecord> {
+    const lot = await withTransaction(this.pool, async (client) => {
+      const current = await this.lockForChange(client, userId, venueId, lotId);
+      if (current.status !== from) throw ApiError.invalidStateTransition(current.status, to);
+      check(current);
+      await lotsRepository.update(client, current.id, { ...current, status: to }, to === 'active');
+      await lotsRepository.insertStatusChange(client, current.id, from, to, userId);
+      return this.reload(client, venueId, current.id);
+    });
+    this.logger.log(JSON.stringify({ event: 'lot.status_changed', lot_id: lot.id, from, to, user_id: userId }));
+    return lot;
+  }
+
+  private async lockForChange(client: PoolClient, userId: string, venueId: string, lotId: string): Promise<LotRecord> {
+    const lot = await lotsRepository.findInVenue(client, venueId, lotId, true);
+    if (!lot) throw this.notFound(userId, 'lot', lotId);
+    return lot;
+  }
+
+  private async reload(client: PoolClient, venueId: string, lotId: string): Promise<LotRecord> {
+    const lot = await lotsRepository.findInVenue(client, venueId, lotId);
+    if (!lot) throw new Error('Lot disappeared inside its own transaction');
+    return lot;
+  }
+
+  /** Another venue's id answers like a missing one, and the attempt goes to the security log. */
+  private notFound(userId: string, resource: string, id: string): ApiError {
+    this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource, id, user_id: userId }));
+    return ApiError.notFound();
+  }
+}
