@@ -4,6 +4,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-07
 
+### Add real sign-out for staff — 13:33 UTC
+
+**Summary:** Tapping "Вийти" in the staff app now ends the session on the server too, not just on the phone.
+**Details:** On sign-out the app tells the server, which cancels this login's keys, so a copied key from that phone no longer works. Other phones of the same employee stay signed in. If there is no internet, the app still signs out on the phone after at most 5 seconds. The server always answers "done", so it never reveals whether a session existed.
+**Technical details:** One new public endpoint `POST /v1/auth/logout` in docs/api/openapi.yaml (takes the refresh token, revokes its whole token chain, always 204). The mobile app calls it from sign-out with a short timeout. No database, schema, dependency or deployment changes; the B2C contract is unchanged.
+
 ### Fix dead ends and lost work when leaving screens — 13:23 UTC
 
 **Summary:** The app no longer leaves you stuck on a loading or failed lot screen, and it asks before throwing away unsaved work.

@@ -97,7 +97,52 @@ describe('клієнт API: вхід і ключі', () => {
     expect(await t.client.hasSession()).toBe(true);
   });
 
-  it('вихід стирає ключі з телефона', async () => {
+  it('вихід повідомляє сервер довгим ключем (без короткого) і стирає ключі з телефона', async () => {
+    const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'POST /v1/auth/logout': [json(204)] });
+    await t.client.login('admin.maria', 'correct-horse-battery');
+    await t.client.logout();
+    expect(t.calls[1]).toMatchObject({ url: `${BASE}/v1/auth/logout`, method: 'POST', body: { refresh_token: tokenPair(1).refresh_token } });
+    expect(t.calls[1].headers.Authorization).toBeUndefined();
+    expect(await t.client.hasSession()).toBe(false);
+    expect(t.storage.dump()).toEqual({});
+  });
+
+  it.each([
+    ['немає зв’язку', 'offline' as const],
+    ['сервер мовчить', 'hang' as const],
+    ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' })],
+  ])('вихід: %s → ключі однаково стерто, без помилки', async (_name, reply) => {
+    const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'POST /v1/auth/logout': [reply] });
+    await t.client.login('admin.maria', 'correct-horse-battery');
+    await expect(t.client.logout()).resolves.toBeUndefined();
+    expect(t.storage.dump()).toEqual({});
+    await expect(t.client.get('/v1/venue/me')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+  });
+
+  it('вихід без збереженого входу не звертається до сервера', async () => {
+    const t = setup({});
+    await t.client.logout();
+    expect(t.calls).toHaveLength(0);
+  });
+
+  it('вихід під час тихого оновлення чекає його й відкликає новий ключ', async () => {
+    const t = setup({
+      'POST /v1/auth/login': [json(200, tokenPair(1))],
+      'POST /v1/auth/refresh': [json(200, tokenPair(2))],
+      'POST /v1/auth/logout': [json(204)],
+      'GET /v1/venue/me': [json(200, ME_ADMIN)],
+    });
+    await t.client.login('admin.maria', 'correct-horse-battery');
+    t.advance(900_000);
+    const pending = t.client.get('/v1/venue/me').catch(() => null);
+    await t.client.logout();
+    await pending;
+    const logoutCall = t.calls.find((c) => c.url.endsWith('/logout'));
+    expect(logoutCall?.body).toEqual({ refresh_token: tokenPair(2).refresh_token });
+    expect(t.storage.dump()).toEqual({});
+  });
+
+  it('стирання ключів без звернення до сервера', async () => {
     const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))] });
     await t.client.login('admin.maria', 'correct-horse-battery');
     await t.client.clear();

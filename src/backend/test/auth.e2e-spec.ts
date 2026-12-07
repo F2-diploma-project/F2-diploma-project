@@ -320,6 +320,78 @@ describe('Staff authentication', () => {
     });
   });
 
+  describe('POST /v1/auth/logout', () => {
+    it('answers 204 with an empty body and needs no access token', async () => {
+      const tokens = await t.login('cashier.olena');
+
+      const response = await t.http().post('/v1/auth/logout').send({ refresh_token: tokens.refresh_token }).expect(204);
+
+      expect(response.text).toBe('');
+    });
+
+    it('makes the refresh token unusable afterwards', async () => {
+      const tokens = await t.login('cashier.olena');
+      await t.http().post('/v1/auth/logout').send({ refresh_token: tokens.refresh_token }).expect(204);
+
+      const response = await t.http().post('/v1/auth/refresh').send({ refresh_token: tokens.refresh_token }).expect(401);
+      expect((response.body as ErrorBody).code).toBe('INVALID_REFRESH_TOKEN');
+    });
+
+    it('revokes the whole chain of this login, including tokens replaced earlier', async () => {
+      const first = await t.login('cashier.olena');
+      const second = (await t.http().post('/v1/auth/refresh').send({ refresh_token: first.refresh_token }).expect(200))
+        .body as { refresh_token: string };
+
+      await t.http().post('/v1/auth/logout').send({ refresh_token: second.refresh_token }).expect(204);
+
+      // Even within the 30 s retry grace, a replaced token of a logged-out chain gets nothing.
+      await t.http().post('/v1/auth/refresh').send({ refresh_token: first.refresh_token }).expect(401);
+      await t.http().post('/v1/auth/refresh').send({ refresh_token: second.refresh_token }).expect(401);
+      const live = await t.pool.query('SELECT 1 FROM refresh_tokens WHERE revoked_at IS NULL');
+      expect(live.rowCount).toBe(0);
+    });
+
+    it('logs out a chain when given a token that was already replaced', async () => {
+      const first = await t.login('cashier.olena');
+      const second = (await t.http().post('/v1/auth/refresh').send({ refresh_token: first.refresh_token }).expect(200))
+        .body as { refresh_token: string };
+
+      await t.http().post('/v1/auth/logout').send({ refresh_token: first.refresh_token }).expect(204);
+
+      await t.http().post('/v1/auth/refresh').send({ refresh_token: second.refresh_token }).expect(401);
+    });
+
+    it('does not touch other logins of the same user', async () => {
+      const phone = await t.login('cashier.olena');
+      const tablet = await t.login('cashier.olena');
+
+      await t.http().post('/v1/auth/logout').send({ refresh_token: phone.refresh_token }).expect(204);
+
+      await t.http().post('/v1/auth/refresh').send({ refresh_token: tablet.refresh_token }).expect(200);
+    });
+
+    it('answers a repeated logout with 204 too', async () => {
+      const tokens = await t.login('cashier.olena');
+      await t.http().post('/v1/auth/logout').send({ refresh_token: tokens.refresh_token }).expect(204);
+
+      await t.http().post('/v1/auth/logout').send({ refresh_token: tokens.refresh_token }).expect(204);
+    });
+
+    it('answers an unknown and an expired refresh token with 204, so the session state is not revealed', async () => {
+      await t.http().post('/v1/auth/logout').send({ refresh_token: 'z'.repeat(43) }).expect(204);
+
+      const tokens = await t.login('cashier.olena');
+      await t.pool.query("UPDATE refresh_tokens SET expires_at = now() - interval '1 second'");
+      await t.http().post('/v1/auth/logout').send({ refresh_token: tokens.refresh_token }).expect(204);
+    });
+
+    it('rejects a malformed body with 400 VALIDATION_ERROR', async () => {
+      const response = await t.http().post('/v1/auth/logout').send({ refresh_token: 'short' }).expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+  });
+
   describe('Bearer access token', () => {
     it('accepts a valid token on a protected route', async () => {
       const tokens = await t.login('cashier.olena');

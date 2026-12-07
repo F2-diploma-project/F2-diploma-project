@@ -155,6 +155,35 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Вихід із сесії
+      description: |
+        Відкликає всі refresh-токени ланцюга, до якого належить переданий токен (тобто цей вхід на цьому пристрої);
+        інші входи того самого працівника не зачіпаються. Після виходу `POST /v1/auth/refresh` з будь-яким токеном
+        цього ланцюга дає `401 INVALID_REFRESH_TOKEN`. Access-токен не потрібен (він міг уже сплисти) і не
+        відкликається: він діє до кінця свого строку (до 15 хв), тому клієнт стирає його сам.
+        Невідомий, прострочений чи вже відкликаний токен і повторний виклик теж дають `204`, щоб відповідь не
+        розкривала стан сесії.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: Вихід виконано (або сесії вже немає).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/staff:
     get:
       tags: [Staff]
