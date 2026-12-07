@@ -116,7 +116,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title={title} onBack={onBack} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           {item ? (
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}

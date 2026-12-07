@@ -125,8 +125,9 @@ describe('Новий касир', () => {
     expect(screen.getByText('Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно.')).toBeOnTheScreen();
     expect(screen.getByText('Латиниця, цифри, крапка, дефіс або _')).toBeOnTheScreen();
     expect(screen.getByText('Щонайменше 12 символів')).toBeOnTheScreen();
-    // однакові проміжки між полями: під кожним полем є місце для підказки, навіть порожнє
-    for (const key of ['display_name', 'login', 'password']) expect(screen.getByTestId(`hint-${key}`, { includeHiddenElements: true })).toBeOnTheScreen();
+    // однаковий проміжок між полями й жодного порожнього місця під полем без підказки
+    expect(screen.getByTestId('cashier-fields')).toHaveStyle({ gap: 16 });
+    expect(screen.queryByTestId('hint-display_name', { includeHiddenElements: true })).toBeNull();
     await user.press(screen.getByRole('button', { name: 'Закрити' }));
     expect(onClose).toHaveBeenCalled();
   });
