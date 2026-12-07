@@ -109,6 +109,10 @@ describe('Banner, EmptyState, Toast', () => {
     expect(screen.getByText('Чернетки з фото вітрини.')).toBeOnTheScreen();
     expect(screen.getByTestId('banner')).toHaveStyle({ backgroundColor: colors.light.card });
   });
+  it('плашка банера — по центру висоти тексту, навіть у три рядки', async () => {
+    await wrap(<Banner kind="warn" icon="warning" text={'Перший рядок.\nДругий рядок.\nТретій рядок.'} />);
+    expect(screen.getByTestId('banner')).toHaveStyle({ alignItems: 'center' });
+  });
   it('порожній стан з дією', async () => {
     const onAction = jest.fn();
     const user = userEvent.setup();

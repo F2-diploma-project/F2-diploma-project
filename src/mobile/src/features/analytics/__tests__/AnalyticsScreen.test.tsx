@@ -22,6 +22,12 @@ describe('Аналітика', () => {
     expect(screen.getByRole('tab', { name: '7 днів' })).toBeSelected();
   });
 
+  it('плашка іконки в картці показника — по центру висоти підпису (рішення Марії, 2026-12-07)', async () => {
+    await wrap(<AnalyticsScreen service={service()} now={now} />);
+    await screen.findByText('12 300 ₴');
+    for (const head of screen.getAllByTestId('metric-head')) expect(head).toHaveStyle({ alignItems: 'center' });
+  });
+
   it('графік за тиждень: сім днів, найкращий день, значення в тисячах', async () => {
     await wrap(<AnalyticsScreen service={service()} now={now} />);
     expect(await screen.findByText('Продажі за тиждень, ₴')).toBeOnTheScreen();
