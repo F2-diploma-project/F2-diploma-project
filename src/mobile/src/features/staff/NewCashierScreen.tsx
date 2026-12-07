@@ -47,10 +47,15 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
     style: { backgroundColor: c.surface },
     error: Boolean(show(key)),
   });
+  // Під кожним полем — місце для підказки однакової висоти (навіть порожнє), щоб проміжки між полями були рівні.
   const helper = (key: keyof CreateCashierRequest, hint?: string) => {
     const err = show(key);
-    if (err) return <HelperText type="error">{err}</HelperText>;
-    return hint ? <HelperText type="info">{hint}</HelperText> : null;
+    if (err) return <HelperText testID={`hint-${key}`} type="error">{err}</HelperText>;
+    return (
+      <HelperText testID={`hint-${key}`} type="info" visible={Boolean(hint)}>
+        {hint ?? ' '}
+      </HelperText>
+    );
   };
 
   return (
@@ -60,34 +65,36 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           <Banner kind="info" icon="info" text="Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно." />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
-          <View>
-            <TextInput {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" right={show('display_name') ? errorIcon : undefined} />
-            {helper('display_name')}
-          </View>
-          <View>
-            <TextInput {...field('Логін', 'login')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" right={show('login') ? errorIcon : undefined} />
-            {helper('login', 'Латиниця, цифри, крапка, дефіс або _')}
-          </View>
-          <View>
-            <TextInput
-              {...field('Тимчасовий пароль', 'password')}
-              value={form.password}
-              onChangeText={(password) => set({ password })}
-              secureTextEntry={!visible}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              textContentType="none"
-              right={
-                <TextInput.Icon
-                  icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} size={24} />}
-                  onPress={() => setVisible((v) => !v)}
-                  accessibilityLabel={visible ? 'Сховати пароль' : 'Показати пароль'}
-                  accessibilityRole="button"
-                />
-              }
-            />
-            {helper('password', `Щонайменше ${PASSWORD_MIN} символів`)}
+          <View style={{ gap: t.space.xs }}>
+            <View>
+              <TextInput {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" right={show('display_name') ? errorIcon : undefined} />
+              {helper('display_name')}
+            </View>
+            <View>
+              <TextInput {...field('Логін', 'login')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" right={show('login') ? errorIcon : undefined} />
+              {helper('login', 'Латиниця, цифри, крапка, дефіс або _')}
+            </View>
+            <View>
+              <TextInput
+                {...field('Тимчасовий пароль', 'password')}
+                value={form.password}
+                onChangeText={(password) => set({ password })}
+                secureTextEntry={!visible}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                textContentType="none"
+                right={
+                  <TextInput.Icon
+                    icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} size={24} />}
+                    onPress={() => setVisible((v) => !v)}
+                    accessibilityLabel={visible ? 'Сховати пароль' : 'Показати пароль'}
+                    accessibilityRole="button"
+                  />
+                }
+              />
+              {helper('password', `Щонайменше ${PASSWORD_MIN} символів`)}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
