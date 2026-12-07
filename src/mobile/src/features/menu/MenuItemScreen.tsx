@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, HelperText, Menu, TextInput } from 'react-native-paper';
+import { Button, Menu, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, EmptyState, FilterChip, TopBar } from '../../components/ui';
+import { Banner, EmptyState, FieldHint, FilterChip, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, type Category, type MenuItem, type MenuService, type PosStatus } from '../../data/menu';
 import type { AllergenCode } from '../../data/types';
@@ -130,12 +130,12 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View>
             <TextInput {...field} label="Назва" accessibilityLabel="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={Boolean(show('name'))} maxLength={MENU_NAME_MAX} />
-            {show('name') ? <HelperText type="error">{show('name')}</HelperText> : null}
+            {show('name') ? <FieldHint type="error">{show('name')}</FieldHint> : null}
           </View>
           <View style={[styles.row, styles.top, { gap: t.space.md }]}>
             <View style={styles.flex}>
               <TextInput {...field} label="Ціна, ₴" accessibilityLabel="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={Boolean(show('price'))} />
-              {show('price') ? <HelperText type="error">{show('price')}</HelperText> : null}
+              {show('price') ? <FieldHint type="error">{show('price')}</FieldHint> : null}
             </View>
             <View style={styles.flex}>
               <Menu

@@ -1,10 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ActivityIndicator, Button, HelperText, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, FilterChip, TopBar } from '../../components/ui';
+import { Banner, FieldHint, FilterChip, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
@@ -217,7 +217,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
     error: Boolean(show(key)),
     right: show(key) ? <TextInput.Icon icon={() => <Icon name="error" color={c.error} size={24} />} accessibilityLabel="Помилка" /> : undefined,
   });
-  const errorText = (key: keyof typeof errors) => (show(key) ? <HelperText type="error">{show(key)}</HelperText> : null);
+  const errorText = (key: keyof typeof errors) => (show(key) ? <FieldHint type="error">{show(key)}</FieldHint> : null);
   const isDraft = lot.status === 'draft';
 
   return (
@@ -249,7 +249,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
               </View>
               <View style={styles.flex}>
                 <TextInput {...field('Нова ціна, ₴', 'price')} value={form.price} onChangeText={(price) => set({ price })} keyboardType="decimal-pad" />
-                {show('price') ? errorText('price') : discount ? <HelperText type="info">{`Знижка ${discount.replace('−', '')}`}</HelperText> : null}
+                {show('price') ? errorText('price') : discount ? <FieldHint type="info">{`Знижка ${discount.replace('−', '')}`}</FieldHint> : null}
               </View>
             </View>
           ) : (
@@ -258,9 +258,9 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
               {show('price') ? (
                 errorText('price')
               ) : lot.regular_price_minor ? (
-                <HelperText type="info">
+                <FieldHint type="info">
                   {`Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ')}
-                </HelperText>
+                </FieldHint>
               ) : null}
             </View>
           )}

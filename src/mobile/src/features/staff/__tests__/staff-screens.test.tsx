@@ -128,6 +128,8 @@ describe('Новий касир', () => {
     // однаковий проміжок між полями й жодного порожнього місця під полем без підказки
     expect(screen.getByTestId('cashier-fields')).toHaveStyle({ gap: 16 });
     expect(screen.queryByTestId('hint-display_name', { includeHiddenElements: true })).toBeNull();
+    // у підказки немає нижнього відступу — після неї той самий проміжок, що й між полями
+    expect(screen.getByTestId('hint-login')).toHaveStyle({ paddingBottom: 0 });
     await user.press(screen.getByRole('button', { name: 'Закрити' }));
     expect(onClose).toHaveBeenCalled();
   });

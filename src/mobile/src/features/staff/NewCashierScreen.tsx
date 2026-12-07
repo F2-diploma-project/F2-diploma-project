@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, TextInput } from 'react-native-paper';
+import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, TopBar } from '../../components/ui';
+import { Banner, FieldHint, TopBar } from '../../components/ui';
 import { PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 
@@ -51,8 +51,8 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
   // підказка лише тоді, коли є текст, — порожнього місця під полем не лишаємо.
   const helper = (key: keyof CreateCashierRequest, hint?: string) => {
     const err = show(key);
-    if (err) return <HelperText testID={`hint-${key}`} type="error">{err}</HelperText>;
-    return hint ? <HelperText testID={`hint-${key}`} type="info">{hint}</HelperText> : null;
+    if (err) return <FieldHint testID={`hint-${key}`} type="error">{err}</FieldHint>;
+    return hint ? <FieldHint testID={`hint-${key}`} type="info">{hint}</FieldHint> : null;
   };
 
   return (
