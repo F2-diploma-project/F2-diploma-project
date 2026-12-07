@@ -124,7 +124,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title={title} onBack={back} />
-      <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цій позиції не збережуться." confirmLabel="Вийти" cancelLabel="Лишитись" onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
+      <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цій позиції не збережуться." confirmLabel="Вийти" cancelLabel="Лишитись" destructive onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }} keyboardShouldPersistTaps="handled">
           {item ? (

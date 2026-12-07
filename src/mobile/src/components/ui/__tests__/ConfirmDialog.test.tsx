@@ -9,7 +9,7 @@ const setup = async (visible = true) => {
   const user = userEvent.setup();
   await render(
     <ThemeProvider>
-      <ConfirmDialog visible={visible} title="Вийти без збереження?" text="Зміни буде втрачено." confirmLabel="Вийти" cancelLabel="Лишитись" {...props} />
+      <ConfirmDialog visible={visible} title="Вийти без збереження?" text="Зміни буде втрачено." confirmLabel="Вийти" cancelLabel="Лишитись" destructive {...props} />
     </ThemeProvider>,
   );
   return { user, ...props };
@@ -35,5 +35,14 @@ describe('ConfirmDialog', () => {
   it('прихований, поки visible = false', async () => {
     await setup(false);
     expect(screen.queryByText('Вийти без збереження?')).toBeNull();
+  });
+});
+
+describe('ConfirmDialog — вигляд (рішення Марії, 2026-12-07)', () => {
+  it('дві кнопки з обведенням одна під одною, «Вийти» — червона', async () => {
+    await setup();
+    expect(screen.getByTestId('confirm-dialog-actions')).toHaveStyle({ flexDirection: 'column', alignItems: 'stretch' });
+    expect(screen.getByTestId('confirm-dialog-confirm-container')).toHaveStyle({ borderWidth: 1 });
+    expect(screen.getByTestId('confirm-dialog-cancel-container')).toHaveStyle({ borderWidth: 1 });
   });
 });

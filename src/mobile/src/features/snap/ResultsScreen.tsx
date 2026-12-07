@@ -234,6 +234,7 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
         title="Вийти з результатів?"
         text={`Ще ${pending.length} ${plural(pending.length, ['позиція не перевірена', 'позиції не перевірені', 'позицій не перевірено'])}. ${pending.length === 1 ? 'Вона зникне' : 'Вони зникнуть'} зі списку.`}
         confirmLabel="Вийти"
+        destructive
         cancelLabel="Лишитись"
         onConfirm={() => { setConfirmExit(false); onClose(); }}
         onCancel={() => setConfirmExit(false)}

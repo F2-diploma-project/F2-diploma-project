@@ -142,7 +142,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title={lot.id === 'new' ? 'Новий лот' : 'Чернетка лота'} onBack={back} />
-      <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цьому лоті не збережуться." confirmLabel="Вийти" cancelLabel="Лишитись" onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
+      <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цьому лоті не збережуться." confirmLabel="Вийти" cancelLabel="Лишитись" destructive onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }} keyboardShouldPersistTaps="handled">
           <View style={[styles.photo, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant }]}>
