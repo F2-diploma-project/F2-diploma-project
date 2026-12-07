@@ -7,6 +7,7 @@ import { Banner } from '../Banner';
 import { BottomNav } from '../BottomNav';
 import { CameraFab } from '../CameraFab';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { Toggle } from '../Toggle';
 import { TopBar } from '../TopBar';
 import { EmptyState } from '../EmptyState';
 import { LotCard } from '../LotCard';
@@ -165,5 +166,30 @@ describe('BottomNav — відступ знизу', () => {
       </SafeAreaProvider>,
     );
     expect(screen.getByTestId('bottom-nav')).toHaveStyle({ bottom: 24 });
+  });
+});
+
+describe('Toggle (перемикач M3, як у Figma «Сповіщення»)', () => {
+  it('увімкнений: бірюзова доріжка, біла кулька з галочкою; натиск вимикає', async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<Toggle value onValueChange={onValueChange} accessibilityLabel="Олена Коваль може входити" />);
+    const sw = screen.getByRole('switch', { name: 'Олена Коваль може входити' });
+    expect(sw).toBeChecked();
+    expect(screen.getByTestId('toggle-track')).toHaveStyle({ width: 52, height: 32, backgroundColor: colors.light.primary });
+    expect(screen.getByTestId('toggle-thumb')).toHaveStyle({ width: 24, height: 24, backgroundColor: colors.light.onPrimary });
+    expect(screen.getByTestId('toggle-check')).toBeOnTheScreen();
+    await user.press(sw);
+    expect(onValueChange).toHaveBeenCalledWith(false);
+  });
+
+  it('вимкнений: доріжка з обведенням, мала кулька без галочки, зона натиску ≥ 48', async () => {
+    await wrap(<Toggle value={false} onValueChange={jest.fn()} accessibilityLabel="Ігор" />);
+    const sw = screen.getByRole('switch', { name: 'Ігор' });
+    expect(sw).not.toBeChecked();
+    expect(sw).toHaveStyle({ minHeight: 48, minWidth: 48 });
+    expect(screen.getByTestId('toggle-track')).toHaveStyle({ backgroundColor: colors.light.surfaceVariant, borderWidth: 2, borderColor: colors.light.outline });
+    expect(screen.getByTestId('toggle-thumb')).toHaveStyle({ width: 16, height: 16, backgroundColor: colors.light.outline });
+    expect(screen.queryByTestId('toggle-check')).toBeNull();
   });
 });

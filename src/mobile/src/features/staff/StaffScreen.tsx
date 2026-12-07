@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Switch } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, ConfirmDialog, EmptyState, Toast, TopBar } from '../../components/ui';
+import { Banner, ConfirmDialog, EmptyState, Toast, Toggle, TopBar } from '../../components/ui';
 import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 import { StaffCard } from './StaffCard';
@@ -110,11 +110,10 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
             onPress={() => onOpen(s.id)}
             trailing={
               isAnonymized(s) ? null : (
-                <Switch
+                <Toggle
                   value={s.is_active}
                   disabled={busyId === s.id}
                   onValueChange={(next) => (next ? setActive(s, true) : setConfirm(s))}
-                  color={c.primary}
                   accessibilityLabel={`${s.display_name} може входити`}
                 />
               )
