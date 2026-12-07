@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useAuth } from '../data/auth';
-import { authService } from '../data/mockAuth';
+import { authService } from '../data/services';
 import { LoginScreen } from '../features/auth/LoginScreen';
 
 export default function Login() {

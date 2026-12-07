@@ -1,6 +1,6 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useAuth } from '../../../data/auth';
-import { backend } from '../../../data/mockStore';
+import { profileService } from '../../../data/services';
 import { ProfileScreen } from '../../../features/profile/ProfileScreen';
 
 export default function CashierProfile() {
@@ -14,7 +14,7 @@ export default function CashierProfile() {
       // Повернення на вкладку перечитує підсумок дня.
       key={focused ? 'focused' : 'blurred'}
       login={session.login}
-      service={backend.profile}
+      service={profileService}
       onNotifications={() => router.push('/settings/notifications')}
       onHelp={() => router.push('/settings/help')}
       onSignOut={signOut}

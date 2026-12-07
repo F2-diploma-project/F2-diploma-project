@@ -10,6 +10,7 @@ import { AppThrottlerGuard } from '../throttling/app-throttler.guard';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
 import { ThrottlingStorageModule } from '../throttling/throttling-storage.module';
 import { AuthController } from './auth.controller';
+import { ApiKeyGuard } from './api-key.guard';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { PasswordHasher } from './password-hasher';
@@ -50,6 +51,7 @@ const REQUESTS_PER_MINUTE = 100;
     UnknownLoginLockout,
     // Order matters: who is calling → how often → may this role call the route.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: ApiKeyGuard },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
