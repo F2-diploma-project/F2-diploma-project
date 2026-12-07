@@ -1,6 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { Icon, type IconName } from '../icons/Icon';
 
@@ -10,10 +9,13 @@ export interface NavItem {
   icon: IconName;
 }
 
-/** Відступ навігації від низу екрана: безпечна зона (або 12) + 12. */
+/**
+ * Відступ навігації від низу екрана — 24, як у дизайн-системі (рішення Марії, 2026-12-07).
+ * Раніше додавався до безпечної зони iPhone (34 + 12 = 46) — панель висіла надто високо.
+ * Панель усе одно стоїть вище смуги «додому» (та займає нижні ~8 пт).
+ */
 function useNavBottom() {
-  const insets = useSafeAreaInsets();
-  return Math.max(insets.bottom, 12) + 12;
+  return useTheme().space.xl;
 }
 
 /** Чи стоїть кнопка камери над навігацією (адміністратор: 5 пунктів, поруч не влазить). */
@@ -49,7 +51,7 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
   const bottom = useNavBottom();
   const width = items.length <= 3 ? 264 : 388;
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
+    <View testID="bottom-nav" pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
       {accessoryAbove && accessory ? (
         // Відступ справа 16 від краю екрана (обгортка вже відступає на 12), 12 — до навігації.
         <View testID="camera-fab-above" pointerEvents="box-none" style={[styles.above, { paddingRight: t.space.lg - 12, marginBottom: t.space.md }]}>{accessory}</View>

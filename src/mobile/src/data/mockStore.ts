@@ -4,6 +4,7 @@ import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
 import { MenuError, type Category, type MenuItem, type MenuService, type PosStatus } from './menu';
 import { addDays, isoDate, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type TrendPoint } from './analytics';
+import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
 
 /** Спільне сховище заглушки: лоти, завдання розпізнавання. Замінюється на клієнт API. */
 const at = (h: number, m = 0) => {
@@ -67,6 +68,14 @@ export const FIXTURE_MENU: MenuItem[] = [
   item('menu-set-tea', 'Сет «Сирник + чай»', 'cat-sets', 11500, ['milk', 'eggs'], P.syrnyk),
 ];
 
+/** Облікові записи закладу (`GET /v1/venue/staff`). Не справжні люди. */
+export const FIXTURE_STAFF: Staff[] = [
+  { id: 'staff-admin.maria', login: 'admin.maria', display_name: 'Марія Гнатюк', role: 'admin', is_active: true, created_at: '2026-10-01T09:00:00.000Z' },
+  { id: 'staff-cashier.olena', login: 'cashier.olena', display_name: 'Олена Коваль', role: 'cashier', is_active: true, created_at: '2026-10-02T09:00:00.000Z' },
+  { id: 'staff-cashier.anna', login: 'cashier.anna', display_name: 'Анна Мельник', role: 'cashier', is_active: true, created_at: '2026-10-05T09:00:00.000Z' },
+  { id: 'staff-cashier.ihor', login: 'cashier.ihor', display_name: 'Ігор Савчук', role: 'cashier', is_active: false, created_at: '2026-10-09T09:00:00.000Z' },
+];
+
 /** Виторг за днем тижня (₴, неділя — 0) для тестової динаміки; усі тижні до поточного — на 15 % слабші. */
 const WEEKDAY_REVENUE = [1500, 1300, 1700, 1100, 2200, 2600, 1900];
 
@@ -96,9 +105,11 @@ export interface MockOptions {
   sales?: 'ok' | 'none';
   /** Поточний час (для тестів аналітики). */
   now?: () => Date;
+  /** Персонал: `ok` — три касири; `none` — лише адміністратор. */
+  staff?: 'ok' | 'none';
 }
 
-export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = false, recognition = 'ok', processingPolls = 2, codeAttemptsPerMinute = 10, pos = 'connected', sales = 'ok', now = () => new Date() }: MockOptions = {}) {
+export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = false, recognition = 'ok', processingPolls = 2, codeAttemptsPerMinute = 10, pos = 'connected', sales = 'ok', now = () => new Date(), staff = 'ok' }: MockOptions = {}) {
   let data: StaffLot[] = lots.map((l) => ({ ...l }));
   const jobs = new Map<string, { job: RecognitionJob; polls: number; photo: string | number | null }>();
   let seq = 0;
@@ -371,7 +382,47 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
-  return { lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService, menu: menuService, analytics: analyticsService };
+  let staffList: Staff[] = FIXTURE_STAFF.filter((s) => staff === 'ok' || s.role === 'admin').map((s) => ({ ...s }));
+  const staffWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new StaffError('NETWORK')) : resolve()), delayMs));
+  const findStaff = (id: string) => {
+    const found = staffList.find((s) => s.id === id);
+    if (!found) throw new StaffError('NOT_FOUND');
+    return found;
+  };
+  const putStaff = (next: Staff) => {
+    staffList = staffList.map((s) => (s.id === next.id ? next : s));
+    return { ...next };
+  };
+
+  const staffService: StaffService = {
+    async list(filter) {
+      await staffWait();
+      return staffList.filter((s) => filter?.is_active === undefined || s.is_active === filter.is_active).map((s) => ({ ...s }));
+    },
+    async create(input) {
+      await staffWait();
+      if (Object.values(validateCashier(input)).some(Boolean)) throw new StaffError('VALIDATION');
+      const login = input.login.trim();
+      // Логін унікальний без огляду на регістр.
+      if (staffList.some((s) => s.login.toLowerCase() === login.toLowerCase())) throw new StaffError('LOGIN_TAKEN');
+      const created: Staff = { id: `staff-new-${++seq}`, login, display_name: input.display_name.trim(), role: 'cashier', is_active: true, created_at: now().toISOString() };
+      staffList = [...staffList, created];
+      return { ...created };
+    },
+    async update(id, patch) {
+      await staffWait();
+      const current = findStaff(id);
+      if (patch.display_name !== undefined && !patch.display_name.trim()) throw new StaffError('VALIDATION');
+      return putStaff({ ...current, ...patch, ...(patch.display_name !== undefined ? { display_name: patch.display_name.trim() } : {}) });
+    },
+    async anonymize(id) {
+      await staffWait();
+      const current = findStaff(id);
+      putStaff({ ...current, display_name: ANONYMIZED_NAME, login: `${ANONYMIZED_LOGIN_PREFIX}${(++seq).toString(16).padStart(8, '0')}`, is_active: false });
+    },
+  };
+
+  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService, menu: menuService, analytics: analyticsService };
 }
 
 /** Один екземпляр на весь застосунок (поки немає API). */

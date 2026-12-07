@@ -4,6 +4,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-07
 
+### Add staff management and manual draft lots to the mobile app — 08:15 UTC
+
+**Summary:** Admins can now add, switch off and anonymize cashiers in the app, and staff can add a lot by hand with a photo from the phone gallery.
+**Details:** New «Персонал» section in admin settings: list of cashiers with status, a switch to turn sign-in on or off (with confirmation), «Додати касира» with name, login and a temporary password of at least 12 characters, and a cashier screen that anonymizes the person on request. «Нова чернетка» now takes a gallery photo, pickup time, regular and new price. Icons beside text are centred.
+**Technical details:** Four new admin-only screens and one reworked draft screen in the mobile app. Data still comes from the built-in mock that mirrors the `/v1/venue/staff` API contract; no server, database or deployment changes.
+
 ### Add lots and the marketplace feed to the backend — 08:08 UTC
 
 **Summary:** Staff can now create, edit, publish and withdraw lots, and the marketplace app can pick up published lots.

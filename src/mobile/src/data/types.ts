@@ -16,6 +16,8 @@ export interface StaffLot {
   regular_price_minor: number | null;
   quantity: number;
   unit: 'pcs' | 'sets' | 'portions';
+  /** Початок видачі; у лотів із розпізнавання тестова заглушка його не задає. */
+  pickup_from?: string;
   pickup_to: string;
   status: VenueLotStatus;
   is_bundle: boolean;
@@ -42,6 +44,7 @@ export interface LotCreate {
   base_price_minor: number;
   regular_price_minor?: number | null;
   quantity: number;
+  pickup_from?: string;
   pickup_to: string;
   allergens?: AllergenCode[];
   bundle_items?: { name: string; quantity: number }[];
