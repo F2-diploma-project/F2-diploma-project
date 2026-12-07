@@ -3,7 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, LotCard, TopBar } from '../../components/ui';
+import { Banner, ConfirmDialog, LotCard, TopBar } from '../../components/ui';
 import { formatDiscount, formatPrice, imageSource, plural } from '../../data/format';
 import { cropLayout, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
 import type { LotsService, StaffLot } from '../../data/types';
@@ -161,6 +161,9 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
   const [bundleAdded, setBundleAdded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [confirmExit, setConfirmExit] = useState(false);
 
   const loadDraft = useCallback(async (lotId: string) => {
     const lot = await lots.get(lotId);
@@ -174,11 +177,21 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
       setItems(job.items);
       setBundle(job.bundle_suggestion ?? null);
       await Promise.all(job.items.filter((i) => i.lot_id).map((i) => loadDraft(i.lot_id as string)));
-    }).catch(() => alive && setError('Не вдалося завантажити результат. Спробуйте ще раз.'));
+    }).catch(() => {
+      if (!alive) return;
+      setLoadFailed(true);
+      setError('Не вдалося завантажити результат. Спробуйте ще раз.');
+    });
     return () => {
       alive = false;
     };
-  }, [jobId, recognition, loadDraft]);
+  }, [jobId, recognition, loadDraft, reloadKey]);
+
+  const retryLoad = () => {
+    setLoadFailed(false);
+    setError(null);
+    setReloadKey((k) => k + 1);
+  };
 
   const accepted = (items ?? []).filter((i) => i.lot_id && (i.review_status === 'auto_accepted' || i.review_status === 'accepted'));
   const pending = (items ?? []).filter((i) => i.review_status === 'pending_review');
@@ -211,15 +224,30 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
   };
 
   const n = accepted.length;
+  const close = () => (pending.length > 0 ? setConfirmExit(true) : onClose());
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
-      <TopBar title="Знайдено на фото" onClose={onClose} />
+      <TopBar title="Знайдено на фото" onClose={close} />
+      <ConfirmDialog
+        visible={confirmExit}
+        title="Вийти з результатів?"
+        text={`Ще ${pending.length} ${plural(pending.length, ['позиція не перевірена', 'позиції не перевірені', 'позицій не перевірено'])}. ${pending.length === 1 ? 'Вона зникне' : 'Вони зникнуть'} зі списку.`}
+        confirmLabel="Вийти"
+        cancelLabel="Лишитись"
+        onConfirm={() => { setConfirmExit(false); onClose(); }}
+        onCancel={() => setConfirmExit(false)}
+      />
       {items === null && !error ? (
         <View style={styles.center}><ActivityIndicator color={c.primary} /></View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }}>
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
+          {loadFailed ? (
+            <Button mode="contained-tonal" icon="refresh" onPress={retryLoad} accessibilityLabel="Спробувати ще раз" labelStyle={t.type.labelLarge}>
+              Спробувати ще раз
+            </Button>
+          ) : null}
           {n > 0 ? <Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /> : null}
           {bundleAdded ? <Banner kind="info" icon="bolt" text="Набір додано до чернеток" /> : null}
           {accepted.map((i) => {

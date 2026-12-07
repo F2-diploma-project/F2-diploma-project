@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Sc
 import { Button, HelperText, Menu, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, EmptyState, FilterChip, TopBar } from '../../components/ui';
+import { Banner, ConfirmDialog, EmptyState, FilterChip, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, type Category, type MenuItem, type MenuService, type PosStatus } from '../../data/menu';
 import type { AllergenCode } from '../../data/types';
@@ -26,6 +26,9 @@ function toMinor(price: string): number | null {
   return Math.round(Number(normalized) * 100);
 }
 
+/** Однаковий відбиток форми для порівняння з початковими значеннями (порядок алергенів не важливий). */
+const fingerprint = (f: Form) => JSON.stringify({ ...f, allergens: [...f.allergens].sort() });
+
 const fromMinor = (minor: number) => (minor % 100 ? (minor / 100).toFixed(2).replace('.', ',') : String(minor / 100));
 
 /** «Позиція меню»: для позицій з каси змінюються лише категорія й алергени; `itemId = 'new'` — нова позиція вручну. */
@@ -40,6 +43,8 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [initial, setInitial] = useState<string | null>(null);
+  const [confirmExit, setConfirmExit] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -47,9 +52,11 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
       ([item, categories, pos]) => {
         if (!alive) return;
         setLoad({ state: 'ready', item, categories, pos });
-        setForm(item
+        const loaded: Form = item
           ? { name: item.name, price: fromMinor(item.base_price_minor), categoryId: item.category_id, allergens: [...item.allergens] }
-          : { name: '', price: '', categoryId: categories[0]?.id ?? '', allergens: [] });
+          : { name: '', price: '', categoryId: categories[0]?.id ?? '', allergens: [] };
+        setForm(loaded);
+        setInitial(fingerprint(loaded));
       },
       () => alive && setLoad({ state: 'error' }),
     );
@@ -75,6 +82,8 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
   }
 
   const { item, categories, pos } = load;
+  const dirty = initial !== null && fingerprint(form) !== initial;
+  const back = () => (dirty ? setConfirmExit(true) : onBack());
   const fromPos = item?.source === 'pos';
   const provider = pos.provider ?? 'касі';
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
@@ -114,7 +123,8 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
-      <TopBar title={title} onBack={onBack} />
+      <TopBar title={title} onBack={back} />
+      <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цій позиції не збережуться." confirmLabel="Вийти" cancelLabel="Лишитись" onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }} keyboardShouldPersistTaps="handled">
           {item ? (

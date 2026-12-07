@@ -1,6 +1,6 @@
-import { Slot } from 'expo-router';
+import { Slot, router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { userEvent } from '@testing-library/react-native';
+import { act, userEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme';
 import { AuthProvider } from '../data/auth';
 import { MOCK_ACCOUNTS } from '../data/mockAuth';
@@ -23,6 +23,9 @@ import RedeemDone from '../app/(staff)/redeem/done';
 import SettingsNotifications from '../app/(staff)/settings/notifications';
 import SettingsHelp from '../app/(staff)/settings/help';
 import Index from '../app/index';
+import SnapResults from '../app/(staff)/snap/results/[jobId]';
+import SnapRecognize from '../app/(staff)/snap/[jobId]';
+import ThemeScreen from '../app/dev/theme';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 jest.mock('expo-camera', () => ({
@@ -54,6 +57,9 @@ const routes = {
   '(staff)/menu/[id]': MenuItemRoute,
   '(staff)/pos': PosRoute,
   '(staff)/snap/camera': SnapCamera,
+  '(staff)/snap/[jobId]': SnapRecognize,
+  '(staff)/snap/results/[jobId]': SnapResults,
+  'dev/theme': ThemeScreen,
   '(staff)/lot/[id]': LotEditor,
   '(staff)/redeem/code': RedeemCode,
   '(staff)/redeem/order': RedeemOrder,
@@ -217,5 +223,43 @@ describe('Навігація адміністратора', () => {
     await renderRouter(routes, { initialUrl: '/menu' });
     expect(await screen.findByRole('header', { name: 'Лоти' })).toBeOnTheScreen();
     expect(screen.queryByRole('tab', { name: 'Меню' })).toBeNull();
+  });
+});
+
+describe('Історія екранів після збереження й публікації', () => {
+  const openResults = async (user: ReturnType<typeof userEvent.setup>) => {
+    await renderRouter(routes, { initialUrl: '/lots' });
+    await user.press(await screen.findByRole('button', { name: 'Сфотографувати вітрину' }));
+    await user.press(await screen.findByRole('button', { name: 'Тестове фото вітрини (розробка)' }));
+    await screen.findByRole('header', { name: 'Знайдено на фото' }, { timeout: 15000 });
+  };
+
+  it('лот → «Опублікувати» повертає на наявні «Лоти», без зайвих екранів позаду', async () => {
+    const user = userEvent.setup();
+    await openResults(user);
+    await user.press(await screen.findByRole('button', { name: /Сирник із родзинками/ }, { timeout: 5000 }));
+    await user.press(await screen.findByRole('button', { name: 'Опублікувати' }, { timeout: 5000 }));
+    expect(await screen.findByRole('header', { name: 'Лоти' }, { timeout: 5000 })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/lots');
+    expect(router.canGoBack()).toBe(false);
+  }, 30000);
+
+  it('«Зберегти» у «Знайдено на фото» повертає на наявні «Лоти», без зайвих екранів позаду', async () => {
+    const user = userEvent.setup();
+    await openResults(user);
+    await user.press(await screen.findByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByRole('header', { name: 'Лоти' }, { timeout: 5000 })).toBeOnTheScreen();
+    expect(router.canGoBack()).toBe(false);
+  }, 30000);
+});
+
+describe('Службова сторінка теми', () => {
+  it('має кнопку «Назад»', async () => {
+    const user = userEvent.setup();
+    await renderRouter(routes, { initialUrl: '/lots' });
+    await screen.findByRole('header', { name: 'Лоти' });
+    await act(async () => router.push('/dev/theme'));
+    await user.press(await screen.findByRole('button', { name: 'Назад' }));
+    expect(await screen.findByRole('header', { name: 'Лоти' })).toBeOnTheScreen();
   });
 });

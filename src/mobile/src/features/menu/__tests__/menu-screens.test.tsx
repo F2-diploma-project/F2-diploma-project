@@ -128,4 +128,20 @@ describe('Позиція меню', () => {
     await user.press(await screen.findByRole('button', { name: 'Назад' }));
     expect(onBack).toHaveBeenCalled();
   });
+
+  it('зі змінами «Назад» питає підтвердження; без змін — одразу', async () => {
+    const onBack = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<MenuItemScreen itemId="menu-lemonade" service={createMockBackend({ delayMs: 0 }).menu} onBack={onBack} onSaved={jest.fn()} />);
+    await user.press(await screen.findByRole('button', { name: 'Назад' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await user.type(screen.getByLabelText('Назва'), '!');
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(screen.getByText('Вийти без збереження?')).toBeOnTheScreen();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await user.press(screen.getByRole('button', { name: 'Лишитись' }));
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
 });

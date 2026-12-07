@@ -6,5 +6,6 @@ export default function LotEditor() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/lots?tab=draft'));
-  return <DraftLotScreen lotId={id} service={backend.lots} onBack={back} onSaved={() => router.replace('/lots?tab=draft')} onPublished={(lotId) => router.replace(`/lots?published=${lotId}`)} />;
+  // dismissTo повертає на наявні «Лоти» й прибирає екрани між ними (результати, лот), а не додає нову копію вкладок.
+  return <DraftLotScreen lotId={id} service={backend.lots} onBack={back} onSaved={() => router.dismissTo('/lots?tab=draft')} onPublished={(lotId) => router.dismissTo(`/lots?published=${lotId}`)} />;
 }

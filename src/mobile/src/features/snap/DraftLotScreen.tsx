@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button, HelperText, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, FilterChip } from '../../components/ui';
+import { Banner, ConfirmDialog, FilterChip, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
 import { useTheme } from '../../theme';
@@ -29,6 +29,11 @@ const validate = (f: Form) => {
     price: Number.isFinite(price) && price > 0 ? null : 'Вкажіть ціну',
   };
 };
+
+const EMPTY_FORM: Form = { name: '', quantity: '1', pickupTo: '21:00', price: '', allergens: [] };
+
+/** Однаковий відбиток форми, щоб порівнювати з початковими значеннями (порядок алергенів не важливий). */
+const fingerprint = (f: Form) => JSON.stringify({ ...f, allergens: [...f.allergens].sort() });
 
 /** Порожня чернетка для ручного додавання лота (`POST /v1/venue/lots`). */
 const newLot = (): StaffLot => {
@@ -56,7 +61,10 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
   const t = useTheme();
   const c = t.colors;
   const [lot, setLot] = useState<StaffLot | null>(() => (lotId === 'new' ? newLot() : null));
-  const [form, setForm] = useState<Form | null>(() => (lotId === 'new' ? { name: '', quantity: '1', pickupTo: '21:00', price: '', allergens: [] } : null));
+  const [form, setForm] = useState<Form | null>(() => (lotId === 'new' ? EMPTY_FORM : null));
+  const [initial, setInitial] = useState<string | null>(() => (lotId === 'new' ? fingerprint(EMPTY_FORM) : null));
+  const [reloadKey, setReloadKey] = useState(0);
+  const [confirmExit, setConfirmExit] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,22 +74,38 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
     if (lotId === 'new') return;
     service.get(lotId).then((l) => {
       if (!alive) return;
+      const loaded: Form = { name: l.name, quantity: String(l.quantity), pickupTo: formatTime(l.pickup_to), price: String(l.base_price_minor / 100), allergens: l.allergens };
       setLot(l);
-      setForm({ name: l.name, quantity: String(l.quantity), pickupTo: formatTime(l.pickup_to), price: String(l.base_price_minor / 100), allergens: l.allergens });
+      setForm(loaded);
+      setInitial(fingerprint(loaded));
     }).catch(() => alive && setError('Не вдалося відкрити лот. Спробуйте ще раз.'));
     return () => {
       alive = false;
     };
-  }, [lotId, service]);
+  }, [lotId, service, reloadKey]);
 
   if (!lot || !form) {
     return (
-      <SafeAreaView style={[styles.flex, styles.center, { backgroundColor: c.surface }]}>
-        {error ? <Banner kind="error" icon="error" text={error} /> : <ActivityIndicator color={c.primary} />}
+      <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
+        <TopBar title={lotId === 'new' ? 'Новий лот' : 'Чернетка лота'} onBack={onBack} />
+        <View style={[styles.flex, styles.center, { gap: t.space.lg }]}>
+          {error ? (
+            <>
+              <Banner kind="error" icon="error" text={error} />
+              <Button mode="contained-tonal" icon="refresh" onPress={() => { setError(null); setReloadKey((k) => k + 1); }} accessibilityLabel="Спробувати ще раз" labelStyle={t.type.labelLarge}>
+                Спробувати ще раз
+              </Button>
+            </>
+          ) : (
+            <ActivityIndicator color={c.primary} />
+          )}
+        </View>
       </SafeAreaView>
     );
   }
 
+  const dirty = initial !== null && fingerprint(form) !== initial;
+  const back = () => (dirty ? setConfirmExit(true) : onBack());
   const errors = validate(form);
   const show = (k: keyof typeof errors) => (touched ? errors[k] : null);
   const priceMinor = Math.round(Number(form.price.replace(',', '.')) * 100);
@@ -117,12 +141,8 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
-      <View style={[styles.row, { paddingHorizontal: t.space.sm, paddingVertical: t.space.sm }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={onBack} style={styles.icon}>
-          <Icon name="arrow_back" color={c.onSurface} />
-        </Pressable>
-        <Text accessibilityRole="header" style={[t.type.titleLarge, styles.flex, { color: c.onSurface }]}>{lot.id === 'new' ? 'Новий лот' : 'Чернетка лота'}</Text>
-      </View>
+      <TopBar title={lot.id === 'new' ? 'Новий лот' : 'Чернетка лота'} onBack={back} />
+      <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цьому лоті не збережуться." confirmLabel="Вийти" cancelLabel="Лишитись" onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }} keyboardShouldPersistTaps="handled">
           <View style={[styles.photo, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant }]}>
@@ -183,10 +203,9 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center', padding: 16 },
+  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { alignItems: 'flex-start' },
-  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   photo: { height: 168, overflow: 'hidden', padding: 12 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4, paddingLeft: 8, paddingRight: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
