@@ -3,7 +3,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { ActivityIndicator, Button, HelperText, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner } from '../../components/ui';
+import { Banner, FilterChip } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
 import { useTheme } from '../../theme';
@@ -160,22 +160,9 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
           <View style={{ gap: t.space.sm }}>
             <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
             <View style={[styles.chips, { gap: t.space.sm }]}>
-              {ALLERGENS.map((a) => {
-                const on = form.allergens.includes(a);
-                return (
-                  <Pressable
-                    key={a}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={ALLERGEN_LABEL[a]}
-                    accessibilityState={{ checked: on }}
-                    onPress={() => toggle(a)}
-                    style={[styles.chip, { minHeight: 40, borderRadius: t.radius.sm, backgroundColor: on ? c.secondaryContainer : 'transparent', borderColor: on ? c.secondaryContainer : c.outline }]}
-                  >
-                    {on ? <Icon name="check" color={c.onSecondaryContainer} size={18} /> : null}
-                    <Text style={[t.type.labelLarge, { color: on ? c.onSecondaryContainer : c.onSurfaceVariant }]}>{ALLERGEN_LABEL[a]}</Text>
-                  </Pressable>
-                );
-              })}
+              {ALLERGENS.map((a) => (
+                <FilterChip key={a} label={ALLERGEN_LABEL[a]} selected={form.allergens.includes(a)} onPress={() => toggle(a)} />
+              ))}
             </View>
           </View>
         </ScrollView>
@@ -203,5 +190,4 @@ const styles = StyleSheet.create({
   photo: { height: 168, overflow: 'hidden', padding: 12 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4, paddingLeft: 8, paddingRight: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderWidth: 1 },
 });

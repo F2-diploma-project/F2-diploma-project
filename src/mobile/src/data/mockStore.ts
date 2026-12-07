@@ -2,6 +2,8 @@ import { LotError, type LotsService, type StaffLot, type VenueLotStatus } from '
 import type { BundleSuggestion, PickedImage, RecognitionItem, RecognitionJob, RecognitionService } from './recognition';
 import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
+import { MenuError, type Category, type MenuItem, type MenuService, type PosStatus } from './menu';
+import { addDays, isoDate, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type TrendPoint } from './analytics';
 
 /** Спільне сховище заглушки: лоти, завдання розпізнавання. Замінюється на клієнт API. */
 const at = (h: number, m = 0) => {
@@ -18,6 +20,7 @@ const P = {
   syrtea: require('../../assets/photos/syrtea.jpg'),
   syrnyk: require('../../assets/photos/syrnyk.jpg'),
   coffee: require('../../assets/photos/coffee.jpg'),
+  lemonade: require('../../assets/photos/lemonade.jpg'),
 };
 
 export const FIXTURE_LOTS: StaffLot[] = [
@@ -41,6 +44,32 @@ export const FIXTURE_RECOGNITION = {
   bundle: { name: 'Сет «Круасан + кава»', items: [{ name: 'Круасан з мигдалем', quantity: 1 }, { name: 'Кава фільтр', quantity: 1 }], price_minor: 6900, regular_price_minor: 15000 } as BundleSuggestion,
 } as const;
 
+export const FIXTURE_CATEGORIES: Category[] = [
+  { id: 'cat-bakery', name: 'Випічка' },
+  { id: 'cat-drinks', name: 'Напої' },
+  { id: 'cat-sets', name: 'Набори' },
+];
+
+const created = '2026-11-01T09:00:00.000Z';
+const item = (id: string, name: string, category_id: string, price: number, allergens: MenuItem['allergens'], photo: number | null, source: MenuItem['source'] = 'pos'): MenuItem => ({
+  id, name, category_id, base_price_minor: price, allergens, created_at: created, updated_at: created, photo, source,
+});
+
+/** Позиції меню закладу (ціни — звичайні, без знижки; від них рахується знижка лотів). */
+export const FIXTURE_MENU: MenuItem[] = [
+  item('menu-croissant', 'Круасан з мигдалем', 'cat-bakery', 9500, ['gluten', 'nuts', 'milk'], P.croissant),
+  item('menu-syrnyk', 'Сирник із родзинками', 'cat-bakery', 8000, ['milk', 'eggs'], P.syrtea),
+  item('menu-quiche', 'Кіш зі шпинатом', 'cat-bakery', 12000, ['gluten', 'eggs', 'milk'], P.quiche),
+  item('menu-bread', 'Багет житній', 'cat-bakery', 4800, ['gluten'], P.bread),
+  item('menu-lemonade', 'Лимонад домашній', 'cat-drinks', 6500, [], P.lemonade, 'manual'),
+  item('menu-coffee', 'Кава фільтр', 'cat-drinks', 5500, [], P.coffee),
+  item('menu-set-coffee', 'Сет «Круасан + кава»', 'cat-sets', 14000, ['gluten', 'milk'], P.set),
+  item('menu-set-tea', 'Сет «Сирник + чай»', 'cat-sets', 11500, ['milk', 'eggs'], P.syrnyk),
+];
+
+/** Виторг за днем тижня (₴, неділя — 0) для тестової динаміки; усі тижні до поточного — на 15 % слабші. */
+const WEEKDAY_REVENUE = [1500, 1300, 1700, 1100, 2200, 2600, 1900];
+
 const token = (seed: string) => `${seed}${'_'.repeat(43)}`.slice(0, 43);
 const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 
@@ -61,9 +90,15 @@ export interface MockOptions {
   processingPolls?: number;
   /** Ліміт запитів із кодом підтвердження за хвилину (як у API — 10). */
   codeAttemptsPerMinute?: number;
+  /** Каса: `connected` — Poster підключено; `none` — каси немає, меню порожнє. */
+  pos?: 'connected' | 'none';
+  /** Продажі для аналітики: `ok` — є; `none` — ще не було жодного. */
+  sales?: 'ok' | 'none';
+  /** Поточний час (для тестів аналітики). */
+  now?: () => Date;
 }
 
-export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = false, recognition = 'ok', processingPolls = 2, codeAttemptsPerMinute = 10 }: MockOptions = {}) {
+export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = false, recognition = 'ok', processingPolls = 2, codeAttemptsPerMinute = 10, pos = 'connected', sales = 'ok', now = () => new Date() }: MockOptions = {}) {
   let data: StaffLot[] = lots.map((l) => ({ ...l }));
   const jobs = new Map<string, { job: RecognitionJob; polls: number; photo: string | number | null }>();
   let seq = 0;
@@ -251,7 +286,92 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
-  return { lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService };
+  let menu: MenuItem[] = pos === 'none' ? [] : FIXTURE_MENU.map((m) => ({ ...m, allergens: [...m.allergens] }));
+  const findItem = (id: string) => {
+    const found = menu.find((m) => m.id === id);
+    if (!found) throw new MenuError('NOT_FOUND');
+    return found;
+  };
+  const menuWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new MenuError('NETWORK')) : resolve()), delayMs));
+  const posStatus: PosStatus = pos === 'none' ? { connected: false, provider: null, import_time: null, import_before_close_min: null } : { connected: true, provider: 'Poster', import_time: '20:00', import_before_close_min: 60 };
+
+  const menuService: MenuService = {
+    async categories() {
+      await menuWait();
+      return FIXTURE_CATEGORIES.map((c) => ({ ...c }));
+    },
+    async list(categoryId) {
+      await menuWait();
+      return menu.filter((m) => !categoryId || m.category_id === categoryId).map((m) => ({ ...m }));
+    },
+    async get(id) {
+      await menuWait();
+      return { ...findItem(id) };
+    },
+    async create(input) {
+      await menuWait();
+      if (!input.name.trim()) throw new MenuError('VALIDATION');
+      const stamp = now().toISOString();
+      const created: MenuItem = { id: `menu-new-${++seq}`, allergens: [], ...input, created_at: stamp, updated_at: stamp, photo: null, source: 'manual' };
+      menu = [...menu, created];
+      return { ...created };
+    },
+    async update(id, patch) {
+      await menuWait();
+      const current = findItem(id);
+      // Назву й ціну позиції з каси змінюють у касі — при наступному імпорті вони однаково перезапишуться.
+      if (current.source === 'pos' && (patch.name !== undefined || patch.base_price_minor !== undefined)) throw new MenuError('READ_ONLY');
+      if (patch.name !== undefined && !patch.name.trim()) throw new MenuError('VALIDATION');
+      const next: MenuItem = { ...current, ...patch, updated_at: now().toISOString() };
+      menu = menu.map((m) => (m.id === id ? next : m));
+      return { ...next };
+    },
+    async pos() {
+      await menuWait();
+      return { ...posStatus };
+    },
+  };
+
+  const pointFor = (date: string): TrendPoint => {
+    const daysAgo = Math.round((new Date(isoDate(now())).getTime() - new Date(date).getTime()) / 86_400_000);
+    if (sales === 'none' || daysAgo < 0) return { date, revenue_minor: 0, items_count: 0 };
+    const [y, m, d] = date.split('-').map(Number);
+    const revenue = Math.round(WEEKDAY_REVENUE[new Date(y, m - 1, d).getDay()] * (daysAgo >= 7 ? 0.85 : 1));
+    return { date, revenue_minor: revenue * 100, items_count: Math.round(revenue / 67) };
+  };
+  const pointsBetween = (from: string, to: string) => {
+    const points: TrendPoint[] = [];
+    for (let date = from; date <= to; date = addDays(date, 1)) points.push(pointFor(date));
+    return points;
+  };
+  const analyticsWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new Error('NETWORK')) : resolve()), delayMs));
+
+  const analyticsService: AnalyticsService = {
+    async summary(period) {
+      await analyticsWait();
+      const today = isoDate(now());
+      const from = addDays(today, -(period === 'day' ? 1 : PERIOD_DAYS[period]) + 1);
+      const points = pointsBetween(from, today);
+      const [y, m, d] = from.split('-').map(Number);
+      return {
+        period,
+        from: new Date(y, m - 1, d).toISOString(),
+        to: now().toISOString(),
+        recovered_revenue_minor: points.reduce((s, p) => s + p.revenue_minor, 0),
+        saved_items_count: points.reduce((s, p) => s + p.items_count, 0),
+        currency: 'UAH',
+        generated_at: now().toISOString(),
+        cached: false,
+      };
+    },
+    async salesTrend(from, to) {
+      await analyticsWait();
+      if (to < from || pointsBetween(from, to).length > TREND_MAX_DAYS) throw new Error('VALIDATION_ERROR');
+      return { from, to, currency: 'UAH', points: pointsBetween(from, to) };
+    },
+  };
+
+  return { lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService, menu: menuService, analytics: analyticsService };
 }
 
 /** Один екземпляр на весь застосунок (поки немає API). */

@@ -101,3 +101,54 @@ describe('Допомога', () => {
     expect(onBack).toHaveBeenCalled();
   });
 });
+
+describe('Налаштування адміністратора', () => {
+  const admin = (extra: Partial<Parameters<typeof ProfileScreen>[0]> = {}, pos: 'connected' | 'none' = 'connected') => {
+    const backend = createMockBackend({ delayMs: 0, pos });
+    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.menu} onPos={jest.fn()} onImport={jest.fn()} {...handlers()} {...extra} />;
+  };
+
+  it('заголовок «Налаштування», роль, без підсумку «Сьогодні»', async () => {
+    await wrap(admin());
+    expect(await screen.findByText('Марія Гнатюк')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Налаштування' })).toBeOnTheScreen();
+    expect(screen.getByText('Адміністратор')).toBeOnTheScreen();
+    expect(screen.queryByText('Сьогодні')).toBeNull();
+  });
+
+  it('«Каса» й «Імпорт залишків» зі станом підключення', async () => {
+    const onPos = jest.fn();
+    const onImport = jest.fn();
+    const user = userEvent.setup();
+    await wrap(admin({ onPos, onImport }));
+    await user.press(await screen.findByRole('button', { name: 'Каса, Poster · підключено' }));
+    await user.press(screen.getByRole('button', { name: 'Імпорт залишків, Щодня о 20:00, за годину до закриття' }));
+    expect(onPos).toHaveBeenCalled();
+    expect(onImport).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Сповіщення, Замовлення, чернетки й помилки каси' })).toBeOnTheScreen();
+  });
+
+  it('каса не підключена', async () => {
+    await wrap(admin({}, 'none'));
+    expect(await screen.findByRole('button', { name: 'Каса, Не підключено' })).toBeOnTheScreen();
+    expect(screen.getByText('Після підключення каси')).toBeOnTheScreen();
+  });
+});
+
+describe('Сповіщення адміністратора', () => {
+  beforeEach(() => AsyncStorage.clear());
+
+  it('третій перемикач «Помилки імпорту з каси» зберігається', async () => {
+    await wrap(<NotificationsScreen admin onBack={jest.fn()} />);
+    const sw = await screen.findByRole('switch', { name: 'Помилки імпорту з каси, Коли залишки з каси не вдалося завантажити' });
+    await waitFor(() => expect(sw).toBeChecked());
+    await act(async () => { fireEvent(sw, 'valueChange', false); });
+    await waitFor(async () => expect((await loadNotificationPrefs()).importErrors).toBe(false));
+  });
+
+  it('у касира третього перемикача немає', async () => {
+    await wrap(<NotificationsScreen onBack={jest.fn()} />);
+    await screen.findByLabelText(/^Нові замовлення/);
+    expect(screen.queryByLabelText(/^Помилки імпорту з каси/)).toBeNull();
+  });
+});
