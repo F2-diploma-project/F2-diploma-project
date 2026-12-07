@@ -1,0 +1,567 @@
+import { createTestApp, TestApp } from './support/test-app';
+
+interface VenueLotBody {
+  id: string;
+  menu_item_id: string | null;
+  name: string;
+  description: string | null;
+  base_price_minor: number;
+  currency: string;
+  quantity: number;
+  pickup_from: string;
+  pickup_to: string;
+  allergens: string[];
+  is_bundle: boolean;
+  bundle_items: { name: string; quantity: number }[];
+  status: string;
+  version: number;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface PageBody {
+  items: VenueLotBody[];
+  next_cursor: string | null;
+}
+
+interface ErrorBody {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+const HOUR = 60 * 60 * 1000;
+
+function inHours(hours: number): string {
+  return new Date(Date.now() + hours * HOUR).toISOString();
+}
+
+function croissants(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    name: 'Круасан з маслом',
+    base_price_minor: 4500,
+    quantity: 5,
+    pickup_from: inHours(1),
+    pickup_to: inHours(3),
+    allergens: ['gluten', 'milk', 'eggs'],
+    ...overrides,
+  };
+}
+
+const VENUE_LOT_KEYS = [
+  'allergens',
+  'base_price_minor',
+  'bundle_items',
+  'created_at',
+  'currency',
+  'description',
+  'id',
+  'is_bundle',
+  'menu_item_id',
+  'name',
+  'pickup_from',
+  'pickup_to',
+  'published_at',
+  'quantity',
+  'status',
+  'updated_at',
+  'version',
+];
+
+describe('Venue lots', () => {
+  let t: TestApp;
+  let venueId: string;
+  let cashierId: string;
+  let cashierToken: string;
+  let adminToken: string;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  beforeEach(async () => {
+    await t.reset();
+    venueId = await t.createVenue();
+    cashierId = await t.createStaff({ venueId, login: 'cashier.olena', role: 'cashier' });
+    await t.createStaff({ venueId, login: 'admin.maria', role: 'admin' });
+    cashierToken = (await t.login('cashier.olena')).access_token;
+    adminToken = (await t.login('admin.maria')).access_token;
+  });
+
+  const bearer = (token: string): [string, string] => ['Authorization', `Bearer ${token}`];
+
+  async function createLot(body: Record<string, unknown> = croissants(), token = cashierToken): Promise<VenueLotBody> {
+    const response = await t.http().post('/v1/venue/lots').set(...bearer(token)).send(body).expect(201);
+    return response.body as VenueLotBody;
+  }
+
+  async function publish(lotId: string, token = cashierToken): Promise<VenueLotBody> {
+    const response = await t.http().post(`/v1/venue/lots/${lotId}/publish`).set(...bearer(token)).expect(200);
+    return response.body as VenueLotBody;
+  }
+
+  describe('POST /v1/venue/lots', () => {
+    it('creates a draft lot with exactly the contract fields', async () => {
+      const body = croissants({ description: 'Свіжа випічка сьогоднішнього дня.' });
+
+      const lot = await createLot(body);
+
+      expect(Object.keys(lot).sort()).toEqual(VENUE_LOT_KEYS);
+      expect(lot).toMatchObject({
+        menu_item_id: null,
+        name: 'Круасан з маслом',
+        description: 'Свіжа випічка сьогоднішнього дня.',
+        base_price_minor: 4500,
+        currency: 'UAH',
+        quantity: 5,
+        allergens: ['gluten', 'milk', 'eggs'],
+        is_bundle: false,
+        bundle_items: [],
+        status: 'draft',
+        version: 1,
+        published_at: null,
+      });
+      expect(new Date(lot.pickup_from).getTime()).toBe(new Date(body.pickup_from as string).getTime());
+      expect(new Date(lot.pickup_to).getTime()).toBe(new Date(body.pickup_to as string).getTime());
+    });
+
+    it('defaults allergens to an empty list and description to null', async () => {
+      const lot = await createLot({
+        name: 'Йогурт',
+        base_price_minor: 3800,
+        quantity: 12,
+        pickup_from: inHours(1),
+        pickup_to: inHours(2),
+      });
+
+      expect(lot.allergens).toEqual([]);
+      expect(lot.description).toBeNull();
+    });
+
+    it('creates a smart bundle from bundle_items', async () => {
+      const lot = await createLot(
+        croissants({
+          name: 'Круасан + кава',
+          base_price_minor: 8000,
+          bundle_items: [
+            { name: 'Круасан', quantity: 1 },
+            { name: 'Американо', quantity: 1 },
+          ],
+        }),
+      );
+
+      expect(lot.is_bundle).toBe(true);
+      expect(lot.bundle_items).toEqual([
+        { name: 'Круасан', quantity: 1 },
+        { name: 'Американо', quantity: 1 },
+      ]);
+    });
+
+    it('is available to the admin role too', async () => {
+      const lot = await createLot(croissants(), adminToken);
+
+      expect(lot.status).toBe('draft');
+    });
+
+    it('records the creation in the status history', async () => {
+      const lot = await createLot();
+
+      const history = await t.pool.query<{ from_status: string | null; to_status: string; changed_by: string }>(
+        'SELECT from_status, to_status, changed_by FROM lot_status_history WHERE lot_id = $1',
+        [lot.id],
+      );
+      expect(history.rows).toEqual([{ from_status: null, to_status: 'draft', changed_by: cashierId }]);
+    });
+
+    it.each([
+      ['a missing name', { name: undefined }],
+      ['an empty name', { name: '' }],
+      ['a name over 200 characters', { name: 'х'.repeat(201) }],
+      ['a description over 1000 characters', { description: 'х'.repeat(1001) }],
+      ['a zero price', { base_price_minor: 0 }],
+      ['a price above 10 000 000', { base_price_minor: 10_000_001 }],
+      ['a fractional price', { base_price_minor: 45.5 }],
+      ['a price sent as a string', { base_price_minor: '4500' }],
+      ['a zero quantity', { quantity: 0 }],
+      ['a quantity above 100 000', { quantity: 100_001 }],
+      ['pickup_to before pickup_from', { pickup_from: inHours(3), pickup_to: inHours(1) }],
+      ['pickup_to equal to pickup_from', { pickup_from: '2030-01-01T10:00:00Z', pickup_to: '2030-01-01T10:00:00Z' }],
+      ['a time without a time zone', { pickup_from: '2030-01-01T10:00:00' }],
+      ['a time that is not a date', { pickup_to: 'tomorrow' }],
+      ['more than 20 allergens', { allergens: Array.from({ length: 21 }, (_, i) => `a${String(i)}`) }],
+      ['an empty allergen', { allergens: [''] }],
+      ['an allergen over 50 characters', { allergens: ['х'.repeat(51)] }],
+      ['a bundle with one item', { bundle_items: [{ name: 'Круасан', quantity: 1 }] }],
+      [
+        'a bundle with four items',
+        { bundle_items: ['a', 'b', 'c', 'd'].map((name) => ({ name, quantity: 1 })) },
+      ],
+      ['a bundle item with zero quantity', { bundle_items: [{ name: 'a', quantity: 0 }, { name: 'b', quantity: 1 }] }],
+      ['a bundle item without a name', { bundle_items: [{ quantity: 1 }, { name: 'b', quantity: 1 }] }],
+      ['a malformed menu_item_id', { menu_item_id: 'not-a-uuid' }],
+      ['an unknown field', { status: 'active' }],
+    ])('rejects %s with 400 VALIDATION_ERROR', async (_label, overrides) => {
+      const response = await t
+        .http()
+        .post('/v1/venue/lots')
+        .set(...bearer(cashierToken))
+        .send(croissants(overrides))
+        .expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+
+    it('answers 404 for a menu item that does not exist in the venue', async () => {
+      const response = await t
+        .http()
+        .post('/v1/venue/lots')
+        .set(...bearer(cashierToken))
+        .send(croissants({ menu_item_id: '0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e' }))
+        .expect(404);
+
+      expect((response.body as ErrorBody).code).toBe('NOT_FOUND');
+    });
+
+    it('requires a token', async () => {
+      await t.http().post('/v1/venue/lots').send(croissants()).expect(401);
+    });
+  });
+
+  describe('GET /v1/venue/lots/{lotId}', () => {
+    it('returns the lot', async () => {
+      const lot = await createLot();
+
+      const response = await t.http().get(`/v1/venue/lots/${lot.id}`).set(...bearer(adminToken)).expect(200);
+
+      expect(response.body).toEqual(lot);
+    });
+
+    it('answers 404 for a lot of another venue', async () => {
+      const otherVenue = await t.createVenue({ name: 'Кав\'ярня «Зерно»' });
+      await t.createStaff({ venueId: otherVenue, login: 'cashier.other', role: 'cashier' });
+      const otherToken = (await t.login('cashier.other')).access_token;
+      const foreign = await createLot(croissants(), otherToken);
+
+      const response = await t.http().get(`/v1/venue/lots/${foreign.id}`).set(...bearer(cashierToken)).expect(404);
+
+      expect((response.body as ErrorBody).code).toBe('NOT_FOUND');
+    });
+
+    it('answers 400 for a malformed id', async () => {
+      const response = await t.http().get('/v1/venue/lots/abc').set(...bearer(cashierToken)).expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('GET /v1/venue/lots', () => {
+    it('lists the venue lots, drafts included, newest change first', async () => {
+      const first = await createLot(croissants({ name: 'Перший' }));
+      const second = await createLot(croissants({ name: 'Другий' }));
+      await publish(first.id);
+      const otherVenue = await t.createVenue({ name: 'Кав\'ярня «Зерно»' });
+      await t.createStaff({ venueId: otherVenue, login: 'cashier.other', role: 'cashier' });
+      await createLot(croissants({ name: 'Чужий' }), (await t.login('cashier.other')).access_token);
+
+      const response = await t.http().get('/v1/venue/lots').set(...bearer(cashierToken)).expect(200);
+
+      const page = response.body as PageBody;
+      expect(page.items.map((lot) => lot.id)).toEqual([first.id, second.id]);
+      expect(page.next_cursor).toBeNull();
+    });
+
+    it('filters by status', async () => {
+      const published = await createLot(croissants({ name: 'Активний' }));
+      await createLot(croissants({ name: 'Чернетка' }));
+      await publish(published.id);
+
+      const active = await t.http().get('/v1/venue/lots?status=active').set(...bearer(cashierToken)).expect(200);
+      const drafts = await t.http().get('/v1/venue/lots?status=draft').set(...bearer(cashierToken)).expect(200);
+
+      expect((active.body as PageBody).items.map((lot) => lot.name)).toEqual(['Активний']);
+      expect((drafts.body as PageBody).items.map((lot) => lot.name)).toEqual(['Чернетка']);
+    });
+
+    it('pages with an opaque cursor without gaps or repeats', async () => {
+      const created: string[] = [];
+      for (let i = 0; i < 5; i += 1) created.push((await createLot(croissants({ name: `Лот ${String(i)}` }))).id);
+
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      let pages = 0;
+      do {
+        const query: string = cursor === null ? '?limit=2' : `?limit=2&cursor=${encodeURIComponent(cursor)}`;
+        const response = await t.http().get(`/v1/venue/lots${query}`).set(...bearer(cashierToken)).expect(200);
+        const page = response.body as PageBody;
+        expect(page.items.length).toBeLessThanOrEqual(2);
+        seen.push(...page.items.map((lot) => lot.id));
+        cursor = page.next_cursor;
+        pages += 1;
+      } while (cursor !== null);
+
+      expect(pages).toBe(3);
+      expect(seen).toEqual([...created].reverse());
+    });
+
+    it.each([
+      ['an unknown status', '?status=deleted'],
+      ['a zero limit', '?limit=0'],
+      ['a limit above 100', '?limit=101'],
+      ['a non-numeric limit', '?limit=ten'],
+      ['a broken cursor', '?cursor=not-a-cursor'],
+    ])('rejects %s with 400', async (_label, query) => {
+      const response = await t.http().get(`/v1/venue/lots${query}`).set(...bearer(cashierToken)).expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('PATCH /v1/venue/lots/{lotId}', () => {
+    it('updates the fields and increments the version', async () => {
+      const lot = await createLot();
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: 1, base_price_minor: 3000, quantity: 3, description: 'Зі знижкою', allergens: ['gluten'] })
+        .expect(200);
+
+      const updated = response.body as VenueLotBody;
+      expect(updated).toMatchObject({
+        base_price_minor: 3000,
+        quantity: 3,
+        description: 'Зі знижкою',
+        allergens: ['gluten'],
+        version: 2,
+        status: 'draft',
+      });
+      expect(new Date(updated.updated_at).getTime()).toBeGreaterThan(new Date(lot.updated_at).getTime());
+    });
+
+    it('clears the description with null', async () => {
+      const lot = await createLot(croissants({ description: 'Опис' }));
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: 1, description: null })
+        .expect(200);
+
+      expect((response.body as VenueLotBody).description).toBeNull();
+    });
+
+    it('answers 409 VERSION_CONFLICT for a stale version and keeps the lot unchanged', async () => {
+      const lot = await createLot();
+      await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(adminToken))
+        .send({ version: 1, quantity: 4 })
+        .expect(200);
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: 1, quantity: 2 })
+        .expect(409);
+
+      expect(response.body).toEqual({
+        code: 'VERSION_CONFLICT',
+        message: 'Lot was modified by another request.',
+        details: { expected: 1, actual: 2 },
+      });
+      const current = await t.http().get(`/v1/venue/lots/${lot.id}`).set(...bearer(cashierToken)).expect(200);
+      expect((current.body as VenueLotBody).quantity).toBe(4);
+    });
+
+    it('lets only one of two concurrent changes with the same version win', async () => {
+      const lot = await createLot();
+
+      const results = await Promise.all(
+        [2, 3].map((quantity) =>
+          t.http().patch(`/v1/venue/lots/${lot.id}`).set(...bearer(cashierToken)).send({ version: 1, quantity }),
+        ),
+      );
+
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    });
+
+    it('allows changes to an active lot', async () => {
+      const lot = await createLot();
+      const published = await publish(lot.id);
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: published.version, base_price_minor: 4000 })
+        .expect(200);
+
+      expect((response.body as VenueLotBody).status).toBe('active');
+    });
+
+    it('marks an active lot sold out when its quantity becomes 0', async () => {
+      const lot = await createLot();
+      const published = await publish(lot.id);
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: published.version, quantity: 0 })
+        .expect(200);
+
+      expect(response.body).toMatchObject({ status: 'sold_out', quantity: 0 });
+      const history = await t.pool.query<{ to_status: string; changed_by: string }>(
+        `SELECT to_status, changed_by FROM lot_status_history WHERE lot_id = $1 AND from_status = 'active'`,
+        [lot.id],
+      );
+      expect(history.rows).toEqual([{ to_status: 'sold_out', changed_by: cashierId }]);
+    });
+
+    it('answers 409 INVALID_STATE_TRANSITION for a withdrawn lot', async () => {
+      const lot = await createLot();
+      await publish(lot.id);
+      const withdrawn = (
+        await t.http().post(`/v1/venue/lots/${lot.id}/withdraw`).set(...bearer(cashierToken)).expect(200)
+      ).body as VenueLotBody;
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: withdrawn.version, quantity: 2 })
+        .expect(409);
+
+      expect(response.body).toEqual({
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Lot in status withdrawn cannot be modified.',
+        details: { current: 'withdrawn' },
+      });
+    });
+
+    it('rejects a pickup window that would end before it starts', async () => {
+      const lot = await createLot();
+
+      const response = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: 1, pickup_to: inHours(0.5) })
+        .expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+
+    it.each([
+      ['a missing version', { quantity: 2 }],
+      ['no field to change', { version: 1 }],
+      ['a null name', { version: 1, name: null }],
+      ['a null price', { version: 1, base_price_minor: null }],
+      ['a negative quantity', { version: 1, quantity: -1 }],
+      ['menu_item_id (cannot be changed)', { version: 1, menu_item_id: null }],
+      ['bundle_items (cannot be changed)', { version: 1, bundle_items: [] }],
+    ])('rejects %s with 400', async (_label, body) => {
+      const lot = await createLot();
+
+      const response = await t.http().patch(`/v1/venue/lots/${lot.id}`).set(...bearer(cashierToken)).send(body).expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+
+    it('answers 404 for a missing lot', async () => {
+      await t
+        .http()
+        .patch('/v1/venue/lots/0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e')
+        .set(...bearer(cashierToken))
+        .send({ version: 1, quantity: 2 })
+        .expect(404);
+    });
+  });
+
+  describe('POST /v1/venue/lots/{lotId}/publish', () => {
+    it('moves a draft to active, stamps published_at and logs who did it', async () => {
+      const lot = await createLot();
+
+      const published = await publish(lot.id);
+
+      expect(published.status).toBe('active');
+      expect(published.version).toBe(2);
+      expect(published.published_at).not.toBeNull();
+      const history = await t.pool.query<{ changed_by: string }>(
+        `SELECT changed_by FROM lot_status_history WHERE lot_id = $1 AND from_status = 'draft' AND to_status = 'active'`,
+        [lot.id],
+      );
+      expect(history.rows).toEqual([{ changed_by: cashierId }]);
+    });
+
+    it('answers 409 INVALID_STATE_TRANSITION for an active lot', async () => {
+      const lot = await createLot();
+      await publish(lot.id);
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/publish`).set(...bearer(cashierToken)).expect(409);
+
+      expect(response.body).toEqual({
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Transition from status active to active is not allowed.',
+        details: { current: 'active' },
+      });
+    });
+
+    it('refuses a draft whose quantity is 0', async () => {
+      const lot = await createLot();
+      await t.http().patch(`/v1/venue/lots/${lot.id}`).set(...bearer(cashierToken)).send({ version: 1, quantity: 0 }).expect(200);
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/publish`).set(...bearer(cashierToken)).expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+
+    it('refuses a draft whose pickup window has already ended', async () => {
+      const lot = await createLot(croissants({ pickup_from: inHours(-3), pickup_to: inHours(-1) }));
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/publish`).set(...bearer(cashierToken)).expect(400);
+
+      expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+    });
+
+    it('answers 404 for a lot of another venue', async () => {
+      const otherVenue = await t.createVenue({ name: 'Кав\'ярня «Зерно»' });
+      await t.createStaff({ venueId: otherVenue, login: 'cashier.other', role: 'cashier' });
+      const foreign = await createLot(croissants(), (await t.login('cashier.other')).access_token);
+
+      await t.http().post(`/v1/venue/lots/${foreign.id}/publish`).set(...bearer(cashierToken)).expect(404);
+    });
+  });
+
+  describe('POST /v1/venue/lots/{lotId}/withdraw', () => {
+    it('moves an active lot to withdrawn', async () => {
+      const lot = await createLot();
+      const published = await publish(lot.id);
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/withdraw`).set(...bearer(adminToken)).expect(200);
+
+      expect(response.body).toMatchObject({ status: 'withdrawn', version: published.version + 1 });
+    });
+
+    it('answers 409 INVALID_STATE_TRANSITION for a draft', async () => {
+      const lot = await createLot();
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/withdraw`).set(...bearer(cashierToken)).expect(409);
+
+      expect(response.body).toEqual({
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Transition from status draft to withdrawn is not allowed.',
+        details: { current: 'draft' },
+      });
+    });
+  });
+});

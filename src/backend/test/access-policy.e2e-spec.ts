@@ -1,12 +1,13 @@
 import { RequestMethod } from '@nestjs/common';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
-import { IS_PUBLIC_KEY, ROLES_KEY } from '../src/auth/access-policy';
+import { API_KEY_KEY, IS_PUBLIC_KEY, ROLES_KEY } from '../src/auth/access-policy';
 import { createTestApp, TestApp } from './support/test-app';
 
 interface RouteInfo {
   route: string;
   isPublic: boolean;
+  apiKey: boolean;
   roles: string[] | undefined;
 }
 
@@ -31,6 +32,7 @@ function collectRoutes(t: TestApp): RouteInfo[] {
       routes.push({
         route: `${RequestMethod[method]} /${controllerPath}/${String(Reflect.getMetadata(PATH_METADATA, handler) ?? '')}`,
         isPublic: reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, targets) === true,
+        apiKey: reflector.getAllAndOverride<boolean | undefined>(API_KEY_KEY, targets) === true,
         roles: reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, targets),
       });
     }
@@ -49,15 +51,19 @@ describe('Access policy (deny by default)', () => {
     await t.close();
   });
 
-  it('gives every registered route an explicit policy: public or a list of roles', () => {
+  it('gives every registered route an explicit policy: public, B2C API key or a list of roles', () => {
     const routes = collectRoutes(t);
 
     expect(routes.length).toBeGreaterThan(0);
-    const withoutPolicy = routes.filter((r) => !r.isPublic && (r.roles === undefined || r.roles.length === 0));
+    const withoutPolicy = routes.filter(
+      (r) => !r.isPublic && !r.apiKey && (r.roles === undefined || r.roles.length === 0),
+    );
+    const withTwoPolicies = routes.filter((r) => [r.isPublic, r.apiKey, r.roles !== undefined].filter(Boolean).length > 1);
     expect(withoutPolicy.map((r) => r.route)).toEqual([]);
+    expect(withTwoPolicies.map((r) => r.route)).toEqual([]);
   });
 
-  it('matches x-required-roles of the contract for staff routes and keeps auth and health public', () => {
+  it('matches x-required-roles of the contract for staff routes, keys B2C routes, keeps auth and health public', () => {
     const byRoute = new Map(collectRoutes(t).map((r) => [r.route.replace(/\/+/g, '/').replace(/\/$/, ''), r]));
 
     for (const route of ['POST /v1/auth/login', 'POST /v1/auth/refresh', 'GET /v1/health']) {
@@ -71,8 +77,20 @@ describe('Access policy (deny by default)', () => {
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin'] });
     }
-    for (const route of ['GET /v1/venue/me', 'GET /v1/venue/me/today']) {
+    for (const route of [
+      'GET /v1/venue/me',
+      'GET /v1/venue/me/today',
+      'GET /v1/venue/lots',
+      'POST /v1/venue/lots',
+      'GET /v1/venue/lots/:lotId',
+      'PATCH /v1/venue/lots/:lotId',
+      'POST /v1/venue/lots/:lotId/publish',
+      'POST /v1/venue/lots/:lotId/withdraw',
+    ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin', 'cashier'] });
+    }
+    for (const route of ['GET /v1/lots/feed', 'GET /v1/lots/:lotId']) {
+      expect({ route, apiKey: byRoute.get(route)?.apiKey }).toEqual({ route, apiKey: true });
     }
   });
 });
