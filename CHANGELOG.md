@@ -2,6 +2,14 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-07
+
+### Add lots and the marketplace feed to the backend — 08:08 UTC
+
+**Summary:** Staff can now create, edit, publish and withdraw lots, and the marketplace app can pick up published lots.
+**Details:** Staff create a draft lot or a two-to-three item bundle, edit it, publish it and withdraw it. If two people edit the same lot at once, the second gets a clear conflict instead of overwriting. The marketplace (Тема 1) reads new and changed lots page by page with its own access key, which can be revoked at any time. "My day" now counts the lots an employee published today. Menu items and categories come in a separate task.
+**Technical details:** New role-gated `/v1/venue/lots*` endpoints (admin and cashier) and two API-key endpoints for the B2C module (`/v1/lots/feed`, `/v1/lots/{id}`) per docs/api/openapi.yaml and contracts/b2c-contract.yaml, which is unchanged. Database change: a migration adds lots, bundle items, lot status history and API keys (only key hashes are stored). New commands create, list and revoke B2C keys. No new dependencies or environment variables.
+
 ## 2026-12-05
 
 ### Add staff login and roles to the backend — 17:13 UTC

@@ -10,6 +10,9 @@ export type ErrorCode =
   | 'ACCOUNT_LOCKED'
   | 'INVALID_REFRESH_TOKEN'
   | 'LOGIN_TAKEN'
+  | 'VERSION_CONFLICT'
+  | 'INVALID_STATE_TRANSITION'
+  | 'LOT_NOT_FOUND'
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
   | 'INTERNAL_ERROR';
@@ -86,6 +89,34 @@ export class ApiError extends HttpException {
       code: 'RATE_LIMITED',
       message: 'Rate limit exceeded.',
       details: { retry_after_seconds: retryAfterSeconds },
+    });
+  }
+
+  static versionConflict(expected: number, actual: number): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'VERSION_CONFLICT',
+      message: 'Lot was modified by another request.',
+      details: { expected, actual },
+    });
+  }
+
+  /** `to` is omitted for a change of fields (PATCH) rather than a status transition. */
+  static invalidStateTransition(current: string, to?: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'INVALID_STATE_TRANSITION',
+      message:
+        to === undefined
+          ? `Lot in status ${current} cannot be modified.`
+          : `Transition from status ${current} to ${to} is not allowed.`,
+      details: { current },
+    });
+  }
+
+  static lotNotFound(lotId: string): ApiError {
+    return new ApiError(HttpStatus.NOT_FOUND, {
+      code: 'LOT_NOT_FOUND',
+      message: 'Lot not found.',
+      details: { lot_id: lotId },
     });
   }
 }
