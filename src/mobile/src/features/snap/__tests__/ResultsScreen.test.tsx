@@ -77,3 +77,41 @@ describe('«Знайдено на фото»', () => {
     expect(onOpenLot).toHaveBeenCalledWith(expect.stringMatching(/^lot-/));
   });
 });
+
+describe('«Знайдено на фото» — вихід і помилка', () => {
+  it('хрестик із непереглянутою позицією питає підтвердження', async () => {
+    const { user, onClose } = await setup();
+    await user.press(screen.getByRole('button', { name: 'Закрити' }));
+    expect(screen.getByText('Вийти з результатів?')).toBeOnTheScreen();
+    expect(screen.getByText('Ще 1 позиція не перевірена. Вона зникне зі списку.')).toBeOnTheScreen();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.press(screen.getByRole('button', { name: 'Лишитись' }));
+    await waitFor(() => expect(screen.queryByText('Вийти з результатів?')).toBeNull());
+    await user.press(screen.getByRole('button', { name: 'Закрити' }));
+    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('коли всі позиції перевірені, хрестик закриває одразу', async () => {
+    const { user, onClose } = await setup();
+    await user.press(within(screen.getByTestId('review-card')).getByRole('button', { name: 'Це не те' }));
+    await waitFor(() => expect(screen.queryByTestId('review-card')).toBeNull());
+    await user.press(screen.getByRole('button', { name: 'Закрити' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Вийти з результатів?')).toBeNull();
+  });
+
+  it('у помилці завантаження є «Спробувати ще раз»', async () => {
+    const backend = createMockBackend({ delayMs: 0, processingPolls: 0 });
+    const { job_id } = await backend.recognition.createJob({ uri: 'file:///shot.jpg', mimeType: 'image/jpeg', fileSize: 1 });
+    await backend.recognition.getJob(job_id);
+    const getJob = jest.spyOn(backend.recognition, 'getJob').mockRejectedValueOnce(new Error('offline'));
+    const user = userEvent.setup();
+    await render(<ThemeProvider><ResultsScreen jobId={job_id} recognition={backend.recognition} lots={backend.lots} onOpenLot={jest.fn()} onSaved={jest.fn()} onPublished={jest.fn()} onClose={jest.fn()} /></ThemeProvider>);
+    expect(await screen.findByText('Не вдалося завантажити результат. Спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
+    expect(await screen.findByText('Круасан з мигдалем')).toBeOnTheScreen();
+    expect(getJob).toHaveBeenCalledTimes(2);
+  });
+});
+

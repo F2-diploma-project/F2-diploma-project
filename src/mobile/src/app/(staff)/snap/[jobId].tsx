@@ -8,5 +8,5 @@ export default function SnapRecognize() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
   const onResult = useCallback((id: string) => router.replace(`/snap/results/${id}`), [router]);
   const onFailed = useCallback((code: string) => router.replace(`/snap/failed?code=${code}`), [router]);
-  return <RecognizeScreen jobId={jobId} service={backend.recognition} onResult={onResult} onFailed={onFailed} onBack={() => router.replace('/lots?tab=draft')} />;
+  return <RecognizeScreen jobId={jobId} service={backend.recognition} onResult={onResult} onFailed={onFailed} onBack={() => router.dismissTo('/lots?tab=draft')} />;
 }

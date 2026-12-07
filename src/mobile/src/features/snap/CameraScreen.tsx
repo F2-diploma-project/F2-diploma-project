@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
+import { ActivityIndicator, Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
 import { checkImage, IMAGE_PROBLEM_TEXT, type PickedImage } from '../../data/recognition';
@@ -20,32 +20,38 @@ function RoundButton({ icon, label, onPress, color }: { icon: IconName; label: s
 }
 
 /** Екран камери Snap & Sell: знімок вітрини або фото з галереї (з перевіркою типу й розміру). */
-export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImage) => void; onClose: () => void }) {
+export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImage) => void | Promise<void>; onClose: () => void }) {
   const t = useTheme();
   const c = t.colors;
   const camera = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const accept = (image: PickedImage) => {
+  const accept = async (image: PickedImage) => {
     const issue = checkImage(image);
     if (issue) {
       setProblem(IMAGE_PROBLEM_TEXT[issue]);
       return;
     }
     setProblem(null);
-    onPhoto(image);
+    setSending(true);
+    try {
+      await onPhoto(image);
+    } finally {
+      setSending(false);
+    }
   };
 
   const shoot = async () => {
-    if (!camera.current || busy) return;
+    if (!camera.current || busy || sending) return;
     setBusy(true);
     try {
       const shot = await camera.current.takePictureAsync({ quality: 0.7 });
       // Камера застосунку завжди дає JPEG.
-      if (shot) accept({ uri: shot.uri, mimeType: 'image/jpeg', fileSize: null });
+      if (shot) await accept({ uri: shot.uri, mimeType: 'image/jpeg', fileSize: null });
     } finally {
       setBusy(false);
     }
@@ -55,7 +61,7 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
     if (result.canceled || !result.assets?.length) return;
     const a = result.assets[0];
-    accept({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null });
+    await accept({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null });
   };
 
   const granted = Boolean(permission?.granted);
@@ -91,9 +97,15 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
         )}
         {__DEV__ ? (
           // Лише в режимі розробки: дає перевірити потік без камери (веб-перегляд, симулятор).
-          <Button mode="text" textColor={c.cameraOnBg} onPress={() => accept({ uri: SAMPLE_SHOWCASE, mimeType: 'image/jpeg', fileSize: null })}>
+          <Button mode="text" textColor={c.cameraOnBg} onPress={() => void accept({ uri: SAMPLE_SHOWCASE, mimeType: 'image/jpeg', fileSize: null })}>
             Тестове фото вітрини (розробка)
           </Button>
+        ) : null}
+        {sending ? (
+          <View style={[styles.sending, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.sm }]}>
+            <ActivityIndicator size="small" color={c.primary} />
+            <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Надсилаємо фото…</Text>
+          </View>
         ) : null}
         {problem ? (
           <View accessibilityRole="alert" style={[styles.problem, { backgroundColor: c.errorContainer, borderRadius: t.radius.lg }]}>
@@ -120,6 +132,7 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  sending: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 16 },
   flexText: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8, zIndex: 1 },
   title: { flex: 1 },

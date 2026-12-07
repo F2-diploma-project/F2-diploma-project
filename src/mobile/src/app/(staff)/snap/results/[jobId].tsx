@@ -11,9 +11,9 @@ export default function SnapResults() {
       recognition={backend.recognition}
       lots={backend.lots}
       onOpenLot={(id) => router.push(`/lot/${id}`)}
-      onSaved={() => router.replace('/lots?tab=draft')}
-      onPublished={(n) => router.replace(`/lots?count=${n}`)}
-      onClose={() => router.replace('/lots?tab=draft')}
+      onSaved={() => router.dismissTo('/lots?tab=draft')}
+      onPublished={(n) => router.dismissTo(`/lots?count=${n}`)}
+      onClose={() => router.dismissTo('/lots?tab=draft')}
     />
   );
 }

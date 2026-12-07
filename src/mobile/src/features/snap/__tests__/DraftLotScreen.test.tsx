@@ -92,6 +92,18 @@ describe('Нова чернетка (лот вручну)', () => {
 
   beforeEach(() => mockPick.mockReset());
 
+  it('хрестик порожньої форми закриває одразу, із введеним — питає підтвердження', async () => {
+    const { user, onBack } = await setupNew();
+    await user.press(screen.getByRole('button', { name: 'Закрити' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await user.type(screen.getByLabelText('Назва'), 'Круасан');
+    await user.press(screen.getByRole('button', { name: 'Закрити' }));
+    expect(screen.getByText('Вийти без збереження?')).toBeOnTheScreen();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
   it('шапка з хрестиком, порожня плитка «Додати фото», час видачі за замовчуванням', async () => {
     const { user, onBack } = await setupNew();
     expect(screen.getByRole('header', { name: 'Нова чернетка' })).toBeOnTheScreen();
@@ -168,3 +180,63 @@ describe('Нова чернетка (лот вручну)', () => {
     expect((await backend.lots.get(id)).status).toBe('active');
   });
 });
+
+describe('Чернетка лота — вихід', () => {
+  it('у завантаженні є «Назад»', async () => {
+    const backend = createMockBackend({ delayMs: 50 });
+    const onBack = jest.fn();
+    const user = userEvent.setup();
+    await render(<ThemeProvider><DraftLotScreen lotId="lot-syrnyk" service={backend.lots} onBack={onBack} onSaved={jest.fn()} onPublished={jest.fn()} /></ThemeProvider>);
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await screen.findByDisplayValue('Сирник із родзинками');
+  });
+
+  it('у помилці є «Назад» і «Спробувати ще раз», що перезавантажує лот', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const get = jest.spyOn(backend.lots, 'get').mockRejectedValueOnce(new Error('offline'));
+    const onBack = jest.fn();
+    const user = userEvent.setup();
+    await render(<ThemeProvider><DraftLotScreen lotId="lot-syrnyk" service={backend.lots} onBack={onBack} onSaved={jest.fn()} onPublished={jest.fn()} /></ThemeProvider>);
+    expect(await screen.findByText('Не вдалося відкрити лот. Спробуйте ще раз.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
+    expect(await screen.findByDisplayValue('Сирник із родзинками')).toBeOnTheScreen();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('без змін «Назад» виходить одразу', async () => {
+    const { user, onBack } = await setup();
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Вийти без збереження?')).toBeNull();
+  });
+
+  it('зі змінами «Назад» питає підтвердження', async () => {
+    const { user, onBack } = await setup();
+    await user.clear(screen.getByLabelText('Назва'));
+    await user.type(screen.getByLabelText('Назва'), 'Інша назва');
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(screen.getByText('Вийти без збереження?')).toBeOnTheScreen();
+    expect(onBack).not.toHaveBeenCalled();
+    await user.press(screen.getByRole('button', { name: 'Лишитись' }));
+    await waitFor(() => expect(screen.queryByText('Вийти без збереження?')).toBeNull());
+    expect(screen.getByDisplayValue('Інша назва')).toBeOnTheScreen();
+    expect(onBack).not.toHaveBeenCalled();
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('повернення правки до початкового значення — це вже не зміни', async () => {
+    const { user, onBack } = await setup();
+    await user.type(screen.getByLabelText('Назва'), 'x');
+    await user.press(screen.getByRole('checkbox', { name: 'Горіхи' }));
+    await user.press(screen.getByRole('checkbox', { name: 'Горіхи' }));
+    await user.clear(screen.getByLabelText('Назва'));
+    await user.type(screen.getByLabelText('Назва'), 'Сирник із родзинками');
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+

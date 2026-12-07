@@ -81,4 +81,21 @@ describe('Камера Snap & Sell', () => {
     await user.press(screen.getByRole('button', { name: 'Закрити камеру' }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('поки фото надсилається, показує індикатор і не дає зняти вдруге', async () => {
+    let finish: () => void = () => undefined;
+    const sending = new Promise<void>((resolve) => { finish = resolve; });
+    const onPhoto = jest.fn(() => sending);
+    const user = userEvent.setup();
+    await render(<ThemeProvider><CameraScreen onPhoto={onPhoto} onClose={jest.fn()} /></ThemeProvider>);
+    expect(screen.queryByText('Надсилаємо фото…')).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Зробити знімок' }));
+    expect(await screen.findByText('Надсилаємо фото…')).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Зробити знімок' }));
+    expect(onPhoto).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(screen.queryByText('Надсилаємо фото…')).toBeNull());
+  });
 });
+

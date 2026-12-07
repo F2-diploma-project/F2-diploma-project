@@ -10,6 +10,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Details:** On sign-out the app tells the server, which cancels this login's keys, so a copied key from that phone no longer works. Other phones of the same employee stay signed in. If there is no internet, the app still signs out on the phone after at most 5 seconds. The server always answers "done", so it never reveals whether a session existed.
 **Technical details:** One new public endpoint `POST /v1/auth/logout` in docs/api/openapi.yaml (takes the refresh token, revokes its whole token chain, always 204). The mobile app calls it from sign-out with a short timeout. No database, schema, dependency or deployment changes; the B2C contract is unchanged.
 
+### Fix dead ends and lost work when leaving screens — 13:23 UTC
+
+**Summary:** The app no longer leaves you stuck on a loading or failed lot screen, and it asks before throwing away unsaved work.
+**Details:** The lot screen always shows a Back button and a "Try again" button if it fails to open. Closing "Found in photo" with unchecked items, or leaving a lot or menu item with unsaved edits, now asks for confirmation. After saving or publishing, the Back gesture no longer returns to an old results screen. The camera shows a progress message while the photo is sent.
+**Technical details:** Mobile app only: no API, schema or deployment changes. New reusable confirmation dialog; navigation after save/publish now returns to the existing Lots tab instead of stacking a second copy.
+
 ### Add staff management and manual draft lots to the mobile app — 08:15 UTC
 
 **Summary:** Admins can now add, switch off and anonymize cashiers in the app, and staff can add a lot by hand with a photo from the phone gallery.
