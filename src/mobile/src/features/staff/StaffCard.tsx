@@ -41,22 +41,20 @@ export function Avatar({ staff, size = 48 }: { staff: Staff; size?: number }) {
 }
 
 /**
- * Картка касира (Figma «14 Персонал»): ініціали, ім'я, логін, стан і праворуч перемикач.
+ * Картка касира (Figma «14 Персонал»): ініціали, ім'я, стан (логін — лише на екрані касира, рішення Марії) і праворуч перемикач.
  * Плашка з ініціалами — по центру висоти тексту.
  */
 export function StaffCard({ staff, onPress, trailing }: { staff: Staff; onPress?: () => void; trailing?: ReactNode }) {
   const t = useTheme();
   const c = t.colors;
   const status = statusOf(staff);
-  const anonymized = status === 'anonymized';
-  const label = [staff.display_name, anonymized ? null : staff.login, STATUS_LABEL[status]].filter(Boolean).join(', ');
+  const label = `${staff.display_name}, ${STATUS_LABEL[status]}`;
   return (
     <View testID="staff-card" style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.main, { gap: t.space.md, opacity: pressed ? 0.7 : 1 }]}>
         <Avatar staff={staff} />
         <View style={[styles.text, { gap: 2 }]}>
           <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={1}>{staff.display_name}</Text>
-          {anonymized ? null : <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]} numberOfLines={1}>{staff.login}</Text>}
           <View style={{ marginTop: t.space.xs }}>
             <StatusPill status={status} />
           </View>

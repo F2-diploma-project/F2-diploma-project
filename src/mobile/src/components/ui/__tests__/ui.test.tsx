@@ -1,10 +1,12 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../theme';
 import { colors } from '../../../theme/tokens';
 import { Banner } from '../Banner';
 import { BottomNav } from '../BottomNav';
 import { CameraFab } from '../CameraFab';
+import { ConfirmDialog } from '../ConfirmDialog';
 import { TopBar } from '../TopBar';
 import { EmptyState } from '../EmptyState';
 import { LotCard } from '../LotCard';
@@ -127,5 +129,41 @@ describe('Banner, EmptyState, Toast', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Лот опубліковано/);
     await user.press(screen.getByRole('button', { name: 'Скасувати' }));
     expect(onAction).toHaveBeenCalled();
+  });
+});
+
+describe('ConfirmDialog', () => {
+  it('дві кнопки з обведенням на всю ширину, одна під одною', async () => {
+    const onConfirm = jest.fn();
+    const onCancel = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<ConfirmDialog visible title="Знеособити касира?" text="Скасувати це не можна." confirmLabel="Знеособити" destructive onConfirm={onConfirm} onCancel={onCancel} />);
+    expect(screen.getByText('Знеособити касира?')).toBeOnTheScreen();
+    const actions = screen.getByTestId('confirm-dialog-actions');
+    expect(actions).toHaveStyle({ flexDirection: 'column', alignItems: 'stretch' });
+    const confirm = screen.getByRole('button', { name: 'Знеособити' });
+    const cancel = screen.getByRole('button', { name: 'Скасувати' });
+    const frame = (id: string) => screen.getByTestId(`confirm-dialog-${id}-container`);
+    for (const id of ['confirm', 'cancel']) expect(frame(id)).toHaveStyle({ borderWidth: 1 });
+    expect(frame('confirm')).toHaveStyle({ borderColor: colors.light.error });
+    expect(frame('cancel')).toHaveStyle({ borderColor: colors.light.outline });
+    await user.press(confirm);
+    expect(onConfirm).toHaveBeenCalled();
+    await user.press(cancel);
+    expect(onCancel).toHaveBeenCalled();
+  });
+});
+
+describe('BottomNav — відступ знизу', () => {
+  it('24 від низу екрана, навіть коли в телефона є смуга «додому» (безпечна зона 34)', async () => {
+    const metrics = { frame: { x: 0, y: 0, width: 402, height: 874 }, insets: { top: 62, left: 0, right: 0, bottom: 34 } };
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider>
+          <BottomNav active="lots" onPress={jest.fn()} items={[{ key: 'lots', label: 'Лоти', icon: 'sell' }]} />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByTestId('bottom-nav')).toHaveStyle({ bottom: 24 });
   });
 });

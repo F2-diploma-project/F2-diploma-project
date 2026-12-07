@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Portal, Switch } from 'react-native-paper';
+import { Button, Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, EmptyState, Toast, TopBar } from '../../components/ui';
+import { Banner, ConfirmDialog, EmptyState, Toast, TopBar } from '../../components/ui';
 import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 import { StaffCard } from './StaffCard';
@@ -138,20 +138,14 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
           <Toast text={toast} />
         </View>
       ) : null}
-      <Portal>
-        <Dialog visible={Boolean(confirm)} onDismiss={() => setConfirm(null)} style={{ backgroundColor: c.surface, borderRadius: t.radius.xl }}>
-          <Dialog.Title style={[t.type.headlineSmall, { color: c.onSurface }]}>Вимкнути касира?</Dialog.Title>
-          <Dialog.Content>
-            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>
-              {confirm ? `${confirm.display_name} не зможе увійти в застосунок, доки ви знову не ввімкнете обліковий запис. Історія видач збережеться.` : ''}
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setConfirm(null)} accessibilityLabel="Скасувати" labelStyle={t.type.labelLarge}>Скасувати</Button>
-            <Button onPress={() => confirm && setActive(confirm, false)} accessibilityLabel="Вимкнути" labelStyle={t.type.labelLarge}>Вимкнути</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <ConfirmDialog
+        visible={Boolean(confirm)}
+        title="Вимкнути касира?"
+        text={confirm ? `${confirm.display_name} не зможе увійти в застосунок, доки ви знову не ввімкнете обліковий запис. Історія видач збережеться.` : ''}
+        confirmLabel="Вимкнути"
+        onConfirm={() => confirm && setActive(confirm, false)}
+        onCancel={() => setConfirm(null)}
+      />
     </SafeAreaView>
   );
 }

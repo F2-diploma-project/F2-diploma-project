@@ -20,12 +20,12 @@ describe('Персонал', () => {
     return { service, user, ...props };
   };
 
-  it('картки касирів: ініціали, ім’я, логін, статус і перемикач; адміністратора немає', async () => {
+  it('картки касирів: ініціали, ім’я, статус і перемикач, без логіна; адміністратора немає', async () => {
     await setup();
     expect(await screen.findByText('Олена Коваль')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Персонал' })).toBeOnTheScreen();
     expect(screen.getByText('ОК', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(screen.getByText('cashier.olena')).toBeOnTheScreen();
+    expect(screen.queryByText('cashier.olena')).toBeNull();
     expect(screen.queryByText('Марія Гнатюк')).toBeNull();
     expect(screen.getAllByText('Активний')).toHaveLength(2);
     expect(screen.getAllByText('Вимкнений')).toHaveLength(1);
@@ -70,7 +70,7 @@ describe('Персонал', () => {
     const { user, onAdd, onOpen } = await setup();
     await user.press(await screen.findByRole('button', { name: 'Додати касира' }));
     expect(onAdd).toHaveBeenCalled();
-    await user.press(screen.getByRole('button', { name: 'Анна Мельник, cashier.anna, Активний' }));
+    await user.press(screen.getByRole('button', { name: 'Анна Мельник, Активний' }));
     expect(onOpen).toHaveBeenCalledWith('staff-cashier.anna');
   });
 

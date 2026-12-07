@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Portal } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, TopBar } from '../../components/ui';
+import { Banner, ConfirmDialog, TopBar } from '../../components/ui';
 import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 import { Avatar, statusOf, StatusPill } from './StaffCard';
@@ -95,20 +95,16 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
           </>
         )}
       </ScrollView>
-      <Portal>
-        <Dialog testID="anonymize-dialog" visible={confirm} onDismiss={() => setConfirm(false)} style={{ backgroundColor: c.surface, borderRadius: t.radius.xl }}>
-          <Dialog.Title style={[t.type.headlineSmall, { color: c.onSurface }]}>Знеособити касира?</Dialog.Title>
-          <Dialog.Content>
-            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>
-              {staff ? `${staff.display_name} стане «Знеособлений працівник», логін і пароль буде стерто. Скасувати це не можна.` : ''}
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setConfirm(false)} accessibilityLabel="Скасувати" labelStyle={t.type.labelLarge}>Скасувати</Button>
-            <Button onPress={anonymize} textColor={c.error} accessibilityLabel="Знеособити" labelStyle={t.type.labelLarge}>Знеособити</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <ConfirmDialog
+        testID="anonymize-dialog"
+        visible={confirm}
+        title="Знеособити касира?"
+        text={staff ? `${staff.display_name} стане «Знеособлений працівник», логін і пароль буде стерто. Скасувати це не можна.` : ''}
+        confirmLabel="Знеособити"
+        destructive
+        onConfirm={anonymize}
+        onCancel={() => setConfirm(false)}
+      />
     </SafeAreaView>
   );
 }
