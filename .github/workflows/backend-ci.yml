@@ -49,6 +49,8 @@ jobs:
           cache: npm
           cache-dependency-path: src/backend/package-lock.json
       - run: npm ci
+      # Fails on known high/critical vulnerabilities in dependencies.
+      - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       # --coverage also enforces coverageThreshold from package.json.

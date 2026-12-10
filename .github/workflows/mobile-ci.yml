@@ -1,15 +1,11 @@
 name: Mobile CI
 
+# No path filter: the job is a required check for merging into main, and its contract test
+# also reads docs/api/openapi.yaml, so it runs on every pull request.
 on:
   pull_request:
-    paths:
-      - 'src/mobile/**'
-      - '.github/workflows/mobile-ci.yml'
   push:
     branches: [main]
-    paths:
-      - 'src/mobile/**'
-      - '.github/workflows/mobile-ci.yml'
 
 permissions:
   contents: read
@@ -28,6 +24,8 @@ jobs:
           cache: npm
           cache-dependency-path: src/mobile/package-lock.json
       - run: npm ci
+      # Fails on known high/critical vulnerabilities in dependencies.
+      - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       # --coverage also enforces coverageThreshold from package.json.
