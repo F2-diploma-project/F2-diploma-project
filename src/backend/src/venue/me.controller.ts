@@ -5,6 +5,7 @@ import { CurrentUser, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { LotsService } from '../lots/lots.service';
+import { RedemptionService } from '../redemption/redemption.service';
 
 export interface MeResponse {
   staff: { id: string; login: string; display_name: string; role: Role };
@@ -31,6 +32,7 @@ export class MeController {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly lots: LotsService,
+    private readonly redemption: RedemptionService,
   ) {}
 
   @Get()
@@ -59,8 +61,10 @@ export class MeController {
     );
     const row = result.rows[0];
     if (!row) throw ApiError.unauthorized();
-    const publishedLots = await this.lots.countPublishedToday(user.venueId, user.userId);
-    // Orders and redemptions are not stored yet; redeemed_orders will count redemption_log rows then.
-    return { date: row.today, published_lots: publishedLots, redeemed_orders: 0 };
+    const [publishedLots, redeemedOrders] = await Promise.all([
+      this.lots.countPublishedToday(user.venueId, user.userId),
+      this.redemption.countRedeemedToday(user.venueId, user.userId),
+    ]);
+    return { date: row.today, published_lots: publishedLots, redeemed_orders: redeemedOrders };
   }
 }

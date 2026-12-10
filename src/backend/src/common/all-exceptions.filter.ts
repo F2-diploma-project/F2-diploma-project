@@ -27,6 +27,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<HttpResponse>();
     const [status, body] = this.toResponse(exception);
+    // Every 429 tells the client when to try again (contract `TooManyRequests`).
+    const retryAfter = exception instanceof ApiError ? exception.body.details?.retry_after_seconds : undefined;
+    if (typeof retryAfter === 'number') response.setHeader('Retry-After', retryAfter);
     response.status(status).json(body);
   }
 

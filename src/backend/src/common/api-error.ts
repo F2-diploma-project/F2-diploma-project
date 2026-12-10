@@ -13,6 +13,15 @@ export type ErrorCode =
   | 'VERSION_CONFLICT'
   | 'INVALID_STATE_TRANSITION'
   | 'LOT_NOT_FOUND'
+  | 'ORDER_NOT_FOUND'
+  | 'INSUFFICIENT_QUANTITY'
+  | 'LOT_NOT_AVAILABLE'
+  | 'ORDER_ID_CONFLICT'
+  | 'CURRENCY_MISMATCH'
+  | 'PICKUP_WINDOW_CLOSED'
+  | 'TOKEN_NOT_FOUND'
+  | 'TOKEN_ALREADY_USED'
+  | 'TOKEN_EXPIRED'
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
   | 'INTERNAL_ERROR';
@@ -117,6 +126,74 @@ export class ApiError extends HttpException {
       code: 'LOT_NOT_FOUND',
       message: 'Lot not found.',
       details: { lot_id: lotId },
+    });
+  }
+
+  static orderNotFound(orderId: string): ApiError {
+    return new ApiError(HttpStatus.NOT_FOUND, {
+      code: 'ORDER_NOT_FOUND',
+      message: 'Order not found.',
+      details: { order_id: orderId },
+    });
+  }
+
+  static insufficientQuantity(lotId: string, requested: number, available: number): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'INSUFFICIENT_QUANTITY',
+      message: 'Requested quantity exceeds available quantity.',
+      details: { lot_id: lotId, requested, available },
+    });
+  }
+
+  static lotNotAvailable(lotId: string, status: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'LOT_NOT_AVAILABLE',
+      message: 'Lot is not active.',
+      details: { lot_id: lotId, status },
+    });
+  }
+
+  static orderIdConflict(orderId: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'ORDER_ID_CONFLICT',
+      message: 'Order already exists with different data.',
+      details: { order_id: orderId },
+    });
+  }
+
+  static currencyMismatch(expected: string, received: string): ApiError {
+    return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'CURRENCY_MISMATCH',
+      message: 'Currency must match lot currency.',
+      details: { expected, received },
+    });
+  }
+
+  static pickupWindowClosed(pickupTo: Date): ApiError {
+    return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'PICKUP_WINDOW_CLOSED',
+      message: 'Pickup window for this lot has ended.',
+      details: { pickup_to: pickupTo.toISOString() },
+    });
+  }
+
+  static tokenNotFound(): ApiError {
+    return new ApiError(HttpStatus.NOT_FOUND, { code: 'TOKEN_NOT_FOUND', message: 'Token not found.' });
+  }
+
+  static tokenAlreadyUsed(redeemedAt: Date): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'TOKEN_ALREADY_USED',
+      message: 'Token has already been redeemed.',
+      details: { redeemed_at: redeemedAt.toISOString() },
+    });
+  }
+
+  static tokenExpired(expiredAt: Date): ApiError {
+    return new ApiError(HttpStatus.GONE, {
+      code: 'TOKEN_EXPIRED',
+      message: 'Token has expired.',
+      details: { expired_at: expiredAt.toISOString() },
     });
   }
 }

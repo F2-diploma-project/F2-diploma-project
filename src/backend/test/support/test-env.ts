@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -8,7 +8,7 @@ const TEST_REDIS_DB = 15;
 /**
  * Points the app at an isolated test schema and Redis database.
  * Values come from the environment (CI) or src/backend/.env (local), with docker-compose defaults.
- * JWT keys are always a fresh test pair, so local runs behave exactly like CI (which has no keys).
+ * JWT keys and the QR token secret are always fresh test values, so local runs behave exactly like CI (which has no keys).
  * This runs before any app module is imported, because the config is validated on import.
  */
 export function loadTestEnv(): void {
@@ -28,4 +28,5 @@ export function loadTestEnv(): void {
   });
   process.env.JWT_PRIVATE_KEY = privateKey;
   process.env.JWT_PUBLIC_KEY = publicKey;
+  process.env.QR_TOKEN_SECRET = randomBytes(32).toString('base64url');
 }

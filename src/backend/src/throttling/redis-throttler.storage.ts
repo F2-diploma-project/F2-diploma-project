@@ -17,6 +17,19 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
 
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
+  /** Hits so far in the window of `key`, without counting this request; 0 if Redis is unreachable. */
+  async peek(key: string): Promise<{ totalHits: number; timeToExpire: number }> {
+    try {
+      const result = await this.redis.multi().get(key).pttl(key).exec();
+      const totalHits = Number(result?.[0]?.[1] ?? 0);
+      const remainingMs = Number(result?.[1]?.[1] ?? 0);
+      return { totalHits, timeToExpire: Math.max(1, Math.ceil(remainingMs / 1000)) };
+    } catch (error) {
+      this.logger.error(`Rate limit check skipped: ${describeError(error)}`);
+      return { totalHits: 0, timeToExpire: 1 };
+    }
+  }
+
   async increment(key: string, ttl: number, limit: number): Promise<ThrottlerStorageRecord> {
     try {
       const result = await this.redis.multi().incr(key).pexpire(key, ttl, 'NX').pttl(key).exec();

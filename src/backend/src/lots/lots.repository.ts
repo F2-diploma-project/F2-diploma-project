@@ -118,6 +118,7 @@ const FEED_COLUMNS = `${LOT_COLUMNS},
 
 // Fixed SQL text: queries never receive interpolated strings (design doc, section 2.8).
 const SELECT_IN_VENUE_FOR_UPDATE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2 FOR UPDATE OF l`;
+const SELECT_FOR_ORDER = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.id = $1 FOR UPDATE OF l`;
 const SELECT_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2`;
 const LIST_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l
        WHERE l.venue_id = $1
@@ -212,6 +213,13 @@ export const lotsRepository = {
         : SELECT_IN_VENUE,
       [venueId, lotId],
     );
+    const row = result.rows[0];
+    return row ? toRecord(row) : null;
+  },
+
+  /** Any venue's lot, locked until the end of the transaction (a purchase by the B2C module). */
+  async findForOrder(client: PoolClient, lotId: string): Promise<LotRecord | null> {
+    const result = await client.query<LotRow>(SELECT_FOR_ORDER, [lotId]);
     const row = result.rows[0];
     return row ? toRecord(row) : null;
   },
