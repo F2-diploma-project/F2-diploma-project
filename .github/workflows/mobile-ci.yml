@@ -30,4 +30,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test -- --ci
+      # --coverage also enforces coverageThreshold from package.json.
+      - run: npm test -- --ci --coverage

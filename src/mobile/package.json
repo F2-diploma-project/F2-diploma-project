@@ -57,6 +57,19 @@
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
-    ]
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.{ts,tsx}",
+      "!src/**/__tests__/**",
+      "!src/**/__fixtures__/**"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 89,
+        "branches": 82,
+        "functions": 85,
+        "lines": 91
+      }
+    }
   }
 }
