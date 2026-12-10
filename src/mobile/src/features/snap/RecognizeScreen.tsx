@@ -63,8 +63,8 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
       <ScrollView style={styles.flex} contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }}>
         <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
           {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-          <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.space.xs, paddingVertical: t.space.xs, paddingLeft: t.space.sm, paddingRight: t.space.md }]}>
-            <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
+          <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap, paddingVertical: t.size.tagPadY, paddingLeft: t.size.tagPadLeft, paddingRight: t.size.tagPadRight }]}>
+            <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
             <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell</Text>
           </View>
         </View>
@@ -83,7 +83,7 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
             {stepsFor(status).map((s) => (
               <View
                 key={s.label}
-                style={[styles.step, { gap: t.space.xs, padding: t.space.xs, paddingRight: t.space.md, borderRadius: t.radius.full, backgroundColor: s.state === 'now' ? c.primaryContainer : s.state === 'done' ? c.surfaceVariant : 'transparent', borderColor: c.outlineVariant, borderWidth: s.state === 'next' ? 1 : 0 }]}
+                style={[styles.step, { gap: t.size.tagGap, padding: t.size.tagPadY, paddingRight: t.size.tagPadLeft, borderRadius: t.radius.full, backgroundColor: s.state === 'now' ? c.primaryContainer : s.state === 'done' ? c.surfaceVariant : 'transparent', borderColor: c.outlineVariant, borderWidth: s.state === 'next' ? 1 : 0 }]}
               >
                 <Icon name={s.icon} color={s.state === 'next' ? c.onSurfaceVariant : s.state === 'now' ? c.onPrimaryContainer : c.primary} size={t.size.iconXs} />
                 <Text style={[t.type.labelMedium, { color: s.state === 'next' ? c.onSurfaceVariant : c.onSurface }]}>{s.label}</Text>

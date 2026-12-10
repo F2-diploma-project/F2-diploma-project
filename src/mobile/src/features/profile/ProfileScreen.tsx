@@ -173,7 +173,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
         <View style={[card, { paddingVertical: t.space.xs }]}>
           <View style={{ paddingHorizontal: t.space.lg, paddingVertical: t.space.md, gap: t.space.md }}>
             <View style={[styles.row, { gap: t.space.md }]}>
-              <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.md - 2 }]}>
+              <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.plate }]}>
                 <Icon name="dark_mode" color={c.primary} size={t.size.iconSm} />
               </View>
               <Text style={[t.type.bodyLarge, { color: c.onSurface }]}>Тема</Text>

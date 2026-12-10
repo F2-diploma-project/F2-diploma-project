@@ -45,7 +45,7 @@ export function HelpScreen({ onBack }: { onBack: () => void }) {
         {SECTIONS.map((s) => (
           <View key={s.title} style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
             <View style={[styles.row, { gap: t.space.md }]}>
-              <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.md - 2 }]}>
+              <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.plate }]}>
                 <Icon name={s.icon} color={c.primary} size={t.size.iconSm} />
               </View>
               <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{s.title}</Text>

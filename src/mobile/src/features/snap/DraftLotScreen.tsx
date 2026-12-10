@@ -109,7 +109,7 @@ function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status
     <View style={[styles.photo, styles.filled, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
       {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       <View style={[styles.pill, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
-        <Icon name="edit" color={c.onSurface} size={t.size.iconSm} />
+        <Icon name="edit" color={c.onSurface} size={t.size.iconXs} />
         <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{status}</Text>
       </View>
       {onPick ? (
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   filled: { justifyContent: 'space-between', alignItems: 'flex-start' },
   empty: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   circle: { width: size.touchMin, height: size.touchMin, alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: size.tagGap, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
   change: { minHeight: size.plate, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
 });

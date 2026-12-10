@@ -7,7 +7,7 @@ import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, To
 import { ALLERGEN_LABEL, imageSource } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, type Category, type MenuItem, type MenuService, type PosStatus } from '../../data/menu';
 import type { AllergenCode } from '../../data/types';
-import { space, useTheme } from '../../theme';
+import { size, space, useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 
@@ -128,8 +128,8 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
           {item ? (
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-              <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.space.xs }]}>
-                <Icon name={fromPos ? 'point_of_sale' : 'edit'} color={c.primary} size={t.size.iconSm} />
+              <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
+                <Icon name={fromPos ? 'point_of_sale' : 'edit'} color={c.primary} size={t.size.iconTag} />
                 <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? `з каси ${provider}` : 'додано вручну'}</Text>
               </View>
             </View>
@@ -196,6 +196,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { alignItems: 'flex-start' },
   photo: { height: 180, overflow: 'hidden', justifyContent: 'flex-end' },
-  label: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
+  label: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
 });

@@ -6,7 +6,7 @@ import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, TextField } from '../../components/ui';
 import { AuthError, LOGIN_PATTERN, PASSWORD_MIN, type AuthService, type StaffSession } from '../../data/auth';
 import { formatTime } from '../../data/format';
-import { radius, space, useTheme } from '../../theme';
+import { radius, size, space, useTheme } from '../../theme';
 
 const COLLAGE = [
   { src: require('../../../assets/photos/croissant_b.jpg'), style: { left: 0, top: 26, width: 76, height: 76, transform: [{ rotate: '-8deg' }] } },
@@ -63,8 +63,8 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
                 <Image key={i} source={p.src} style={[styles.photo, p.style, { borderColor: c.card }]} />
               ))}
             </View>
-            <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.space.xs }]}>
-              <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
+            <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
+              <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
               <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell для закладів</Text>
             </View>
             <Text accessibilityRole="header" style={[t.type.headlineMedium, styles.center, { color: c.onSurface }]}>Вхід для персоналу</Text>
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   top: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: space['2xl'] + space.lg, paddingBottom: space.lg },
   collage: { width: 220, height: 120 },
   photo: { position: 'absolute', borderRadius: radius.photo, borderWidth: 4 },
-  tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
+  tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: size.tagPadRight },
   center: { textAlign: 'center' },
   card: {},
   forgot: { alignItems: 'flex-end' },

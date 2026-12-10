@@ -99,7 +99,7 @@ export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string)
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   info: { flexDirection: 'row', alignItems: 'center' },
-  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plateLg, height: size.plateLg, alignItems: 'center', justifyContent: 'center' },
   bottom: { flex: 1, justifyContent: 'flex-end' },
   cells: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   // Клітинка символу коду: 46 × 54 (компонент «Код замовлення» у Figma).

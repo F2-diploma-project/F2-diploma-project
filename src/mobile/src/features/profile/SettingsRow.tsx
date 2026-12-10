@@ -11,7 +11,7 @@ export function SettingsRow({ icon, title, subtitle, onPress, trailing, tone = '
   const fg = tone === 'error' ? c.error : c.onSurface;
   const body = (
     <>
-      <View style={[styles.plate, { backgroundColor: plate, borderRadius: t.radius.md - 2 }]}>
+      <View style={[styles.plate, { backgroundColor: plate, borderRadius: t.radius.plate }]}>
         <Icon name={icon} color={tone === 'error' ? c.error : c.primary} size={t.size.iconSm} />
       </View>
       <View style={styles.text}>

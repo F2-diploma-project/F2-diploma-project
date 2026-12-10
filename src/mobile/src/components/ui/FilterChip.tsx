@@ -19,7 +19,7 @@ export function FilterChip({ label, selected, onPress, role = 'checkbox' }: { la
       hitSlop={{ top: 8, bottom: 8 }}
       style={[styles.chip, { minHeight: 32, borderRadius: t.radius.sm, backgroundColor: selected ? c.secondaryContainer : 'transparent', borderColor: selected ? c.secondaryContainer : c.outline }]}
     >
-      {selected ? <Icon name="check" color={fg} size={size.iconSm} /> : null}
+      {selected ? <Icon name="check" color={fg} size={size.iconTag} /> : null}
       <Text style={[t.type.labelLarge, { color: fg }]}>{label}</Text>
     </Pressable>
   );

@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   // Ілюстрація: два фото 64 з нахилом ±8° і коло 72 між ними.
   art: { width: 176, height: 96, marginBottom: space.sm },
-  photo: { position: 'absolute', width: size.thumbLg, height: size.thumbLg, top: 18, borderWidth: 3, borderRadius: radius.thumb },
+  photo: { position: 'absolute', width: size.thumbLg, height: size.thumbLg, top: 18, borderWidth: 3, borderRadius: radius.emptyPhoto },
   left: { left: 0, transform: [{ rotate: '-8deg' }] },
   right: { right: 0, transform: [{ rotate: '8deg' }] },
   circle: { position: 'absolute', left: 52, top: space.md, width: size.emptyCircle, height: size.emptyCircle, borderRadius: radius.full, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },

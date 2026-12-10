@@ -101,7 +101,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
 
       <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
-          <Icon name="qr_code_scanner" color={c.primary} size={t.size.iconSm} />
+          <Icon name="qr_code_scanner" color={c.primary} size={t.size.iconTag} />
           <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Видача замовлень</Text>
         </View>
         <View testID="scanner-frame" style={styles.frame}>

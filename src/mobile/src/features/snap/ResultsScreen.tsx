@@ -63,7 +63,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
         {photo !== null ? <PhotoCrop photo={photo} box={item.box} size={t.size.thumb} /> : null}
         <View style={[styles.flex, { gap: t.space.xs }]}>
           <View style={[styles.tag, styles.start, { backgroundColor: c.tertiaryContainer, borderRadius: t.radius.full }]}>
-            <Icon name="help" color={c.onTertiaryContainer} size={t.size.iconSm} />
+            <Icon name="help" color={c.onTertiaryContainer} size={t.size.iconTag} />
             <Text style={[t.type.labelLarge, { color: c.onTertiaryContainer }]}>Не впевнені · {Math.round(item.confidence * 100)} %</Text>
           </View>
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Перевірте назву й кількість</Text>
@@ -87,11 +87,11 @@ function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; on
     <View style={[styles.box, { backgroundColor: c.secondaryContainer, borderRadius: t.radius.card, paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, paddingTop: t.space.sm, gap: t.space.md }]}>
       <View style={[styles.row, styles.between]}>
         <View style={[styles.tag, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
-          <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
+          <Icon name="bolt" color={c.primary} size={t.size.iconXs} />
           <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>Пропонуємо набір</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Не треба" onPress={onDismiss} style={styles.close}>
-          <Icon name="close" color={c.onSecondaryContainer} />
+          <Icon name="close" color={c.onSecondaryContainer} size={t.size.iconSm} />
         </Pressable>
       </View>
       <View style={[styles.row, { gap: t.space.md }]}>
@@ -106,7 +106,7 @@ function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; on
         </View>
         <View style={styles.price}>
           <Text style={[t.type.titleLarge, { color: c.onSecondaryContainer }]}>{formatPrice(bundle.price_minor)}</Text>
-          <View style={[styles.row, { gap: t.space.xs }]}>
+          <View style={[styles.row, { gap: t.size.tagGap }]}>
             <Text style={[t.type.bodySmall, styles.strike, { color: c.onSecondaryContainer }]}>{formatPrice(bundle.regular_price_minor)}</Text>
             <View style={[styles.pill, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
               <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>{formatDiscount(bundle.price_minor, bundle.regular_price_minor)}</Text>
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   start: { alignSelf: 'flex-start' },
   between: { justifyContent: 'space-between' },
   box: {},
-  tag: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: size.tagGap, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
   close: { width: size.touchMin, height: size.touchMin, alignItems: 'center', justifyContent: 'center' },
   stack: { width: 92, height: size.thumb },
   stackPhoto: { position: 'absolute', top: 0, width: size.thumb, height: size.thumb, borderRadius: radius.lg, borderWidth: 2 },

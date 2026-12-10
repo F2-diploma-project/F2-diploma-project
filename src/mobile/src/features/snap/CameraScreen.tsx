@@ -77,15 +77,15 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
         {granted ? (
           <>
             <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} />
-            <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
-              <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
+            <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
+              <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
               <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Snap & Sell · фото вітрини</Text>
             </View>
             <Text style={[t.type.bodyLarge, styles.center, { color: c.cameraOnBg }]}>Наведіть камеру на вітрину або тацю так, щоб було видно всі позиції</Text>
           </>
         ) : (
           <>
-            <Icon name="no_photography" color={c.cameraOnBg} size={t.size.iconLg} />
+            <Icon name="no_photography" color={c.cameraOnBg} size={t.size.iconXl} />
             <Text accessibilityRole="header" style={[t.type.titleLarge, styles.center, { color: c.cameraOnBg }]}>Немає доступу до камери</Text>
             <Text style={[t.type.bodyMedium, styles.center, { color: c.cameraOnBg }]}>Дозвольте застосунку користуватися камерою або виберіть готове фото з галереї.</Text>
             <AppButton variant="tonal" size="medium" label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />
@@ -109,7 +109,7 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
         ) : null}
       </View>
 
-      <SafeAreaView edges={['bottom']} style={[styles.bottom, { paddingHorizontal: t.space['2xl'], paddingTop: t.space.lg, paddingBottom: t.space.xl }]}>
+      <SafeAreaView edges={['bottom']} style={[styles.bottom, { paddingHorizontal: t.space['2xl'], paddingTop: t.space.lg + t.space.xs, paddingBottom: t.space.xl }]}>
         <RoundButton icon="photo_library" label="Вибрати з галереї" onPress={pick} color={c.cameraOnBg} />
         {granted ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Зробити знімок" accessibilityState={{ busy }} onPress={shoot} style={[styles.shutter, { borderColor: c.cameraOnBg }]}>
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   title: { flex: 1 },
   round: { width: size.touchMin, height: size.touchMin, margin: 0 },
   viewfinder: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
+  tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: size.tagPadRight },
   center: { textAlign: 'center' },
   problem: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -78,7 +78,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
             ) : (
               <View style={[card, { gap: t.space.md }]}>
                 <View style={[styles.row, { gap: t.space.md }]}>
-                  <View style={[styles.plate, { backgroundColor: c.errorContainer, borderRadius: t.radius.sm }]}>
+                  <View style={[styles.plate, { backgroundColor: c.errorContainer, borderRadius: t.radius.plate }]}>
                     <Icon name="person_off" color={c.error} size={t.size.iconSm} />
                   </View>
                   <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>Знеособити дані</Text>
