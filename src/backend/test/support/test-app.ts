@@ -71,7 +71,7 @@ export async function createTestApp(extraImports: ModuleMetadata['imports'] = []
     privateKey,
     close: () => app.close(),
     reset: async () => {
-      await pool.query('TRUNCATE lot_status_history, lot_bundle_items, lots, api_keys, refresh_tokens, users, venues CASCADE');
+      await pool.query('TRUNCATE redemption_log, qr_tokens, orders, lot_status_history, lot_bundle_items, lots, api_keys, refresh_tokens, users, venues CASCADE');
       await redis.flushdb();
     },
     createVenue: async (overrides = {}) => {

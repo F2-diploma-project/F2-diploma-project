@@ -1,0 +1,48 @@
+import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+
+export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+export const CONFIRMATION_CODE_PATTERN = /^[A-Z0-9]{3}-[A-Z0-9]{3}$/;
+
+/** `RedemptionLookupRequest`: exactly one of `token` and `confirmation_code` (checked by the service). */
+export class RedemptionLookupRequest {
+  @IsOptional()
+  @IsString()
+  @Matches(QR_TOKEN_PATTERN, { message: 'token must be 43 base64url characters' })
+  token?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(CONFIRMATION_CODE_PATTERN, { message: 'confirmation_code must look like K7Q-4M2' })
+  confirmation_code?: string;
+}
+
+/** `RedeemRequest`. */
+export class RedeemRequest extends RedemptionLookupRequest {
+  @IsOptional()
+  @IsBoolean()
+  allow_late?: boolean;
+}
+
+export interface OrderPreview {
+  order_id: string;
+  confirmation_code: string;
+  lot_name: string;
+  photo_url: string | null;
+  quantity: number;
+  unit_price_minor: number;
+  total_minor: number;
+  currency: string;
+  pickup_from: string;
+  pickup_to: string;
+  status: 'awaiting_pickup' | 'picked_up';
+  redeemed_at: string | null;
+}
+
+export interface Redemption {
+  order_id: string;
+  confirmation_code: string;
+  lot_name: string;
+  quantity: number;
+  redeemed_at: string;
+  late: boolean;
+}

@@ -10,6 +10,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Details:** One shared button (filled, outlined, text, tonal; 56 high for main actions, 48 in cards) and one shared input field (rounded 12, thin border also in focus, error icon, hint under the field only when there is text). Soft shadow and sizes now come from the design tokens. Fixed: equal metric cards, code field at the top, recognition screen per Figma, equal "Перевірте" fields, bundle suggestion on top, menu spacing, empty-state buttons, web nested-button error.
 **Technical details:** Front end only: two new shared UI components replace per-screen buttons and fields on about twenty screens; the theme gains a soft-shadow token and named sizes. No API, database, dependency or deployment changes.
 
+### Add order confirmation and pickup by QR code — 16:23 UTC
+
+**Summary:** Purchases from the customer app now reduce the stock of a lot, customers get a QR code, and cashiers can check and hand over orders by scanning it or typing a short code.
+**Details:** The marketplace confirms a purchase (a repeat of the same order is not counted twice; too little stock is refused) and fetches a QR picture with a short code. Cashiers look up an order before handing it over and confirm the pickup; one order cannot be given out twice, late pickup needs a deliberate choice, and typing codes is limited to 10 tries a minute. The «today» counter shows orders given out.
+**Technical details:** Adds two API-key endpoints for the marketplace (confirm purchase, get QR) and two staff endpoints (look up, redeem); the daily summary endpoint now counts redemptions. New database migration with orders, QR token hashes and an append-only pickup log. New server secret QR_TOKEN_SECRET and one new library for QR images. Deployment needs the migration and the new secret.
+
 ## 2026-12-07
 
 ### Add real sign-out for staff — 13:33 UTC
