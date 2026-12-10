@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import { loadTestEnv, TEST_DB_SCHEMA } from './test-env';
@@ -6,6 +8,9 @@ import { loadTestEnv, TEST_DB_SCHEMA } from './test-env';
 /** Recreates the test schema from the migration files before the test run. */
 export default async function globalSetup(): Promise<void> {
   loadTestEnv();
+  // Shared with test workers and global-teardown.ts: operations whose success response matched the contract.
+  process.env.CONTRACT_COVERAGE_FILE = join(tmpdir(), `b2b-contract-coverage-${String(process.pid)}.jsonl`);
+  rmSync(process.env.CONTRACT_COVERAGE_FILE, { force: true });
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {

@@ -43,12 +43,15 @@
     "@nestjs/cli": "12.0.8",
     "@nestjs/testing": "12.1.2",
     "@types/jest": "30.0.0",
+    "@types/js-yaml": "4.0.9",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "@types/qrcode": "1.5.6",
     "@types/supertest": "7.2.1",
+    "ajv": "8.20.0",
     "eslint": "10.12.0",
     "jest": "30.5.2",
+    "js-yaml": "4.1.0",
     "supertest": "7.3.1",
     "ts-jest": "29.4.14",
     "typescript": "6.0.3",
@@ -71,8 +74,12 @@
       "json"
     ],
     "globalSetup": "<rootDir>/test/support/global-setup.ts",
+    "globalTeardown": "<rootDir>/test/support/global-teardown.ts",
     "setupFiles": [
       "<rootDir>/test/support/setup-env.ts"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test/support/contract-setup.ts"
     ],
     "testTimeout": 30000
   }
