@@ -41,6 +41,9 @@ export function AppButton({
   const t = useTheme();
   const c = t.colors;
   const outline = variant === 'outlined' ? { borderColor: disabled ? c.outlineVariant : (color ?? c.outline) } : null;
+  // Paper зсуває іконку до підпису на 16 (у Text — на 8): лівий відступ підпису = зсув + 8, щоб між іконкою й текстом було 8 (M3).
+  const iconShift = variant === 'text' ? t.space.sm : t.space.lg;
+  const labelMargin = { marginLeft: icon ? iconShift + t.space.sm : t.space.lg, marginRight: t.space.lg };
   return (
     <Button
       testID={testID}
@@ -54,7 +57,7 @@ export function AppButton({
       style={[{ borderRadius: t.radius.full }, outline, style]}
       contentStyle={{ height: size === 'large' ? t.size.buttonHeight : t.size.touchMin }}
       // Бічні відступи підпису — 16 для всіх кнопок (M3: 16–24), щоб дві кнопки в ряд уміщали довгі підписи («Зберегти чернетку»).
-      labelStyle={[t.type.labelLarge, { marginHorizontal: t.space.lg }]}
+      labelStyle={[t.type.labelLarge, labelMargin]}
     >
       {label}
     </Button>

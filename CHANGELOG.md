@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-10
 
+### Fix missing gap between button icon and label — 17:25 UTC
+
+**Summary:** Buttons with an icon now have a small space between the icon and the text.
+**Details:** Shared button component: the label offset now accounts for the icon, so every button with an icon (for example «Ввести код вручну») has an 8 pt gap, as in Material 3 and the design system. Buttons without an icon are unchanged.
+
 ### Make buttons and fields look the same across the staff app — 16:28 UTC
 
 **Summary:** All buttons and input fields in the staff app now look and behave the same, and Maria's eight design remarks are fixed.
