@@ -5,6 +5,7 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 ## 2026-12-10
 
 ### Add order confirmation and pickup by QR code — 16:23 UTC
+
 **Summary:** Purchases from the customer app now reduce the stock of a lot, customers get a QR code, and cashiers can check and hand over orders by scanning it or typing a short code.
 **Details:** The marketplace confirms a purchase (a repeat of the same order is not counted twice; too little stock is refused) and fetches a QR picture with a short code. Cashiers look up an order before handing it over and confirm the pickup; one order cannot be given out twice, late pickup needs a deliberate choice, and typing codes is limited to 10 tries a minute. The «today» counter shows orders given out.
 **Technical details:** Adds two API-key endpoints for the marketplace (confirm purchase, get QR) and two staff endpoints (look up, redeem); the daily summary endpoint now counts redemptions. New database migration with orders, QR token hashes and an append-only pickup log. New server secret QR_TOKEN_SECRET and one new library for QR images. Deployment needs the migration and the new secret.
