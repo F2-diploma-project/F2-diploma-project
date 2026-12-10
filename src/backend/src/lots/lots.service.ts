@@ -169,6 +169,27 @@ export class LotsService {
     return lot;
   }
 
+  /**
+   * The lot of a B2C purchase, locked until the end of `client`'s transaction, so concurrent purchases
+   * of the same lot run one after another. Drafts are not visible to the B2C module (404 LOT_NOT_FOUND).
+   */
+  async lockForOrder(client: PoolClient, lotId: string): Promise<LotRecord> {
+    const lot = await lotsRepository.findForOrder(client, lotId);
+    if (!lot || lot.status === 'draft') throw ApiError.lotNotFound(lotId);
+    return lot;
+  }
+
+  /** Takes `quantity` units of a lot locked by lockForOrder; the last unit makes it sold out. Returns what is left. */
+  async takeForOrder(client: PoolClient, lot: LotRecord, quantity: number): Promise<number> {
+    const remaining = lot.quantity - quantity;
+    if (remaining < 0) throw new Error('Lot quantity would become negative');
+    const status: LotStatus = remaining === 0 ? 'sold_out' : lot.status;
+    await lotsRepository.update(client, lot.id, { ...lot, quantity: remaining, status }, false);
+    // A sale is made by the marketplace, not by an employee, so the history has no author.
+    if (status !== lot.status) await lotsRepository.insertStatusChange(client, lot.id, lot.status, status, null);
+    return remaining;
+  }
+
   private async transition(
     userId: string,
     venueId: string,

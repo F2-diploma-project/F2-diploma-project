@@ -7,10 +7,13 @@ export interface Env {
   REDIS_URL: string;
   JWT_PRIVATE_KEY: string;
   JWT_PUBLIC_KEY: string;
+  /** Server key K_qr: QR tokens are HMAC-SHA256 of the order id with it (design doc, section 2.3.3.3). */
+  QR_TOKEN_SECRET: string;
 }
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_SCHEMA = 'b2b';
+const QR_SECRET_MIN_LENGTH = 32;
 const SCHEMA_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
 
 function requireString(raw: Record<string, unknown>, name: string): string {
@@ -41,6 +44,14 @@ function parseSchema(value: unknown): string {
 /** A one-line .env value may carry the PEM line breaks as literal "\n". */
 function readPem(raw: Record<string, unknown>, name: string): string {
   return requireString(raw, name).replace(/\\n/g, '\n');
+}
+
+function parseQrSecret(raw: Record<string, unknown>): string {
+  const secret = requireString(raw, 'QR_TOKEN_SECRET');
+  if (secret.length < QR_SECRET_MIN_LENGTH) {
+    throw new Error(`Environment variable QR_TOKEN_SECRET must be at least ${String(QR_SECRET_MIN_LENGTH)} characters`);
+  }
+  return secret;
 }
 
 function parseKey(name: string, pem: string, parse: (pem: string) => KeyObject): KeyObject {
@@ -75,5 +86,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     REDIS_URL: requireString(raw, 'REDIS_URL'),
     JWT_PRIVATE_KEY: privatePem,
     JWT_PUBLIC_KEY: publicPem,
+    QR_TOKEN_SECRET: parseQrSecret(raw),
   };
 }

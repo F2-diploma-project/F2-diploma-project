@@ -1,0 +1,136 @@
+import { createHash } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Pool } from 'pg';
+import { ApiError } from '../common/api-error';
+import { Env } from '../config/env';
+import { PG_POOL } from '../database/database.module';
+import { isUniqueViolation, withTransaction } from '../database/transaction';
+import { toLotResponse } from '../lots/lots.dto';
+import { LotsService } from '../lots/lots.service';
+import { deriveOrderSecrets, hashQrToken } from './order-secrets';
+import { OrderConfirmation, OrderConfirmationRequest, OrderQr } from './orders.dto';
+import { OrderRecord, ordersRepository } from './orders.repository';
+import { renderQrPng } from './qr-image';
+
+/** Currency of every lot (lots.currency is CHECK = 'UAH'). */
+const LOT_CURRENCY = 'UAH';
+/** A second pass only follows a lost race for the same order_id; a third is never needed. */
+const MAX_ATTEMPTS = 2;
+
+export interface ConfirmResult {
+  created: boolean;
+  confirmation: OrderConfirmation;
+}
+
+/** SHA-256 of the request with fields in name order; the time is normalised, so `+03:00` and `Z` forms match. */
+function requestHash(body: OrderConfirmationRequest): Buffer {
+  const canonical = JSON.stringify([
+    ['currency', body.currency],
+    ['lot_id', body.lot_id.toLowerCase()],
+    ['order_id', body.order_id.toLowerCase()],
+    ['purchased_at', new Date(body.purchased_at).toISOString()],
+    ['quantity', body.quantity],
+    ['unit_price_minor', body.unit_price_minor],
+  ]);
+  return createHash('sha256').update(canonical, 'utf8').digest();
+}
+
+function toConfirmation(order: OrderRecord): OrderConfirmation {
+  return {
+    order_id: order.orderId,
+    lot_id: order.lotId,
+    quantity: order.quantity,
+    status: 'confirmed',
+    confirmation_code: order.confirmationCode,
+    remaining_quantity: order.remainingQuantity,
+    qr_path: `/v1/orders/${order.orderId}/qr`,
+  };
+}
+
+/** Purchases confirmed by the B2C module and their QR codes (design doc, section 2.3.3.3). */
+@Injectable()
+export class OrdersService {
+  private readonly logger = new Logger('Orders');
+  private readonly qrSecret: string;
+
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly lots: LotsService,
+    config: ConfigService<Env, true>,
+  ) {
+    this.qrSecret = config.get('QR_TOKEN_SECRET', { infer: true });
+  }
+
+  /** Idempotent by order_id: a repeat with the same data returns the first result and takes nothing more. */
+  async confirm(body: OrderConfirmationRequest): Promise<ConfirmResult> {
+    const orderId = body.order_id.toLowerCase();
+    const hash = requestHash(body);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.tryConfirm(orderId, body, hash);
+      } catch (error) {
+        // Two requests with a new order_id at once: the loser re-reads the winner's order.
+        if (!isUniqueViolation(error) || attempt >= MAX_ATTEMPTS) throw error;
+      }
+    }
+  }
+
+  async getQr(orderId: string): Promise<OrderQr> {
+    const order = await ordersRepository.find(this.pool, orderId.toLowerCase());
+    if (!order) throw ApiError.orderNotFound(orderId);
+    const lot = toLotResponse(await this.lots.getPublished(order.lotId));
+    const { token } = deriveOrderSecrets(this.qrSecret, order.orderId);
+    return {
+      order_id: order.orderId,
+      confirmation_code: order.confirmationCode,
+      status: order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+      qr_image: { mime_type: 'image/png', data_base64: await renderQrPng(token) },
+      pickup_from: lot.pickup_from,
+      pickup_to: lot.pickup_to,
+      venue: lot.venue,
+    };
+  }
+
+  private async tryConfirm(orderId: string, body: OrderConfirmationRequest, hash: Buffer): Promise<ConfirmResult> {
+    const result = await withTransaction(this.pool, async (client) => {
+      const existing = await ordersRepository.find(client, orderId);
+      if (existing) {
+        if (!existing.requestHash.equals(hash)) throw ApiError.orderIdConflict(orderId);
+        return { created: false, confirmation: toConfirmation(existing) };
+      }
+
+      const lot = await this.lots.lockForOrder(client, body.lot_id);
+      if (lot.status !== 'active') throw ApiError.lotNotAvailable(lot.id, lot.status);
+      if (body.currency !== LOT_CURRENCY) throw ApiError.currencyMismatch(LOT_CURRENCY, body.currency);
+      if (Date.now() > lot.pickupTo.getTime()) throw ApiError.pickupWindowClosed(lot.pickupTo);
+      if (lot.quantity < body.quantity) throw ApiError.insufficientQuantity(lot.id, body.quantity, lot.quantity);
+
+      const remaining = await this.lots.takeForOrder(client, lot, body.quantity);
+      const secrets = deriveOrderSecrets(this.qrSecret, orderId);
+      const order: OrderRecord = {
+        orderId,
+        venueId: lot.venueId,
+        lotId: lot.id,
+        quantity: body.quantity,
+        unitPriceMinor: body.unit_price_minor,
+        currency: body.currency,
+        requestHash: hash,
+        confirmationCode: secrets.code,
+        remainingQuantity: remaining,
+        status: 'confirmed',
+      };
+      await ordersRepository.insert(client, {
+        ...order,
+        purchasedAt: new Date(body.purchased_at),
+        tokenHash: hashQrToken(secrets.token),
+        expiresAt: lot.pickupTo,
+      });
+      return { created: true, confirmation: toConfirmation(order) };
+    });
+    if (result.created) {
+      this.logger.log(JSON.stringify({ event: 'order.confirmed', order_id: orderId, lot_id: body.lot_id }));
+    }
+    return result;
+  }
+}

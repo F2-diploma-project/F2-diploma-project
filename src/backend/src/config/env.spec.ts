@@ -12,6 +12,7 @@ const valid = {
   REDIS_URL: 'redis://localhost:6379',
   JWT_PRIVATE_KEY: privateKey,
   JWT_PUBLIC_KEY: publicKey,
+  QR_TOKEN_SECRET: 'q'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -19,11 +20,15 @@ describe('validateEnv', () => {
     expect(validateEnv(valid)).toEqual({ ...valid, PORT: 3000, DB_SCHEMA: 'b2b' });
   });
 
+  it('rejects a QR token secret shorter than 32 characters', () => {
+    expect(() => validateEnv({ ...valid, QR_TOKEN_SECRET: 'short' })).toThrow('QR_TOKEN_SECRET');
+  });
+
   it('parses PORT as a number', () => {
     expect(validateEnv({ ...valid, PORT: '4000' }).PORT).toBe(4000);
   });
 
-  it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY'])('rejects missing %s', (name) => {
+  it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY', 'QR_TOKEN_SECRET'])('rejects missing %s', (name) => {
     const env = Object.fromEntries(Object.entries(valid).filter(([key]) => key !== name));
 
     expect(() => validateEnv(env)).toThrow(name);
