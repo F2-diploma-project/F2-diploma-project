@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, TextInput } from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, FieldHint, TopBar } from '../../components/ui';
+import { AppButton, Banner, TextField, TopBar } from '../../components/ui';
 import { PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 
@@ -38,22 +38,9 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
     }
   };
 
-  const errorIcon = <TextInput.Icon icon={() => <Icon name="error" color={c.error} size={24} />} accessibilityLabel="Помилка" />;
-  const field = (label: string, key: keyof CreateCashierRequest) => ({
-    mode: 'outlined' as const,
-    label,
-    accessibilityLabel: label,
-    theme: { roundness: t.radius.md },
-    style: { backgroundColor: c.surface },
-    error: Boolean(show(key)),
-  });
   // Правило форм (рішення Марії, 2026-12-07): проміжок між полями завжди однаковий (space.sm, як на вході);
   // підказка лише тоді, коли є текст, — порожнього місця під полем не лишаємо.
-  const helper = (key: keyof CreateCashierRequest, hint?: string) => {
-    const err = show(key);
-    if (err) return <FieldHint testID={`hint-${key}`} type="error">{err}</FieldHint>;
-    return hint ? <FieldHint testID={`hint-${key}`} type="info">{hint}</FieldHint> : null;
-  };
+  const field = (label: string, key: keyof CreateCashierRequest, hint?: string) => ({ label, background: 'surface' as const, error: show(key), hint, hintTestID: `hint-${key}` });
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
@@ -63,17 +50,11 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
           <Banner kind="info" icon="info" text="Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно." />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           <View testID="cashier-fields" style={{ gap: t.space.sm }}>
+            <TextField {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" />
+            <TextField {...field('Логін', 'login', 'Латиниця, цифри, крапка, дефіс або _')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
             <View>
-              <TextInput {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" right={show('display_name') ? errorIcon : undefined} />
-              {helper('display_name')}
-            </View>
-            <View>
-              <TextInput {...field('Логін', 'login')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" right={show('login') ? errorIcon : undefined} />
-              {helper('login', 'Латиниця, цифри, крапка, дефіс або _')}
-            </View>
-            <View>
-              <TextInput
-                {...field('Тимчасовий пароль', 'password')}
+              <TextField
+                {...field('Тимчасовий пароль', 'password', `Щонайменше ${PASSWORD_MIN} символів`)}
                 value={form.password}
                 onChangeText={(password) => set({ password })}
                 secureTextEntry={!visible}
@@ -83,22 +64,19 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
                 textContentType="none"
                 right={
                   <TextInput.Icon
-                    icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} size={24} />}
+                    icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} />}
                     onPress={() => setVisible((v) => !v)}
                     accessibilityLabel={visible ? 'Сховати пароль' : 'Показати пароль'}
                     accessibilityRole="button"
                   />
                 }
               />
-              {helper('password', `Щонайменше ${PASSWORD_MIN} символів`)}
             </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={{ padding: t.space.lg }}>
-        <Button mode="contained" onPress={submit} loading={busy} disabled={busy} accessibilityLabel="Створити обліковий запис" style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Створити обліковий запис
-        </Button>
+        <AppButton label="Створити обліковий запис" onPress={submit} loading={busy} disabled={busy} />
       </View>
     </SafeAreaView>
   );

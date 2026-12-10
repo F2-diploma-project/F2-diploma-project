@@ -4,6 +4,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-10
 
+### Make buttons and fields look the same across the staff app — 16:28 UTC
+
+**Summary:** All buttons and input fields in the staff app now look and behave the same, and Maria's eight design remarks are fixed.
+**Details:** One shared button (filled, outlined, text, tonal; 56 high for main actions, 48 in cards) and one shared input field (rounded 12, thin border also in focus, error icon, hint under the field only when there is text). Soft shadow and sizes now come from the design tokens. Fixed: equal metric cards, code field at the top, recognition screen per Figma, equal "Перевірте" fields, bundle suggestion on top, menu spacing, empty-state buttons, web nested-button error.
+**Technical details:** Front end only: two new shared UI components replace per-screen buttons and fields on about twenty screens; the theme gains a soft-shadow token and named sizes. No API, database, dependency or deployment changes.
+
 ### Add order confirmation and pickup by QR code — 16:23 UTC
 
 **Summary:** Purchases from the customer app now reduce the stock of a lot, customers get a QR code, and cashiers can check and hand over orders by scanning it or typing a short code.

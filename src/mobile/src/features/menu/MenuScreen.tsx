@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
+import { AppButton, Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
 import { filterByName } from '../../data/search';
 import type { Category, MenuItem, MenuService, PosStatus } from '../../data/menu';
-import { useTheme } from '../../theme';
+import { space, useTheme } from '../../theme';
 import { MenuItemCard } from './MenuItemCard';
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; items: MenuItem[]; categories: Category[]; pos: PosStatus };
@@ -46,11 +44,7 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
 
   const visible = useMemo(() => (load.state === 'ready' ? filterByName(load.items.filter((i) => category === ALL || i.category_id === category), query ?? '') : []), [load, category, query]);
 
-  const addButton = (
-    <Button mode="outlined" icon={({ color }) => <Icon name="add" color={color} size={18} />} onPress={onAddManual} accessibilityLabel="Додати позицію вручну" style={{ borderRadius: t.radius.full, borderColor: c.outline }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-      Додати позицію вручну
-    </Button>
-  );
+  const addButton = <AppButton variant="outlined" icon="add" label="Додати позицію вручну" onPress={onAddManual} />;
 
   let body: React.ReactNode;
   if (load.state === 'loading') {
@@ -76,9 +70,7 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
           actions={
             <>
               {!load.pos.connected ? (
-                <Button mode="contained" icon={({ color }) => <Icon name="link" color={color} size={18} />} onPress={onConnectPos} accessibilityLabel="Підключити касу" style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-                  Підключити касу
-                </Button>
+                <AppButton icon="link" label="Підключити касу" onPress={onConnectPos} />
               ) : null}
               {addButton}
             </>
@@ -90,7 +82,9 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
     const pos = load.pos;
     body = (
       <>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBar} contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }} accessibilityRole="radiogroup">
+        {/* Відступ фільтри → банер 16, як вкладки → список на інших екранах. Він — назовні прокрутки:
+            нижній відступ усередині горизонтального ScrollView у вебі губиться. */}
+        <ScrollView testID="menu-filters" horizontal showsHorizontalScrollIndicator={false} style={[styles.chipsBar, { marginBottom: t.space.lg }]} contentContainerStyle={{ paddingHorizontal: t.space.lg, gap: t.space.sm }} accessibilityRole="radiogroup">
           <FilterChip role="radio" label="Усе" selected={category === ALL} onPress={() => setCategory(ALL)} />
           {load.categories.map((cat) => (
             <FilterChip key={cat.id} role="radio" label={cat.name} selected={category === cat.id} onPress={() => setCategory(cat.id)} />
@@ -116,9 +110,7 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
                   title="Нічого не знайдено"
                   text="Перевірте назву або спробуйте коротше слово."
                   actions={
-                    <Button mode="contained-tonal" onPress={() => setQuery('')} accessibilityLabel="Очистити пошук" labelStyle={t.type.labelLarge}>
-                      Очистити пошук
-                    </Button>
+                    <AppButton variant="tonal" size="medium" label="Очистити пошук" onPress={() => setQuery('')} />
                   }
                 />
               </View>
@@ -149,7 +141,8 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
-  chipsBar: { flexGrow: 0 },
+  // flexShrink 0: інакше список під фільтрами стискає ряд чипів і обрізає їх знизу.
+  chipsBar: { flexGrow: 0, flexShrink: 0 },
   empty: { textAlign: 'center' },
-  emptyWrap: { paddingTop: 24 },
+  emptyWrap: { paddingTop: space.xl },
 });

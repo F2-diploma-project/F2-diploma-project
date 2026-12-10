@@ -165,3 +165,11 @@ describe('Сповіщення адміністратора', () => {
     expect(screen.queryByLabelText(/^Помилки імпорту з каси/)).toBeNull();
   });
 });
+
+describe('Зауваження Марії (2026-12-10)', () => {
+  it('картки показників «Сьогодні» — однакової висоти (ряд розтягує обидві)', async () => {
+    await wrap(<ProfileScreen login="cashier.olena" service={createMockBackend({ delayMs: 0 }).profile} {...handlers()} />);
+    expect(await screen.findByTestId('metrics-row')).toHaveStyle({ flexDirection: 'row', alignItems: 'stretch' });
+    for (const m of screen.getAllByTestId('metric')) expect(m).toHaveStyle({ flex: 1 });
+  });
+});

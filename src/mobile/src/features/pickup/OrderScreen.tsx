@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { Banner, EmptyState, TopBar } from '../../components/ui';
+import { AppButton, Banner, EmptyState, TopBar } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../../data/pickup';
-import { useTheme } from '../../theme';
+import { size, space, useTheme } from '../../theme';
 
 type Load =
   | { state: 'loading' }
@@ -25,22 +24,8 @@ interface Props {
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-function ActionButton({ label, onPress, mode, icon, busy }: { label: string; onPress: () => void; mode: 'contained' | 'outlined'; icon?: IconName; busy: boolean }) {
-  const t = useTheme();
-  return (
-    <Button
-      mode={mode}
-      onPress={onPress}
-      disabled={busy}
-      loading={busy && mode === 'contained'}
-      icon={icon ? ({ color }) => <Icon name={icon} color={color} size={20} /> : undefined}
-      style={{ borderRadius: t.radius.full }}
-      contentStyle={{ height: t.size.buttonHeight }}
-      labelStyle={t.type.labelLarge}
-    >
-      {label}
-    </Button>
-  );
+function ActionButton({ label, onPress, mode, icon, busy }: { label: string; onPress: () => void; mode: 'filled' | 'outlined'; icon?: IconName; busy: boolean }) {
+  return <AppButton variant={mode} label={label} onPress={onPress} icon={icon} disabled={busy} loading={busy && mode === 'filled'} />;
 }
 
 /** Перегляд замовлення перед видачею (`lookup`) і сама видача (`redeem`). */
@@ -101,13 +86,20 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
   } else if (load.state === 'not_found') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="error" tone="error" title="Код не знайдено" text="Такого замовлення в цьому закладі немає. Перевірте, чи покупець показує код саме вашого закладу." />
+        <EmptyState
+          icon="error"
+          tone="error"
+          title="Код не знайдено"
+          text="Такого замовлення в цьому закладі немає. Перевірте, чи покупець показує код саме вашого закладу."
+          actions={
+            <>
+              <ActionButton label="Сканувати ще раз" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />
+              <ActionButton label="Ввести код вручну" onPress={onManual} mode="outlined" icon="keyboard" busy={busy} />
+            </>
+          }
+        />
       </View>
     );
-    actions = [
-        <ActionButton key="Сканувати ще раз" label="Сканувати ще раз" onPress={onScan} mode="contained" icon="qr_code_scanner" busy={busy} />,
-        <ActionButton key="Ввести код вручну" label="Ввести код вручну" onPress={onManual} mode="outlined" icon="keyboard" busy={busy} />,
-      ];
   } else if (load.state === 'error') {
     const limited = load.code === 'RATE_LIMITED';
     body = (
@@ -116,13 +108,15 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
           icon={limited ? 'timer' : 'cloud_off'}
           title={limited ? 'Забагато спроб' : 'Немає зв’язку'}
           text={limited ? 'Код вводили надто часто. Зачекайте хвилину й спробуйте ще раз.' : 'Не вдалося перевірити замовлення. Перевірте інтернет і спробуйте ще раз.'}
+          actions={
+            <>
+              <ActionButton label="Спробувати ще раз" onPress={reload} mode="filled" busy={busy} />
+              <ActionButton label="Сканувати інше" onPress={onScan} mode="outlined" icon="qr_code_scanner" busy={busy} />
+            </>
+          }
         />
       </View>
     );
-    actions = [
-        <ActionButton key="Спробувати ще раз" label="Спробувати ще раз" onPress={reload} mode="contained" busy={busy} />,
-        <ActionButton key="Сканувати інше" label="Сканувати інше" onPress={onScan} mode="outlined" icon="qr_code_scanner" busy={busy} />,
-      ];
   } else {
     const { order } = load;
     const now = new Date();
@@ -134,18 +128,18 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
       const when = sameDay(new Date(at), now) ? `сьогодні о ${formatTime(at)}` : `о ${formatTime(at)}`;
       banner = <Banner kind="warn" icon="warning" text={`Це замовлення вже видано ${when}. Повторно видати не можна.`} />;
       actions = [
-        <ActionButton key="Сканувати інше" label="Сканувати інше" onPress={onScan} mode="contained" icon="qr_code_scanner" busy={busy} />,
+        <ActionButton key="Сканувати інше" label="Сканувати інше" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />,
       ];
     } else if (late) {
       banner = <Banner kind="warn" icon="warning" text={`Час видачі минув о ${until}. Перевірте, чи замовлення ще є і чи воно придатне.`} />;
       actions = [
-        <ActionButton key="Усе одно видати" label="Усе одно видати" onPress={() => issue(true)} mode="contained" busy={busy} />,
+        <ActionButton key="Усе одно видати" label="Усе одно видати" onPress={() => issue(true)} mode="filled" busy={busy} />,
         <ActionButton key="Не видавати" label="Не видавати" onPress={onClose} mode="outlined" busy={busy} />,
       ];
     } else {
       banner = <Banner kind="ok" icon="check_circle" text="Оплачено. Можна видавати." />;
       actions = [
-        <ActionButton key="Видати замовлення" label="Видати замовлення" onPress={() => issue(false)} mode="contained" icon="check" busy={busy} />,
+        <ActionButton key="Видати замовлення" label="Видати замовлення" onPress={() => issue(false)} mode="filled" icon="check" busy={busy} />,
       ];
     }
     const deadline =
@@ -164,7 +158,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
           </View>
           <View style={[styles.row, { gap: t.space.md }]}>
             <View style={[styles.thumb, { borderRadius: t.radius.sm, backgroundColor: c.surfaceVariant }]}>
-              {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={20} />}
+              {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={t.size.iconSm} />}
             </View>
             <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
             <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
@@ -173,7 +167,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />
           <View style={[styles.row, { backgroundColor: c.surfaceVariant, borderRadius: t.radius.lg, padding: t.space.sm, gap: t.space.sm }]}>
             <View style={[styles.plate, { backgroundColor: c.iconPlate, borderRadius: t.radius.sm }]}>
-              <Icon name="schedule" color={c.onSurface} size={20} />
+              <Icon name="schedule" color={c.onSurface} size={t.size.iconSm} />
             </View>
             <Text style={[t.type.bodyMedium, styles.flex, { color: c.onSurface }]}>{deadline}</Text>
           </View>
@@ -193,11 +187,11 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   card: {},
   row: { flexDirection: 'row', alignItems: 'center' },
-  thumb: { width: 40, height: 40, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: size.thumbSm, height: size.thumbSm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed' },
-  plate: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plateSm, height: size.plateSm, alignItems: 'center', justifyContent: 'center' },
 });

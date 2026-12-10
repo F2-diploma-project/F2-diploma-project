@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, HelperText, TextInput } from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner } from '../../components/ui';
+import { AppButton, Banner, TextField } from '../../components/ui';
 import { AuthError, LOGIN_PATTERN, PASSWORD_MIN, type AuthService, type StaffSession } from '../../data/auth';
 import { formatTime } from '../../data/format';
-import { useTheme } from '../../theme';
+import { radius, size, space, useTheme } from '../../theme';
 
 const COLLAGE = [
   { src: require('../../../assets/photos/croissant_b.jpg'), style: { left: 0, top: 26, width: 76, height: 76, transform: [{ rotate: '-8deg' }] } },
@@ -52,7 +52,6 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
     }
   };
 
-  const fieldTheme = { roundness: t.radius.md };
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
@@ -64,8 +63,8 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
                 <Image key={i} source={p.src} style={[styles.photo, p.style, { borderColor: c.card }]} />
               ))}
             </View>
-            <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: 6 }]}>
-              <Icon name="bolt" color={c.primary} size={18} />
+            <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
+              <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
               <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell для закладів</Text>
             </View>
             <Text accessibilityRole="header" style={[t.type.headlineMedium, styles.center, { color: c.onSurface }]}>Вхід для персоналу</Text>
@@ -76,10 +75,8 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
             <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }]}>
               {message ? <Banner kind={message.kind} icon={message.kind === 'error' ? 'error' : 'person'} text={message.text} /> : null}
               <View>
-                <TextInput
-                  mode="outlined"
+                <TextField
                   label="Логін"
-                  accessibilityLabel="Логін"
                   value={login}
                   onChangeText={setLogin}
                   autoCapitalize="none"
@@ -87,17 +84,12 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
                   autoComplete="username"
                   textContentType="username"
                   returnKeyType="next"
-                  error={Boolean(loginError)}
-                  theme={fieldTheme}
-                  style={{ backgroundColor: c.card }}
+                  error={loginError}
                 />
-                {loginError ? <HelperText type="error">{loginError}</HelperText> : null}
               </View>
               <View>
-                <TextInput
-                  mode="outlined"
+                <TextField
                   label="Пароль"
-                  accessibilityLabel="Пароль"
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
@@ -107,9 +99,7 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
                   textContentType="password"
                   returnKeyType="go"
                   onSubmitEditing={submit}
-                  error={Boolean(passwordError)}
-                  theme={fieldTheme}
-                  style={{ backgroundColor: c.card }}
+                  error={passwordError}
                   right={
                     <TextInput.Icon
                       accessibilityLabel={showPassword ? 'Сховати пароль' : 'Показати пароль'}
@@ -118,25 +108,11 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
                     />
                   }
                 />
-                {passwordError ? <HelperText type="error">{passwordError}</HelperText> : null}
               </View>
               <View style={styles.forgot}>
-                <Button mode="text" onPress={() => setMessage({ kind: 'info', text: 'Пароль змінює адміністратор закладу. Зверніться до нього — він задасть новий.' })} labelStyle={t.type.labelLarge}>
-                  Забули пароль?
-                </Button>
+                <AppButton variant="text" size="medium" label="Забули пароль?" onPress={() => setMessage({ kind: 'info', text: 'Пароль змінює адміністратор закладу. Зверніться до нього — він задасть новий.' })} />
               </View>
-              <Button
-                mode="contained"
-                onPress={submit}
-                loading={busy}
-                disabled={busy || !login || !password}
-                accessibilityLabel="Увійти"
-                style={{ borderRadius: t.radius.full }}
-                contentStyle={{ height: t.size.buttonHeight }}
-                labelStyle={t.type.labelLarge}
-              >
-                Увійти
-              </Button>
+              <AppButton label="Увійти" onPress={submit} loading={busy} disabled={busy || !login || !password} />
             </View>
             <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>Роль — касир чи адміністратор — визначиться автоматично.</Text>
           </View>
@@ -149,10 +125,10 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'space-between' },
-  top: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 48, paddingBottom: 16 },
+  top: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: space['2xl'] + space.lg, paddingBottom: space.lg },
   collage: { width: 220, height: 120 },
-  photo: { position: 'absolute', borderRadius: 24, borderWidth: 4 },
-  tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
+  photo: { position: 'absolute', borderRadius: radius.photo, borderWidth: 4 },
+  tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: size.tagPadRight },
   center: { textAlign: 'center' },
   card: {},
   forgot: { alignItems: 'flex-end' },

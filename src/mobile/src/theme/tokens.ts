@@ -6,9 +6,66 @@ export type ColorTokens = Record<ColorName, string>;
 
 export const colors: Record<Scheme, ColorTokens> = raw.color;
 export const space = raw.space;
-export const radius = raw.radius;
-export const size = raw.size;
+/** Заокруглення: з Figma, доповнені точними значеннями компонентів, яких немає серед змінних Figma. */
+export const radius = {
+  ...raw.radius,
+  /** Плашка іконки 36 у рядку налаштувань і в тості. */
+  plate: 10,
+  /** Фото страв в ілюстрації порожнього стану. */
+  emptyPhoto: 18,
+};
+/**
+ * Розміри: з Figma (`touchMin`, `buttonHeight`, `thumb`, `navHeight`) і доповнені тут розмірами компонентів
+ * дизайн-системи, яких немає серед змінних Figma (іконки, мініатюри, плашки, кнопка камери).
+ */
+export const size = {
+  ...raw.size,
+  /** Іконка в мітці-кроці. */
+  iconXs: 16,
+  /** Іконка в мітці-капсулі («Snap & Sell», «з каси Poster», «Не впевнені»). */
+  iconTag: 18,
+  /** Іконка в кнопці. */
+  iconSm: 20,
+  /** Звичайна іконка. */
+  icon: 24,
+  /** Іконка в колі порожнього стану. */
+  iconLg: 32,
+  /** Іконка на заглушці камери без дозволу. */
+  iconXl: 40,
+  /** Плашка під іконкою на кольоровій плашці (32–36). */
+  plate: 36,
+  plateSm: 32,
+  /** Плашка іконки в картці-поясненні «Код під QR-кодом». */
+  plateLg: 44,
+  /** Мітка-капсула з іконкою (Figma): відступи 6 зверху й знизу, 10 ліворуч, 14 праворуч, між іконкою й текстом 6. */
+  tagPadY: 6,
+  tagPadLeft: 10,
+  tagPadRight: 14,
+  tagGap: 6,
+  /** Мала мініатюра (рядок замовлення). */
+  thumbSm: 40,
+  /** Велика мініатюра (лот, позиція меню). */
+  thumbLg: 64,
+  /** Коло порожнього стану. */
+  emptyCircle: 72,
+  /** Внутрішній відступ нижньої навігації. */
+  navPad: 6,
+  /** Ширина навігації: касир (3 пункти) і адміністратор (5 пунктів). */
+  navNarrow: 264,
+  navWide: 388,
+};
 export const fontFamily = raw.font.weights;
+
+/** Тінь «F2/Тінь м’яка» (y 8, розмиття 28, 8 %) — навігація, сповіщення, кнопка камери. */
+export const shadow = {
+  soft: {
+    shadowColor: '#0A2826',
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+} as const;
 
 type Weight = keyof typeof raw.font.weights;
 type TypeName = keyof typeof raw.type;

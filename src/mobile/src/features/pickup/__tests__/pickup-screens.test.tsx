@@ -1,4 +1,4 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { ThemeProvider } from '../../../theme';
 import { createMockBackend, FIXTURE_ORDERS } from '../../../data/mockStore';
@@ -191,5 +191,35 @@ describe('Видано', () => {
     const at = new Date(2026, 10, 15, 21, 30).toISOString();
     await wrap(<IssuedScreen redemption={{ order_id: 'o', confirmation_code: 'L8T-3P5', lot_name: 'Кіш', quantity: 1, redeemed_at: at, late: true }} onNext={jest.fn()} />);
     expect(screen.getByText('Замовлення L8T-3P5 видано о 21:30 після терміну. Запис додано в журнал.')).toBeOnTheScreen();
+  });
+});
+
+describe('Зауваження Марії (2026-12-10)', () => {
+  beforeEach(() => { mockPermission.granted = true; });
+
+  it('«Код вручну»: поле коду — одразу під карткою-поясненням, а не внизу', async () => {
+    await wrap(<CodeEntryScreen onSubmit={jest.fn()} onBack={jest.fn()} />);
+    const field = screen.getByTestId('code-field');
+    // Поле в тому ж блоці, що й пояснення, з відступом 16; кнопка — окремо внизу.
+    expect(within(field.parent!).getByText('Код під QR-кодом')).toBeOnTheScreen();
+    expect(field).toHaveStyle({ marginTop: 16 });
+    expect(within(field.parent!).queryByRole('button', { name: 'Знайти замовлення' })).toBeNull();
+  });
+
+  it('«Видача» без камери: дії одразу під текстом порожнього стану', async () => {
+    mockPermission.granted = false;
+    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} />);
+    const actions = screen.getByTestId('empty-state-actions');
+    expect(within(actions).getByRole('button', { name: 'Дозволити камеру' })).toBeOnTheScreen();
+    expect(within(actions).getByRole('button', { name: 'Ввести код вручну' })).toBeOnTheScreen();
+  });
+
+  it('«Код не знайдено» і «Видано»: дії під текстом порожнього стану', async () => {
+    await wrap(<OrderScreen service={service()} pickupRef={{ confirmation_code: 'ZZZ-999' }} onIssued={jest.fn()} onClose={jest.fn()} onScan={jest.fn()} onManual={jest.fn()} />);
+    await screen.findByText('Код не знайдено');
+    expect(within(screen.getByTestId('empty-state-actions')).getByRole('button', { name: 'Сканувати ще раз' })).toBeOnTheScreen();
+    screen.unmount();
+    await wrap(<IssuedScreen redemption={{ order_id: 'o', confirmation_code: 'K7Q-4M2', lot_name: 'Сет', quantity: 2, redeemed_at: new Date().toISOString(), late: false }} onNext={jest.fn()} />);
+    expect(within(screen.getByTestId('empty-state-actions')).getByRole('button', { name: 'Сканувати наступне' })).toBeOnTheScreen();
   });
 });

@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import appConfig from '../../../app.json';
 import { Icon, type IconName } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { ScreenHeader, SegmentTabs } from '../../components/ui';
+import { AppButton, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
 import type { MenuService, PosStatus } from '../../data/menu';
 import { initials, type Me, type ProfileService, type TodaySummary } from '../../data/profile';
 import { isAnonymized, type StaffService } from '../../data/staff';
-import { useTheme, type ThemePreference } from '../../theme';
+import { size, space, useTheme, type ThemePreference } from '../../theme';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
 
 const ROLE_LABEL: Record<Me['staff']['role'], string> = { cashier: 'Касир', admin: 'Адміністратор' };
@@ -46,10 +45,10 @@ function Metric({ icon, value, label }: { icon: IconName; value: number; label: 
   const t = useTheme();
   const c = t.colors;
   return (
-    <View accessible accessibilityLabel={`${value} ${label}`} style={[styles.metric, { backgroundColor: c.primaryContainer, borderRadius: t.radius.lg, padding: t.space.md, gap: t.space.sm }]}>
+    <View testID="metric" accessible accessibilityLabel={`${value} ${label}`} style={[styles.metric, { backgroundColor: c.primaryContainer, borderRadius: t.radius.lg, padding: t.space.md, gap: t.space.sm }]}>
       <View style={[styles.row, { gap: t.space.sm }]}>
         <View style={[styles.miniPlate, { backgroundColor: c.iconPlate, borderRadius: t.radius.sm }]}>
-          <Icon name={icon} color={c.primary} size={20} />
+          <Icon name={icon} color={c.primary} size={t.size.iconSm} />
         </View>
         <Text style={[t.type.headlineSmall, { color: c.onPrimaryContainer }]}>{value}</Text>
       </View>
@@ -104,17 +103,15 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
           <Icon name="cloud_off" color={c.onSurfaceVariant} />
           <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>Не вдалося завантажити профіль</Text>
         </View>
-        <Button
-          mode="contained-tonal"
+        <AppButton
+          variant="tonal"
+          size="medium"
+          label="Спробувати ще раз"
           onPress={() => {
             setLoad({ state: 'loading' });
             setReloadKey((k) => k + 1);
           }}
-          style={{ borderRadius: t.radius.full }}
-          labelStyle={t.type.labelLarge}
-        >
-          Спробувати ще раз
-        </Button>
+        />
       </View>
     );
   } else {
@@ -139,7 +136,8 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
         {today ? (
         <View style={[card, { padding: t.space.lg, gap: t.space.md }]}>
           <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Сьогодні</Text>
-          <View style={[styles.row, { gap: t.space.sm }]}>
+          {/* Картки показників однакової висоти: ряд розтягує обидві до вищої (зауваження Марії, 2026-12-10). */}
+          <View testID="metrics-row" style={[styles.metrics, { gap: t.space.sm }]}>
             <Metric icon="sell" value={today.published_lots} label={`${plural(today.published_lots, ['лот', 'лоти', 'лотів'])} опубліковано`} />
             <Metric icon="check_circle" value={today.redeemed_orders} label={`${plural(today.redeemed_orders, ['замовлення', 'замовлення', 'замовлень'])} видано`} />
           </View>
@@ -175,8 +173,8 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
         <View style={[card, { paddingVertical: t.space.xs }]}>
           <View style={{ paddingHorizontal: t.space.lg, paddingVertical: t.space.md, gap: t.space.md }}>
             <View style={[styles.row, { gap: t.space.md }]}>
-              <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.md - 2 }]}>
-                <Icon name="dark_mode" color={c.primary} size={20} />
+              <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.plate }]}>
+                <Icon name="dark_mode" color={c.primary} size={t.size.iconSm} />
               </View>
               <Text style={[t.type.bodyLarge, { color: c.onSurface }]}>Тема</Text>
             </View>
@@ -200,11 +198,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  chip: { paddingHorizontal: 8, paddingVertical: 2 },
-  venuePhoto: { width: 20, height: 20 },
+  avatar: { width: size.thumb, height: size.thumb, alignItems: 'center', justifyContent: 'center' },
+  chip: { paddingHorizontal: space.sm, paddingVertical: 2 },
+  venuePhoto: { width: size.iconSm, height: size.iconSm },
+  metrics: { flexDirection: 'row', alignItems: 'stretch' },
   metric: { flex: 1 },
-  miniPlate: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  plate: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  miniPlate: { width: size.plateSm, height: size.plateSm, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
   version: { textAlign: 'center' },
 });

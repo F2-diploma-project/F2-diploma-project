@@ -2,7 +2,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/icons/Icon';
 import { formatPrice, imageSource } from '../../data/format';
 import type { MenuItem } from '../../data/menu';
-import { useTheme } from '../../theme';
+import { size, useTheme } from '../../theme';
 
 export const SOURCE_LABEL: Record<MenuItem['source'], string> = { pos: 'з каси', manual: 'вручну' };
 
@@ -45,7 +45,7 @@ export function MenuItemCard({ item, onPress }: { item: MenuItem; onPress: () =>
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center' },
-  thumb: { width: 56, height: 56, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: size.thumb, height: size.thumb, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, alignItems: 'flex-start' },
   pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },

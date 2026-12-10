@@ -1,8 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
-import { EmptyState, TopBar } from '../../components/ui';
+import { AppButton, EmptyState, TopBar } from '../../components/ui';
 import { formatTime } from '../../data/format';
 import type { Redemption } from '../../data/pickup';
 import { useTheme } from '../../theme';
@@ -20,19 +18,8 @@ export function IssuedScreen({ redemption, onNext }: { redemption: Redemption; o
           icon="check_circle"
           title="Видано"
           text={`Замовлення ${redemption.confirmation_code} видано о ${formatTime(redemption.redeemed_at)}${late}. Запис додано в журнал.`}
+          actions={<AppButton icon="qr_code_scanner" label="Сканувати наступне" onPress={onNext} />}
         />
-      </View>
-      <View style={{ padding: t.space.lg }}>
-        <Button
-          mode="contained"
-          onPress={onNext}
-          icon={({ color }) => <Icon name="qr_code_scanner" color={color} size={20} />}
-          style={{ borderRadius: t.radius.full }}
-          contentStyle={{ height: t.size.buttonHeight }}
-          labelStyle={t.type.labelLarge}
-        >
-          Сканувати наступне
-        </Button>
       </View>
     </SafeAreaView>
   );

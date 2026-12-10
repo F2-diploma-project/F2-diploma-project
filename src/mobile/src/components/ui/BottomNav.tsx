@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { space, useTheme } from '../../theme';
 import { Icon, type IconName } from '../icons/Icon';
 
 export interface NavItem {
@@ -32,15 +32,6 @@ export function useBottomNavInset() {
   return useNavBottom() + t.size.navHeight + t.space.md + (fabAbove ? t.size.navHeight + t.space.md : 0);
 }
 
-/** Тінь «F2/Тінь м’яка» (y 8, розмиття 28, 8 %) — навігація й кнопка біля неї. */
-export const SOFT_SHADOW = {
-  shadowColor: '#0A2826',
-  shadowOpacity: 0.08,
-  shadowRadius: 14,
-  shadowOffset: { width: 0, height: 8 },
-  elevation: 6,
-} as const;
-
 /**
  * Висяча нижня навігація (варіант B): рівні пункти, активний залитий капсулою.
  * `accessory` — кнопка камери: праворуч у тому ж ряду (касир) або над навігацією біля правого краю (`accessoryAbove`, адміністратор).
@@ -49,15 +40,15 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
   const t = useTheme();
   const c = t.colors;
   const bottom = useNavBottom();
-  const width = items.length <= 3 ? 264 : 388;
+  const width = items.length <= 3 ? t.size.navNarrow : t.size.navWide;
   return (
     <View testID="bottom-nav" pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
       {accessoryAbove && accessory ? (
         // Відступ справа 16 від краю екрана (обгортка вже відступає на 12), 12 — до навігації.
-        <View testID="camera-fab-above" pointerEvents="box-none" style={[styles.above, { paddingRight: t.space.lg - 12, marginBottom: t.space.md }]}>{accessory}</View>
+        <View testID="camera-fab-above" pointerEvents="box-none" style={[styles.above, { paddingRight: t.space.lg - t.space.md, marginBottom: t.space.md }]}>{accessory}</View>
       ) : null}
       <View testID="bottom-nav-row" pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-      <View accessibilityRole="tablist" style={[styles.bar, SOFT_SHADOW, { width, maxWidth: '100%', backgroundColor: c.card, borderRadius: t.radius.full, padding: 6 }]}>
+      <View accessibilityRole="tablist" style={[styles.bar, t.shadow.soft, { width, maxWidth: '100%', backgroundColor: c.card, borderRadius: t.radius.full, padding: t.size.navPad }]}>
         {items.map((item) => {
           const on = item.key === active;
           const fg = on ? c.onPrimaryContainer : c.onSurfaceVariant;
@@ -68,7 +59,7 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
               accessibilityLabel={item.label}
               accessibilityState={{ selected: on }}
               onPress={() => onPress(item.key)}
-              style={[styles.item, { minHeight: t.size.touchMin, borderRadius: t.radius.full, backgroundColor: on ? c.primaryContainer : 'transparent' }]}
+              style={[styles.item, { minHeight: t.size.touchMin, paddingVertical: t.space.sm, borderRadius: t.radius.full, backgroundColor: on ? c.primaryContainer : 'transparent' }]}
             >
               <Icon name={item.icon} color={fg} />
               <Text numberOfLines={1} style={[t.type.labelSmall, { color: fg }]}>{item.label}</Text>
@@ -83,8 +74,9 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
+  // Відступи 12 з боків (space.md).
+  wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
   bar: { flexDirection: 'row' },
   above: { alignSelf: 'stretch', alignItems: 'flex-end' },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 2, gap: 2 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, gap: 2 },
 });

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, ProgressBar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { TopBar } from '../../components/ui';
+import { AppButton, TopBar } from '../../components/ui';
 import { imageSource } from '../../data/format';
 import { isFinished, type RecognitionErrorCode, type RecognitionJobStatus, type RecognitionService } from '../../data/recognition';
 import { useTheme } from '../../theme';
@@ -60,32 +59,42 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
       <TopBar title="Фото вітрини" onClose={onBack} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }}>
-        <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant }]}>
+      {/* Розкладка — за кадром Figma «09 Розпізнаємо фото»: фото, картка ходу (заголовок, смуга, кроки рядком), пояснення. */}
+      <ScrollView style={styles.flex} contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.md }}>
+        <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
           {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-          <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
-            <Icon name="bolt" color={c.primary} size={18} />
+          <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap, paddingVertical: t.size.tagPadY, paddingLeft: t.size.tagPadLeft, paddingRight: t.size.tagPadRight }]}>
+            <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
             <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell</Text>
           </View>
         </View>
-        <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+        <View testID="recognize-progress" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
           <Text accessibilityLiveRegion="polite" style={[t.type.titleMedium, { color: c.onSurface }]}>Розпізнаємо позиції…</Text>
-          <ProgressBar progress={progress} color={c.primary} style={{ borderRadius: 4, height: 6, backgroundColor: c.primaryContainer }} />
-          <View style={[styles.steps, { gap: t.space.sm }]}>
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Хід розпізнавання"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+            style={[styles.track, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full }]}
+          >
+            <View style={[styles.bar, { width: `${progress * 100}%`, backgroundColor: c.primary, borderRadius: t.radius.full }]} />
+          </View>
+          <View testID="recognize-steps" style={[styles.steps, { gap: t.space.sm }]}>
             {stepsFor(status).map((s) => (
-              <View key={s.label} style={[styles.step, { borderRadius: t.radius.full, backgroundColor: s.state === 'now' ? c.primaryContainer : s.state === 'done' ? c.surfaceVariant : 'transparent', borderColor: c.outlineVariant, borderWidth: s.state === 'next' ? 1 : 0 }]}>
-                <Icon name={s.icon} color={s.state === 'next' ? c.onSurfaceVariant : s.state === 'now' ? c.onPrimaryContainer : c.primary} size={16} />
+              <View
+                key={s.label}
+                style={[styles.step, { gap: t.size.tagGap, padding: t.size.tagPadY, paddingRight: t.size.tagPadLeft, borderRadius: t.radius.full, backgroundColor: s.state === 'now' ? c.primaryContainer : s.state === 'done' ? c.surfaceVariant : 'transparent', borderColor: c.outlineVariant, borderWidth: s.state === 'next' ? 1 : 0 }]}
+              >
+                <Icon name={s.icon} color={s.state === 'next' ? c.onSurfaceVariant : s.state === 'now' ? c.onPrimaryContainer : c.primary} size={t.size.iconXs} />
                 <Text style={[t.type.labelMedium, { color: s.state === 'next' ? c.onSurfaceVariant : c.onSurface }]}>{s.label}</Text>
               </View>
             ))}
           </View>
         </View>
-        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Зазвичай це займає до 10 секунд. Можна не чекати: чернетки зʼявляться у вкладці «Чернетки».</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Можна не чекати: чернетки зʼявляться у вкладці «Чернетки».</Text>
       </ScrollView>
-      <View style={{ padding: t.space.lg }}>
-        <Button mode="contained-tonal" onPress={onBack} style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Повернутися до лотів
-        </Button>
+      <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.md, paddingBottom: t.space.lg }}>
+        <AppButton variant="tonal" label="Повернутися до лотів" onPress={onBack} />
       </View>
     </SafeAreaView>
   );
@@ -93,9 +102,11 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  photo: { height: 260, overflow: 'hidden', padding: 12 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 10, paddingRight: 14, alignSelf: 'flex-start' },
-  card: {},
-  steps: { alignItems: 'flex-start' },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 6, paddingRight: 10 },
+  photo: { height: 260, overflow: 'hidden' },
+  tag: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
+  track: { height: 4, overflow: 'hidden' },
+  bar: { height: '100%' },
+  // Кроки — рядком із переносом (як у Figma), а не стовпчиком.
+  steps: { flexDirection: 'row', flexWrap: 'wrap' },
+  step: { flexDirection: 'row', alignItems: 'center' },
 });
