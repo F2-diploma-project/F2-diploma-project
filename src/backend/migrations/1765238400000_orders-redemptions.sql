@@ -2,7 +2,8 @@
 
 -- Confirmed orders of the B2C module, QR tokens and the redemption log (design doc, tables 2.45–2.47).
 -- The QR token itself is never stored: it is HMAC-SHA256(order_id) with the server key, and only its
--- SHA-256 is kept here, like the API keys.
+-- SHA-256 is kept here, like the API keys. The token expires with the lot's current pickup_to, so a
+-- change of the pickup window by the venue applies to orders already sold (no copied expires_at).
 
 CREATE TYPE order_status AS ENUM ('confirmed', 'redeemed');
 
@@ -26,13 +27,13 @@ CREATE TABLE orders (
 
 -- Analytics of revenue and saved items per period (Index Only Scan).
 CREATE INDEX orders_venue_purchased_idx ON orders (venue_id, purchased_at) INCLUDE (quantity, unit_price_minor);
--- Manual entry of the confirmation code by a cashier of the venue.
-CREATE INDEX orders_venue_code_idx ON orders (venue_id, confirmation_code);
+-- A typed code names exactly one order of the venue (manual entry by a cashier); on a clash the
+-- new order gets another code, so the code is stored rather than recomputed.
+ALTER TABLE orders ADD CONSTRAINT orders_venue_code_key UNIQUE (venue_id, confirmation_code);
 
 CREATE TABLE qr_tokens (
   order_id uuid PRIMARY KEY REFERENCES orders (order_id),
   token_hash bytea NOT NULL,
-  expires_at timestamptz NOT NULL,
   used_at timestamptz NULL,
   CONSTRAINT qr_tokens_token_hash_key UNIQUE (token_hash)
 );

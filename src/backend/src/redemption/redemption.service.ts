@@ -9,11 +9,18 @@ import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
 import { OrderPreview, Redemption, RedemptionLookupRequest } from './redemption.dto';
 import { PickupOrder, redemptionRepository } from './redemption.repository';
 
-/** Manual code entry: 10 attempts a minute per employee, lookup and redeem together (openapi, Redemptions). */
+/**
+ * Manual code entry: 10 wrong codes a minute per employee, lookup and redeem together (openapi, Redemptions).
+ * Only misses count, so a busy cashier typing correct codes is never slowed down.
+ */
 const CODE_ATTEMPTS_LIMIT = 10;
 const CODE_ATTEMPTS_WINDOW_MS = 60_000;
 
 type PickupRef = { token: string } | { code: string };
+
+function codeMissesKey(user: AuthenticatedUser): string {
+  return `rl:code:u:${user.userId}`;
+}
 
 /** Viewing and giving out orders by QR token or confirmation code (design doc, section 2.3.3.2). */
 @Injectable()
@@ -81,10 +88,10 @@ export class RedemptionService {
     }
     if (body.token !== undefined) return { token: body.token };
 
-    const attempts = await this.limiter.increment(`rl:code:u:${user.userId}`, CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);
-    if (attempts.isBlocked) {
+    const misses = await this.limiter.peek(codeMissesKey(user));
+    if (misses.totalHits >= CODE_ATTEMPTS_LIMIT) {
       this.logger.warn(JSON.stringify({ event: 'rate_limit.exceeded', tracker: `code:u:${user.userId}` }));
-      throw ApiError.rateLimited(attempts.timeToBlockExpire);
+      throw ApiError.rateLimited(misses.timeToExpire);
     }
     return { code: body.confirmation_code ?? '' };
   }
@@ -97,16 +104,17 @@ export class RedemptionService {
         : await redemptionRepository.findByCode(this.pool, user.venueId, ref.code);
     if (!order) {
       this.logger.warn(JSON.stringify({ event: 'redemption.token_not_found', user_id: user.userId }));
+      if ('code' in ref) await this.limiter.increment(codeMissesKey(user), CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);
       throw ApiError.tokenNotFound();
     }
     return order;
   }
 
-  /** Why the token was not redeemed: reuse is checked before expiry. */
+  /** Why the token was not redeemed: reuse before expiry, both by the database clock that markUsed used. */
   private async refusal(user: AuthenticatedUser, orderId: string): Promise<Error> {
     const current = await redemptionRepository.findByOrder(this.pool, user.venueId, orderId);
     if (current?.usedAt) return ApiError.tokenAlreadyUsed(current.usedAt);
-    if (current && current.expiresAt.getTime() <= Date.now()) return ApiError.tokenExpired(current.expiresAt);
+    if (current?.expired) return ApiError.tokenExpired(current.pickupTo);
     return new Error(`QR token of order ${orderId} was neither redeemed nor expired`);
   }
 }

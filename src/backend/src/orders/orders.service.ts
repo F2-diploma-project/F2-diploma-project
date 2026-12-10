@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../common/api-error';
 import { Env } from '../config/env';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { toLotResponse } from '../lots/lots.dto';
 import { LotsService } from '../lots/lots.service';
-import { deriveOrderSecrets, hashQrToken } from './order-secrets';
+import { deriveOrderSecrets, hashQrToken, randomConfirmationCode } from './order-secrets';
 import { OrderConfirmation, OrderConfirmationRequest, OrderQr } from './orders.dto';
 import { OrderRecord, ordersRepository } from './orders.repository';
 import { renderQrPng } from './qr-image';
@@ -17,6 +17,8 @@ import { renderQrPng } from './qr-image';
 const LOT_CURRENCY = 'UAH';
 /** A second pass only follows a lost race for the same order_id; a third is never needed. */
 const MAX_ATTEMPTS = 2;
+/** 2^30 codes per venue: a clash is rare and a second one rarer still; the limit only stops a runaway loop. */
+const MAX_CODE_TRIES = 10;
 
 export interface ConfirmResult {
   created: boolean;
@@ -70,7 +72,7 @@ export class OrdersService {
       try {
         return await this.tryConfirm(orderId, body, hash);
       } catch (error) {
-        // Two requests with a new order_id at once: the loser re-reads the winner's order.
+        // Two requests with a new order_id (or one new code) at once: the loser re-reads and retries.
         if (!isUniqueViolation(error) || attempt >= MAX_ATTEMPTS) throw error;
       }
     }
@@ -92,6 +94,19 @@ export class OrdersService {
     };
   }
 
+  /**
+   * The derived code, or a random one if another order of the venue already has it. Two purchases racing
+   * for one code hit orders_venue_code_key; confirm() then retries and this check sees the winner.
+   */
+  private async freeCode(client: PoolClient, venueId: string, derived: string): Promise<string> {
+    let code = derived;
+    for (let tries = 1; await ordersRepository.isCodeTaken(client, venueId, code); tries += 1) {
+      if (tries >= MAX_CODE_TRIES) throw new Error('No free confirmation code found');
+      code = randomConfirmationCode();
+    }
+    return code;
+  }
+
   private async tryConfirm(orderId: string, body: OrderConfirmationRequest, hash: Buffer): Promise<ConfirmResult> {
     const result = await withTransaction(this.pool, async (client) => {
       const existing = await ordersRepository.find(client, orderId);
@@ -108,6 +123,7 @@ export class OrdersService {
 
       const remaining = await this.lots.takeForOrder(client, lot, body.quantity);
       const secrets = deriveOrderSecrets(this.qrSecret, orderId);
+      const code = await this.freeCode(client, lot.venueId, secrets.code);
       const order: OrderRecord = {
         orderId,
         venueId: lot.venueId,
@@ -116,7 +132,7 @@ export class OrdersService {
         unitPriceMinor: body.unit_price_minor,
         currency: body.currency,
         requestHash: hash,
-        confirmationCode: secrets.code,
+        confirmationCode: code,
         remainingQuantity: remaining,
         status: 'confirmed',
       };
@@ -124,7 +140,6 @@ export class OrdersService {
         ...order,
         purchasedAt: new Date(body.purchased_at),
         tokenHash: hashQrToken(secrets.token),
-        expiresAt: lot.pickupTo,
       });
       return { created: true, confirmation: toConfirmation(order) };
     });

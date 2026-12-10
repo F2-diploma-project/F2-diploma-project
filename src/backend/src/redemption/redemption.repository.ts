@@ -12,7 +12,8 @@ export interface PickupOrder {
   currency: string;
   pickupFrom: Date;
   pickupTo: Date;
-  expiresAt: Date;
+  /** By the database clock: the lot's current pickup window has ended. */
+  expired: boolean;
   usedAt: Date | null;
 }
 
@@ -25,12 +26,12 @@ interface PickupRow {
   currency: string;
   pickup_from: Date;
   pickup_to: Date;
-  expires_at: Date;
+  expired: boolean;
   used_at: Date | null;
 }
 
 const PICKUP_SELECT = `SELECT o.order_id, o.confirmation_code, l.name AS lot_name, o.quantity, o.unit_price_minor,
-         o.currency, l.pickup_from, l.pickup_to, q.expires_at, q.used_at
+         o.currency, l.pickup_from, l.pickup_to, l.pickup_to <= now() AS expired, q.used_at
   FROM qr_tokens q
   JOIN orders o ON o.order_id = q.order_id
   JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id`;
@@ -38,9 +39,8 @@ const PICKUP_SELECT = `SELECT o.order_id, o.confirmation_code, l.name AS lot_nam
 // The venue condition is part of every lookup: another venue's order is never read (SRS-FUN-26).
 const BY_TOKEN = `${PICKUP_SELECT} WHERE q.token_hash = $1 AND o.venue_id = $2`;
 const BY_ORDER = `${PICKUP_SELECT} WHERE q.order_id = $1 AND o.venue_id = $2`;
-// Codes are short, so two orders of a venue may share one: the one still waiting, then the newest, wins.
-const BY_CODE = `${PICKUP_SELECT} WHERE o.venue_id = $1 AND o.confirmation_code = $2
-  ORDER BY (q.used_at IS NULL) DESC, o.created_at DESC LIMIT 1`;
+// A code is unique in its venue (orders_venue_code_key), so lookup and redeem name the same order.
+const BY_CODE = `${PICKUP_SELECT} WHERE o.venue_id = $1 AND o.confirmation_code = $2`;
 
 function toPickupOrder(row: PickupRow): PickupOrder {
   return {
@@ -52,7 +52,7 @@ function toPickupOrder(row: PickupRow): PickupOrder {
     currency: row.currency,
     pickupFrom: row.pickup_from,
     pickupTo: row.pickup_to,
-    expiresAt: row.expires_at,
+    expired: row.expired,
     usedAt: row.used_at,
   };
 }
@@ -72,12 +72,15 @@ export const redemptionRepository = {
   /**
    * Check and redemption in one statement: a concurrent transaction waits for the row lock, re-evaluates
    * `used_at IS NULL` and changes nothing (design doc, section 2.3.3.2). Null when the token is used or expired.
+   * The deadline is the lot's current pickup_to, so a window the venue moved after the sale applies.
    */
   async markUsed(client: PoolClient, orderId: string, allowLate: boolean): Promise<{ usedAt: Date; late: boolean } | null> {
     const result = await client.query<{ used_at: Date; late: boolean }>(
-      `UPDATE qr_tokens SET used_at = now()
-       WHERE order_id = $1 AND used_at IS NULL AND (expires_at > now() OR $2::boolean)
-       RETURNING used_at, expires_at <= used_at AS late`,
+      `UPDATE qr_tokens q SET used_at = now()
+       FROM orders o JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
+       WHERE q.order_id = $1 AND o.order_id = q.order_id
+         AND q.used_at IS NULL AND (l.pickup_to > now() OR $2::boolean)
+       RETURNING q.used_at, l.pickup_to <= q.used_at AS late`,
       [orderId, allowLate],
     );
     const row = result.rows[0];

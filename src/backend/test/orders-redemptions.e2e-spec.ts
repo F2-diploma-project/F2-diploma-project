@@ -147,9 +147,26 @@ describe('Orders (B2C) and redemptions (staff)', () => {
 
   async function expire(orderId: string): Promise<void> {
     await t.pool.query(
-      `UPDATE qr_tokens SET expires_at = now() - interval '1 minute' WHERE order_id = $1`,
+      `UPDATE lots SET pickup_from = now() - interval '3 hours', pickup_to = now() - interval '1 minute'
+       WHERE id = (SELECT lot_id FROM orders WHERE order_id = $1)`,
       [orderId],
     );
+  }
+
+  /** The admin changes "pick up until" of the order's lot through the API. */
+  async function movePickupTo(orderId: string, pickupTo: string): Promise<void> {
+    const found = await t.pool.query<{ lot_id: string; version: number }>(
+      'SELECT l.id AS lot_id, l.version FROM orders o JOIN lots l ON l.id = o.lot_id WHERE o.order_id = $1',
+      [orderId],
+    );
+    const lot = found.rows[0];
+    if (!lot) throw new Error('order not found');
+    await t
+      .http()
+      .patch(`/v1/venue/lots/${lot.lot_id}`)
+      .set(...bearer())
+      .send({ version: lot.version, pickup_to: pickupTo })
+      .expect(200);
   }
 
   describe('POST /v1/orders', () => {
@@ -529,6 +546,91 @@ describe('Orders (B2C) and redemptions (staff)', () => {
         .set(...bearer(otherVenueToken))
         .send({ confirmation_code: 'AAA-AAA' })
         .expect(404);
+    });
+
+    it('follows a later change of the pickup window: an earlier end makes the token expired', async () => {
+      const { orderId, token } = await placeOrder();
+      await movePickupTo(orderId, inHours(-0.5));
+
+      const preview = await t.http().post('/v1/venue/redemptions/lookup').set(...bearer()).send({ token }).expect(200);
+      const response = await t.http().post('/v1/venue/redemptions').set(...bearer()).send({ token }).expect(410);
+
+      expect((response.body as ErrorBody).details?.expired_at).toBe((preview.body as PreviewBody).pickup_to);
+    });
+
+    it('follows a later change of the pickup window: an extended window is not late', async () => {
+      const { orderId, token } = await placeOrder();
+      await expire(orderId);
+      await movePickupTo(orderId, inHours(1));
+
+      const response = await t.http().post('/v1/venue/redemptions').set(...bearer()).send({ token }).expect(200);
+
+      expect((response.body as RedemptionBody).late).toBe(false);
+    });
+
+    it('answers 410, not 500, when the app clock is behind the database clock at the deadline', async () => {
+      const { orderId, token } = await placeOrder();
+      await expire(orderId);
+      const realNow = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(realNow - 2 * HOUR);
+      try {
+        const response = await t.http().post('/v1/venue/redemptions').set(...bearer()).send({ token });
+        expect(response.status).toBe(410);
+        expect((response.body as ErrorBody).code).toBe('TOKEN_EXPIRED');
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('counts only failed code entries: many successful ones are not limited', async () => {
+      for (let i = 0; i < 6; i += 1) {
+        const { code } = await placeOrder();
+        await t.http().post('/v1/venue/redemptions/lookup').set(...bearer()).send({ confirmation_code: code }).expect(200);
+        await t.http().post('/v1/venue/redemptions').set(...bearer()).send({ confirmation_code: code }).expect(200);
+      }
+
+      const { code } = await placeOrder();
+      for (let i = 0; i < 10; i += 1) {
+        await t.http().post('/v1/venue/redemptions/lookup').set(...bearer()).send({ confirmation_code: 'AAA-AAA' }).expect(404);
+      }
+      // After 10 misses even a correct code waits until the minute ends.
+      const limited = await t
+        .http()
+        .post('/v1/venue/redemptions')
+        .set(...bearer())
+        .send({ confirmation_code: code })
+        .expect(429);
+      expect((limited.body as ErrorBody).code).toBe('RATE_LIMITED');
+    });
+
+    it('gives a new order another code when its first code is taken in the venue', async () => {
+      const lotId = await activeLot();
+      const body = orderBody(lotId);
+      const wanted = deriveOrderSecrets(process.env.QR_TOKEN_SECRET ?? '', body.order_id as string).code;
+      const older = orderBody(lotId);
+      await confirm(older).expect(201);
+      await t.pool.query('UPDATE orders SET confirmation_code = $1 WHERE order_id = $2', [wanted, older.order_id]);
+
+      const created = await confirm(body).expect(201);
+      const code = (created.body as ConfirmationBody).confirmation_code;
+
+      expect(code).not.toBe(wanted);
+      expect(code).toMatch(CODE_PATTERN);
+      const qr = await t.http().get(`/v1/orders/${body.order_id as string}/qr`).set(...withKey()).expect(200);
+      expect((qr.body as QrBody).confirmation_code).toBe(code);
+      const byOld = await t.http().post('/v1/venue/redemptions/lookup').set(...bearer()).send({ confirmation_code: wanted }).expect(200);
+      expect((byOld.body as PreviewBody).order_id).toBe(older.order_id);
+      const byNew = await t.http().post('/v1/venue/redemptions').set(...bearer()).send({ confirmation_code: code }).expect(200);
+      expect((byNew.body as RedemptionBody).order_id).toBe(body.order_id);
+    });
+
+    it('keeps confirmation codes unique within a venue', async () => {
+      const first = await placeOrder();
+      const second = await placeOrder();
+
+      await expect(
+        t.pool.query('UPDATE orders SET confirmation_code = $1 WHERE order_id = $2', [first.code, second.orderId]),
+      ).rejects.toThrow('orders_venue_code_key');
     });
 
     it('keeps the redemption log append-only', async () => {

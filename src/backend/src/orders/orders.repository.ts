@@ -20,7 +20,6 @@ export interface OrderRecord {
 export interface NewOrder extends Omit<OrderRecord, 'status'> {
   purchasedAt: Date;
   tokenHash: Buffer;
-  expiresAt: Date;
 }
 
 interface OrderRow {
@@ -83,10 +82,14 @@ export const ordersRepository = {
         order.remainingQuantity,
       ],
     );
-    await client.query('INSERT INTO qr_tokens (order_id, token_hash, expires_at) VALUES ($1, $2, $3)', [
-      order.orderId,
-      order.tokenHash,
-      order.expiresAt,
+    await client.query('INSERT INTO qr_tokens (order_id, token_hash) VALUES ($1, $2)', [order.orderId, order.tokenHash]);
+  },
+
+  async isCodeTaken(client: PoolClient, venueId: string, code: string): Promise<boolean> {
+    const result = await client.query('SELECT 1 FROM orders WHERE venue_id = $1 AND confirmation_code = $2', [
+      venueId,
+      code,
     ]);
+    return result.rowCount !== 0;
   },
 };
