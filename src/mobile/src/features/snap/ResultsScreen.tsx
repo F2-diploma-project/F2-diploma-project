@@ -225,15 +225,16 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
           ) : null}
           {n > 0 ? <Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /> : null}
           {bundleAdded ? <Banner kind="info" icon="bolt" text="Набір додано до чернеток" /> : null}
-          {/* Нове — пропозиція набору — зверху, над позиціями (рішення Марії, 2026-12-10). */}
+          {/* Невпевнені позиції («Перевірте») — найпершими, вони чекають рішення касира (рішення Марії, 2026-12-10). */}
+          {pending.map((i) => (
+            <ReviewCard key={i.id} item={i} photo={recognition.photoOf(jobId)} onDecide={(d, fix) => decide(i, d, fix)} />
+          ))}
+          {/* Пропозиція набору — під невпевненими, над готовими чернетками (рішення Марії, 2026-12-10). */}
           {bundle ? <BundleCard bundle={bundle} onAdd={addBundle} onDismiss={() => setBundle(null)} /> : null}
           {accepted.map((i) => {
             const lot = drafts[i.lot_id as string];
             return lot ? <LotCard key={i.id} lot={lot} onPress={() => onOpenLot(lot.id)} /> : null;
           })}
-          {pending.map((i) => (
-            <ReviewCard key={i.id} item={i} photo={recognition.photoOf(jobId)} onDecide={(d, fix) => decide(i, d, fix)} />
-          ))}
         </ScrollView>
       )}
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>

@@ -132,9 +132,15 @@ describe('Зауваження Марії (2026-12-10)', () => {
     }
   });
 
-  it('пропозиція набору — зверху, над позиціями', async () => {
+  it('порядок: спершу невпевнені («Перевірте»), далі пропозиція набору, далі готові чернетки', async () => {
     await setup();
-    const texts = screen.getAllByText(/Пропонуємо набір|Круасан з мигдалем|Не впевнені/).map((n) => String(n.props.children));
-    expect(texts[0]).toBe('Пропонуємо набір');
+    const order = screen.getAllByText(/Пропонуємо набір|Не впевнені|Круасан з мигдалем/).map((n) => String(n.props.children));
+    const review = order.findIndex((x) => x.startsWith('Не впевнені'));
+    const bundle = order.indexOf('Пропонуємо набір');
+    // Назва чернетки — окремий рядок (у картці набору вона лише частина складу).
+    const draft = order.indexOf('Круасан з мигдалем');
+    expect(review).toBe(0);
+    expect(bundle).toBeGreaterThan(review);
+    expect(draft).toBeGreaterThan(bundle);
   });
 });
