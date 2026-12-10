@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDiscount, formatPrice, imageSource, isLowStock, lotSubtitle } from '../../data/format';
 import type { StaffLot } from '../../data/types';
-import { useTheme } from '../../theme';
+import { size, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
 
 /** Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma). */
@@ -55,7 +55,7 @@ export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void 
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center' },
-  thumb: { width: 64, height: 64, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, gap: 4, alignItems: 'flex-start' },
   pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },

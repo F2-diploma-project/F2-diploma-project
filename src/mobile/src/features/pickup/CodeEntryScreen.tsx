@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { plural } from '../../data/format';
 import { CODE_LENGTH, codeLength, isCompleteCode, normalizeCode } from '../../data/pickup';
-import { useTheme } from '../../theme';
-import { TopBar } from '../../components/ui';
+import { size, useTheme } from '../../theme';
+import { AppButton, TopBar } from '../../components/ui';
 
-/** Введення коду з-під QR вручну: пояснення зверху, клітинки коду внизу біля клавіатури, пошук — сам після 6 символів. */
+/** Введення коду з-під QR вручну: пояснення зверху, одразу під ним клітинки коду (рішення Марії, 2026-12-10), кнопка — внизу біля клавіатури; пошук — сам після 6 символів. */
 export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string) => void; onBack: () => void }) {
   const t = useTheme();
   const c = t.colors;
@@ -59,44 +58,38 @@ export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string)
               <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Попросіть покупця показати або назвати 6 символів із застосунку</Text>
             </View>
           </View>
+          {/* Поле коду — одразу під карткою-поясненням (рішення Марії, 2026-12-10). */}
+          <View testID="code-field" style={{ marginTop: t.space.lg, gap: t.space.md }}>
+            <Pressable accessible={false} onPress={() => input.current?.focus()} style={[styles.cells, { gap: t.space.sm }]}>
+              {[0, 1, 2].map(cell)}
+              <Text style={[t.type.headlineSmall, { color: c.onSurfaceVariant }]}>–</Text>
+              {[3, 4, 5].map(cell)}
+              <TextInput
+                ref={input}
+                accessibilityLabel="Код замовлення"
+                value={code}
+                onChangeText={change}
+                autoFocus
+                autoCapitalize="characters"
+                autoCorrect={false}
+                autoComplete="off"
+                spellCheck={false}
+                keyboardType={Platform.OS === 'ios' ? 'ascii-capable' : 'visible-password'}
+                returnKeyType="search"
+                onSubmitEditing={() => complete && onSubmit(code)}
+                maxLength={CODE_LENGTH + 1}
+                caretHidden
+                style={styles.hiddenInput}
+              />
+            </Pressable>
+            <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>
+              {complete ? 'Шукаємо замовлення…' : `Ще ${left} ${plural(left, ['символ', 'символи', 'символів'])} — і замовлення знайдеться саме`}
+            </Text>
+          </View>
         </View>
 
-        <View style={[styles.bottom, { padding: t.space.lg, gap: t.space.md }]}>
-          <Pressable accessible={false} onPress={() => input.current?.focus()} style={[styles.cells, { gap: t.space.sm }]}>
-            {[0, 1, 2].map(cell)}
-            <Text style={[t.type.headlineSmall, { color: c.onSurfaceVariant }]}>–</Text>
-            {[3, 4, 5].map(cell)}
-            <TextInput
-              ref={input}
-              accessibilityLabel="Код замовлення"
-              value={code}
-              onChangeText={change}
-              autoFocus
-              autoCapitalize="characters"
-              autoCorrect={false}
-              autoComplete="off"
-              spellCheck={false}
-              keyboardType={Platform.OS === 'ios' ? 'ascii-capable' : 'visible-password'}
-              returnKeyType="search"
-              onSubmitEditing={() => complete && onSubmit(code)}
-              maxLength={CODE_LENGTH + 1}
-              caretHidden
-              style={styles.hiddenInput}
-            />
-          </Pressable>
-          <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>
-            {complete ? 'Шукаємо замовлення…' : `Ще ${left} ${plural(left, ['символ', 'символи', 'символів'])} — і замовлення знайдеться саме`}
-          </Text>
-          <Button
-            mode="contained"
-            disabled={!complete}
-            onPress={() => onSubmit(code)}
-            style={{ borderRadius: t.radius.full }}
-            contentStyle={{ height: t.size.buttonHeight }}
-            labelStyle={t.type.labelLarge}
-          >
-            Знайти замовлення
-          </Button>
+        <View style={[styles.bottom, { padding: t.space.lg }]}>
+          <AppButton label="Знайти замовлення" disabled={!complete} onPress={() => onSubmit(code)} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -106,9 +99,10 @@ export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string)
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   info: { flexDirection: 'row', alignItems: 'center' },
-  plate: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
   bottom: { flex: 1, justifyContent: 'flex-end' },
   cells: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Клітинка символу коду: 46 × 54 (компонент «Код замовлення» у Figma).
   cell: { width: 46, height: 54, alignItems: 'center', justifyContent: 'center' },
   // Справжнє поле прозоре й лежить поверх клітинок: натиск на клітинки відкриває клавіатуру.
   hiddenInput: { ...StyleSheet.absoluteFill, opacity: 0.01, color: 'transparent' },

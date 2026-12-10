@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, SegmentedButtons, TextInput } from 'react-native-paper';
+import { SegmentedButtons } from 'react-native-paper';
+import { AppButton, TextField } from './ui';
 import { useTheme, type ThemePreference } from '../theme';
 
 const SWATCHES = ['primary', 'primaryContainer', 'secondaryContainer', 'tertiaryContainer', 'errorContainer', 'screen', 'card', 'surfaceVariant', 'onSurface'] as const;
@@ -64,11 +65,9 @@ export function ThemeShowcase() {
           </View>
         </View>
 
-        <TextInput mode="outlined" label="Назва" value="Круасан з мигдалем" outlineStyle={{ borderRadius: t.radius.md }} />
+        <TextField label="Назва" value="Круасан з мигдалем" background="screen" />
 
-        <Button testID="cta" mode="contained" icon="camera-outline" style={s.cta} contentStyle={s.ctaContent} labelStyle={t.type.labelLarge}>
-          Сфотографувати вітрину
-        </Button>
+        <AppButton testID="cta" icon="photo_camera" label="Сфотографувати вітрину" onPress={() => undefined} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -83,11 +82,9 @@ const styles = (t: ReturnType<typeof useTheme>) =>
     swatch: { width: 96, gap: t.space.xs },
     chip: { height: 40, borderRadius: t.radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: t.colors.outlineVariant },
     lotRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.md, padding: t.space.md },
-    thumb: { width: t.size.thumb + 8, height: t.size.thumb + 8, borderRadius: t.radius.thumb, backgroundColor: t.colors.surfaceVariant },
+    thumb: { width: t.size.thumbLg, height: t.size.thumbLg, borderRadius: t.radius.thumb, backgroundColor: t.colors.surfaceVariant },
     price: { alignItems: 'flex-end', gap: t.space.xs },
     priceRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
     oldPrice: { textDecorationLine: 'line-through' },
     discount: { backgroundColor: t.colors.primaryContainer, borderRadius: t.radius.full, paddingHorizontal: t.space.sm, paddingVertical: 2 },
-    cta: { minHeight: t.size.buttonHeight, borderRadius: t.radius.full },
-    ctaContent: { height: t.size.buttonHeight },
   });

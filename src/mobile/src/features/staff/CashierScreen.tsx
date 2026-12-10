@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, ConfirmDialog, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, TopBar } from '../../components/ui';
 import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
-import { useTheme } from '../../theme';
+import { size, useTheme } from '../../theme';
 import { Avatar, statusOf, StatusPill } from './StaffCard';
 
 const since = (iso: string) => new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -64,7 +63,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
         ) : (
           <>
             <View style={[card, styles.row, { gap: t.space.lg }]}>
-              <Avatar staff={staff} size={56} />
+              <Avatar staff={staff} size={t.size.thumb} />
               <View style={[styles.flex, styles.start, { gap: 2 }]}>
                 <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{staff.display_name}</Text>
                 {isAnonymized(staff) ? null : <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{staff.login}</Text>}
@@ -79,17 +78,15 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
             ) : (
               <View style={[card, { gap: t.space.md }]}>
                 <View style={[styles.row, { gap: t.space.md }]}>
-                  <View style={[styles.plate, { backgroundColor: c.errorContainer, borderRadius: t.radius.md - 2 }]}>
-                    <Icon name="person_off" color={c.error} size={20} />
+                  <View style={[styles.plate, { backgroundColor: c.errorContainer, borderRadius: t.radius.sm }]}>
+                    <Icon name="person_off" color={c.error} size={t.size.iconSm} />
                   </View>
                   <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>Знеособити дані</Text>
                 </View>
                 <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>
                   Ім’я й логін буде стерто назавжди, а обліковий запис — вимкнено. Записи про видачі залишаться, але без імені. Робіть це лише на прохання працівника.
                 </Text>
-                <Button mode="outlined" textColor={c.error} onPress={() => setConfirm(true)} loading={busy} disabled={busy} accessibilityLabel="Знеособити" style={{ borderRadius: t.radius.full, borderColor: c.error }} contentStyle={{ height: t.size.touchMin }} labelStyle={t.type.labelLarge}>
-                  Знеособити
-                </Button>
+                <AppButton variant="outlined" size="medium" color={c.error} label="Знеособити" onPress={() => setConfirm(true)} loading={busy} disabled={busy} />
               </View>
             )}
           </>
@@ -113,5 +110,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   start: { alignItems: 'flex-start' },
-  plate: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
 });

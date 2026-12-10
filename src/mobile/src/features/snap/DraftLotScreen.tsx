@@ -1,14 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
+import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, ConfirmDialog, FieldHint, FilterChip, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
-import { useTheme } from '../../theme';
+import { size, space, useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -98,7 +98,7 @@ function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status
         style={({ pressed }) => [styles.photo, styles.empty, { borderRadius: t.radius.lg, borderColor: c.outline, gap: t.space.xs, opacity: pressed ? 0.7 : 1 }]}
       >
         <View style={[styles.circle, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full, marginBottom: t.space.sm }]}>
-          <Icon name="photo_library" color={c.primary} size={24} />
+          <Icon name="photo_library" color={c.primary} />
         </View>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Додати фото</Text>
         <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Виберіть із галереї телефону</Text>
@@ -109,7 +109,7 @@ function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status
     <View style={[styles.photo, styles.filled, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
       {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       <View style={[styles.pill, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
-        <Icon name="edit" color={c.onSurface} size={16} />
+        <Icon name="edit" color={c.onSurface} size={t.size.iconSm} />
         <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{status}</Text>
       </View>
       {onPick ? (
@@ -165,9 +165,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
           {error ? (
             <>
               <Banner kind="error" icon="error" text={error} />
-              <Button mode="contained-tonal" icon="refresh" onPress={() => { setError(null); setReloadKey((k) => k + 1); }} accessibilityLabel="Спробувати ще раз" labelStyle={t.type.labelLarge}>
-                Спробувати ще раз
-              </Button>
+              <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => { setError(null); setReloadKey((k) => k + 1); }} />
             </>
           ) : (
             <ActivityIndicator color={c.primary} />
@@ -230,16 +228,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
     }
   };
 
-  const field = (label: string, key: keyof typeof errors) => ({
-    mode: 'outlined' as const,
-    label,
-    accessibilityLabel: label,
-    theme: { roundness: t.radius.md },
-    style: { backgroundColor: c.surface },
-    error: Boolean(show(key)),
-    right: show(key) ? <TextInput.Icon icon={() => <Icon name="error" color={c.error} size={24} />} accessibilityLabel="Помилка" /> : undefined,
-  });
-  const errorText = (key: keyof typeof errors) => (show(key) ? <FieldHint type="error">{show(key)}</FieldHint> : null);
+  const field = (label: string, key: keyof typeof errors) => ({ label, background: 'surface' as const, error: show(key) });
   const isDraft = lot.status === 'draft';
 
   return (
@@ -251,42 +240,31 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
           <PhotoTile photo={isNew ? photo : lot.photo} status={isDraft ? 'Чернетка' : 'Опубліковано'} onPick={isNew ? pick : undefined} />
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="draft-fields" style={{ gap: t.space.sm }}>
-          <View>
-            <TextInput {...field('Назва', 'name')} value={form.name} onChangeText={(name) => set({ name })} />
-            {errorText('name')}
-          </View>
+          <TextField {...field('Назва', 'name')} value={form.name} onChangeText={(name) => set({ name })} />
           <View style={[styles.row, styles.top, { gap: t.space.md }]}>
-            <View style={styles.flex}>
-              <TextInput {...field('Кількість', 'quantity')} value={form.quantity} onChangeText={(quantity) => set({ quantity })} keyboardType="number-pad" />
-              {errorText('quantity')}
-            </View>
-            <View style={styles.flex}>
-              <TextInput {...field(isNew ? 'Час видачі' : 'Забрати до', 'pickup')} value={form.pickup} onChangeText={(pickup) => set({ pickup })} keyboardType="numbers-and-punctuation" />
-              {errorText('pickup')}
-            </View>
+            <TextField {...field('Кількість', 'quantity')} containerStyle={styles.flex} value={form.quantity} onChangeText={(quantity) => set({ quantity })} keyboardType="number-pad" />
+            <TextField {...field(isNew ? 'Час видачі' : 'Забрати до', 'pickup')} containerStyle={styles.flex} value={form.pickup} onChangeText={(pickup) => set({ pickup })} keyboardType="numbers-and-punctuation" />
           </View>
           {isNew ? (
             <View style={[styles.row, styles.top, { gap: t.space.md }]}>
-              <View style={styles.flex}>
-                <TextInput {...field('Звичайна ціна, ₴', 'regular')} value={form.regular} onChangeText={(regular) => set({ regular })} keyboardType="decimal-pad" />
-                {errorText('regular')}
-              </View>
-              <View style={styles.flex}>
-                <TextInput {...field('Нова ціна, ₴', 'price')} value={form.price} onChangeText={(price) => set({ price })} keyboardType="decimal-pad" />
-                {show('price') ? errorText('price') : discount ? <FieldHint type="info">{`Знижка ${discount.replace('−', '')}`}</FieldHint> : null}
-              </View>
+              <TextField {...field('Звичайна ціна, ₴', 'regular')} containerStyle={styles.flex} value={form.regular} onChangeText={(regular) => set({ regular })} keyboardType="decimal-pad" />
+              <TextField
+                {...field('Нова ціна, ₴', 'price')}
+                containerStyle={styles.flex}
+                hint={discount ? `Знижка ${discount.replace('−', '')}` : null}
+                value={form.price}
+                onChangeText={(price) => set({ price })}
+                keyboardType="decimal-pad"
+              />
             </View>
           ) : (
-            <View>
-              <TextInput {...field('Нова ціна, ₴', 'price')} value={form.price} onChangeText={(price) => set({ price })} keyboardType="decimal-pad" />
-              {show('price') ? (
-                errorText('price')
-              ) : lot.regular_price_minor ? (
-                <FieldHint type="info">
-                  {`Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ')}
-                </FieldHint>
-              ) : null}
-            </View>
+            <TextField
+              {...field('Нова ціна, ₴', 'price')}
+              hint={lot.regular_price_minor ? `Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ') : null}
+              value={form.price}
+              onChangeText={(price) => set({ price })}
+              keyboardType="decimal-pad"
+            />
           )}
           </View>
           <View style={{ gap: t.space.sm }}>
@@ -300,14 +278,8 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <Button mode="outlined" onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} accessibilityLabel={isDraft ? 'Зберегти чернетку' : 'Зберегти'} style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={[t.type.labelLarge, { marginHorizontal: t.space.sm }]}>
-          {isDraft ? 'Зберегти чернетку' : 'Зберегти'}
-        </Button>
-        {isDraft ? (
-          <Button mode="contained" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} accessibilityLabel="Опублікувати" style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={[t.type.labelLarge, { marginHorizontal: t.space.sm }]}>
-            Опублікувати
-          </Button>
-        ) : null}
+        <AppButton variant="outlined" label={isDraft ? 'Зберегти чернетку' : 'Зберегти'} onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} style={styles.flex} />
+        {isDraft ? <AppButton label="Опублікувати" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} style={styles.flex} /> : null}
       </View>
     </SafeAreaView>
   );
@@ -315,14 +287,14 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { alignItems: 'flex-start' },
   photo: { height: 168, overflow: 'hidden' },
   filled: { justifyContent: 'space-between', alignItems: 'flex-start' },
   empty: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 8, paddingRight: 12 },
-  change: { minHeight: 36, justifyContent: 'center' },
+  circle: { width: size.touchMin, height: size.touchMin, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
+  change: { minHeight: size.plate, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
 });

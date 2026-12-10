@@ -115,3 +115,26 @@ describe('«Знайдено на фото» — вихід і помилка', 
   });
 });
 
+
+describe('Зауваження Марії (2026-12-10)', () => {
+  it('«Перевірте»: «Назва» і «Кількість» однакової ширини — обидва поля на всю ширину картки', async () => {
+    await setup();
+    const card = screen.getByTestId('review-card');
+    const name = within(card).getByLabelText('Назва');
+    const qty = within(card).getByLabelText('Кількість');
+    // Жодне з полів не стиснуте до половини картки.
+    for (const field of [name, qty]) {
+      let node = field.parent;
+      while (node && node !== card) {
+        expect(node.props.style).not.toEqual(expect.objectContaining({ width: '50%' }));
+        node = node.parent;
+      }
+    }
+  });
+
+  it('пропозиція набору — зверху, над позиціями', async () => {
+    await setup();
+    const texts = screen.getAllByText(/Пропонуємо набір|Круасан з мигдалем|Не впевнені/).map((n) => String(n.props.children));
+    expect(texts[0]).toBe('Пропонуємо набір');
+  });
+});

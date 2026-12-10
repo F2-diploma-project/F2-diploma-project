@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
-import { useTheme } from '../../theme';
+import { radius, size, space, useTheme } from '../../theme';
 import { Icon, type IconName } from '../icons/Icon';
+import { AppButton } from './AppButton';
 
 const PHOTOS = [require('../../../assets/photos/croissant_b.jpg'), require('../../../assets/photos/coffee.jpg')];
 
@@ -15,31 +15,30 @@ export function EmptyState({ icon, title, text, actionLabel, onAction, actions, 
   return (
     <View style={[styles.wrap, { gap: t.space.md, paddingHorizontal: t.space['2xl'] }]}>
       <View style={styles.art} aria-hidden>
-        <Image source={PHOTOS[0]} style={[styles.photo, styles.left, { borderColor: c.card, borderRadius: 18 }]} />
-        <Image source={PHOTOS[1]} style={[styles.photo, styles.right, { borderColor: c.card, borderRadius: 18 }]} />
+        <Image source={PHOTOS[0]} style={[styles.photo, styles.left, { borderColor: c.card }]} />
+        <Image source={PHOTOS[1]} style={[styles.photo, styles.right, { borderColor: c.card }]} />
         <View style={[styles.circle, { backgroundColor: circleBg, borderColor: c.card }]}>
-          <Icon name={icon} color={circleFg} size={32} />
+          <Icon name={icon} color={circleFg} size={t.size.iconLg} />
         </View>
       </View>
       <Text accessibilityRole="header" style={[t.type.titleLarge, styles.center, { color: c.onSurface }]}>{title}</Text>
       <Text style={[t.type.bodyMedium, styles.center, { color: c.onSurfaceVariant }]}>{text}</Text>
       {actionLabel && onAction ? (
-        <Button mode="contained-tonal" icon="refresh" onPress={onAction} accessibilityLabel={actionLabel} labelStyle={t.type.labelLarge}>
-          {actionLabel}
-        </Button>
+        <AppButton variant="tonal" size="medium" icon="refresh" label={actionLabel} onPress={onAction} style={{ marginTop: t.space.xl - t.space.md }} />
       ) : null}
-      {actions ? <View style={[styles.actions, { marginTop: t.space.xl - t.space.md, gap: t.space.md }]}>{actions}</View> : null}
+      {actions ? <View testID="empty-state-actions" style={[styles.actions, { marginTop: t.space.xl - t.space.md, gap: t.space.md }]}>{actions}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
-  art: { width: 176, height: 96, marginBottom: 8 },
-  photo: { position: 'absolute', width: 64, height: 64, top: 18, borderWidth: 3 },
+  // Ілюстрація: два фото 64 з нахилом ±8° і коло 72 між ними.
+  art: { width: 176, height: 96, marginBottom: space.sm },
+  photo: { position: 'absolute', width: size.thumbLg, height: size.thumbLg, top: 18, borderWidth: 3, borderRadius: radius.thumb },
   left: { left: 0, transform: [{ rotate: '-8deg' }] },
   right: { right: 0, transform: [{ rotate: '8deg' }] },
-  circle: { position: 'absolute', left: 52, top: 12, width: 72, height: 72, borderRadius: 36, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+  circle: { position: 'absolute', left: 52, top: space.md, width: size.emptyCircle, height: size.emptyCircle, borderRadius: radius.full, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
   actions: { alignSelf: 'stretch' },
 });

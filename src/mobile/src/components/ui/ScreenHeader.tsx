@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { IconButton, TextInput } from 'react-native-paper';
-import { useTheme } from '../../theme';
+import { size, useTheme } from '../../theme';
 import { Icon, type IconName } from '../icons/Icon';
 
 export interface HeaderSearch {
@@ -38,7 +38,7 @@ export function ScreenHeader({ title, action, search }: { title: string; action?
           />
           <IconButton
             mode="contained-tonal"
-            size={24}
+            size={t.size.icon}
             accessibilityLabel="Закрити пошук"
             onPress={search.onClose}
             icon={({ color }) => <Icon name="close" color={color} />}
@@ -51,7 +51,7 @@ export function ScreenHeader({ title, action, search }: { title: string; action?
           {action ? (
             <IconButton
               mode="contained-tonal"
-              size={24}
+              size={t.size.icon}
               accessibilityLabel={action.label}
               onPress={action.onPress}
               icon={({ color }) => <Icon name={action.icon} color={color} />}
@@ -68,5 +68,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { flex: 1 },
   field: { flex: 1 },
-  button: { margin: 0, width: 48, height: 48 },
+  button: { margin: 0, width: size.touchMin, height: size.touchMin },
 });

@@ -1,8 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
-import { EmptyState, TopBar } from '../../components/ui';
+import { AppButton, EmptyState, TopBar } from '../../components/ui';
 import { useTheme } from '../../theme';
 
 /** Пояснення для кодів `error_code` завдання розпізнавання (`docs/api/openapi.yaml`). */
@@ -22,15 +20,18 @@ export function FailedScreen({ code, onRetry, onManual, onClose }: { code: strin
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title="Фото вітрини" onClose={onClose} />
       <View style={styles.center}>
-        <EmptyState icon="no_photography" tone="error" title="Не вдалося розпізнати" text={FAILURE_TEXT[code] ?? DEFAULT_TEXT} />
-      </View>
-      <View style={{ padding: t.space.lg, gap: t.space.md }}>
-        <Button mode="contained" onPress={onRetry} icon={({ color }) => <Icon name="photo_camera" color={color} size={20} />} style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Сфотографувати ще раз
-        </Button>
-        <Button mode="outlined" onPress={onManual} icon={({ color }) => <Icon name="add" color={color} size={20} />} style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Додати лот вручну
-        </Button>
+        <EmptyState
+          icon="no_photography"
+          tone="error"
+          title="Не вдалося розпізнати"
+          text={FAILURE_TEXT[code] ?? DEFAULT_TEXT}
+          actions={
+            <>
+              <AppButton icon="photo_camera" label="Сфотографувати ще раз" onPress={onRetry} />
+              <AppButton variant="outlined" icon="add" label="Додати лот вручну" onPress={onManual} />
+            </>
+          }
+        />
       </View>
     </SafeAreaView>
   );

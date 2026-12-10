@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
-import { Banner, ConfirmDialog, EmptyState, Toast, Toggle, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, EmptyState, Toast, Toggle, TopBar } from '../../components/ui';
 import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 import { StaffCard } from './StaffCard';
@@ -66,9 +64,8 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
   };
 
   const addButton = (
-    <Button mode="outlined" onPress={onAdd} accessibilityLabel="Додати касира" icon={({ color }) => <Icon name="add" color={color} size={20} />} style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.touchMin }} labelStyle={t.type.labelLarge}>
-      Додати касира
-    </Button>
+    // Остання дія списку — як «Додати позицію вручну» в «Меню»: Outlined на всю ширину, 56.
+    <AppButton variant="outlined" icon="add" label="Додати касира" onPress={onAdd} />
   );
 
   let body: React.ReactNode;
@@ -92,9 +89,7 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
           title="Ще немає касирів"
           text="Додайте касира — він увійде в застосунок зі своїм логіном і тимчасовим паролем."
           actions={
-            <Button mode="contained" onPress={onAdd} accessibilityLabel="Додати касира" icon={({ color }) => <Icon name="add" color={color} size={20} />} style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.touchMin }} labelStyle={t.type.labelLarge}>
-              Додати касира
-            </Button>
+            <AppButton icon="add" label="Додати касира" onPress={onAdd} />
           }
         />
       </View>

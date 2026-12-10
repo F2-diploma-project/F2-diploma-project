@@ -6,7 +6,7 @@ import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { Banner, EmptyState, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { compareTrend, PERIOD_DAYS, trendRange, type AnalyticsService, type AnalyticsSummary, type TrendPoint } from '../../data/analytics';
 import { formatPrice, formatTime } from '../../data/format';
-import { useTheme } from '../../theme';
+import { size, useTheme } from '../../theme';
 import { SalesChart } from './SalesChart';
 
 type Period = 'week' | 'month';
@@ -35,7 +35,7 @@ function MetricCard({ icon, label, value, delta }: { icon: IconName; label: stri
     <View accessible accessibilityLabel={[label, value, delta].filter(Boolean).join(', ')} style={[styles.metric, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }]}>
       <View testID="metric-head" style={[styles.row, { gap: t.space.sm }]}>
         <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.sm }]}>
-          <Icon name={icon} color={c.primary} size={20} />
+          <Icon name={icon} color={c.primary} size={t.size.iconSm} />
         </View>
         <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{label}</Text>
       </View>
@@ -159,5 +159,5 @@ const styles = StyleSheet.create({
   stretch: { alignItems: 'stretch' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
   metric: { flex: 1 },
-  plate: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
 });

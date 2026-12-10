@@ -1,4 +1,4 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockBackend } from '../../../data/mockStore';
 import { ThemeProvider } from '../../../theme';
@@ -173,5 +173,19 @@ describe('Позиція меню', () => {
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     await user.press(screen.getByRole('button', { name: 'Вийти' }));
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Зауваження Марії (2026-12-10)', () => {
+  it('фільтри → банер: відступ 16, як всюди', async () => {
+    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    expect(await screen.findByTestId('menu-filters')).toHaveStyle({ marginBottom: 16 });
+  });
+
+  it('поле «Категорія» в кнопці — без вкладеної кнопки (у вебі «<button> у <button>»)', async () => {
+    await wrap(<MenuItemScreen itemId="menu-croissant" service={createMockBackend({ delayMs: 0 }).menu} onBack={jest.fn()} onSaved={jest.fn()} />);
+    const category = await screen.findByRole('button', { name: /^Категорія:/ });
+    expect(within(category).queryAllByRole('button', { includeHiddenElements: true })).toHaveLength(0);
+    expect(within(category).getByTestId('icon-chevron_right', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 });

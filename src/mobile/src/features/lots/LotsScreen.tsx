@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { filterByName } from '../../data/search';
 import type { LotsService, StaffLot, VenueLotStatus } from '../../data/types';
 import { useTheme } from '../../theme';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { Banner, EmptyState, LotCard, ScreenHeader, SegmentTabs, Toast } from '../../components/ui';
+import { AppButton, Banner, EmptyState, LotCard, ScreenHeader, SegmentTabs, Toast } from '../../components/ui';
 
 type Tab = Extract<VenueLotStatus, 'active' | 'draft' | 'sold_out'>;
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; lots: StaffLot[] };
@@ -138,9 +137,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
                   title="Нічого не знайдено"
                   text="Перевірте назву або спробуйте коротше слово."
                   actions={
-                    <Button mode="contained-tonal" onPress={() => setQuery('')} accessibilityLabel="Очистити пошук" labelStyle={t.type.labelLarge}>
-                      Очистити пошук
-                    </Button>
+                    <AppButton variant="tonal" size="medium" label="Очистити пошук" onPress={() => setQuery('')} />
                   }
                 />
               ) : (

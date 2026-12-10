@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { useTheme } from '../../theme';
+import { size, useTheme } from '../../theme';
 
 /** Рядок налаштувань (Figma «Профіль» / «Налаштування»): плашка іконки, назва, підпис і праворуч шеврон або перемикач. */
 export function SettingsRow({ icon, title, subtitle, onPress, trailing, tone = 'primary' }: { icon: IconName; title: string; subtitle?: string; onPress?: () => void; trailing?: ReactNode; tone?: 'primary' | 'error' }) {
@@ -12,7 +12,7 @@ export function SettingsRow({ icon, title, subtitle, onPress, trailing, tone = '
   const body = (
     <>
       <View style={[styles.plate, { backgroundColor: plate, borderRadius: t.radius.md - 2 }]}>
-        <Icon name={icon} color={tone === 'error' ? c.error : c.primary} size={20} />
+        <Icon name={icon} color={tone === 'error' ? c.error : c.primary} size={t.size.iconSm} />
       </View>
       <View style={styles.text}>
         <Text style={[t.type.bodyLarge, { color: fg }]}>{title}</Text>
@@ -38,6 +38,6 @@ export function SettingsDivider() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  plate: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
 });

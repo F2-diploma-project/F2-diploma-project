@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Menu, TextInput } from 'react-native-paper';
+import { Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, ConfirmDialog, EmptyState, FieldHint, FilterChip, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, type Category, type MenuItem, type MenuService, type PosStatus } from '../../data/menu';
 import type { AllergenCode } from '../../data/types';
-import { useTheme } from '../../theme';
+import { space, useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 
@@ -119,8 +119,6 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
     }
   };
 
-  const field = { mode: 'outlined' as const, theme: { roundness: t.radius.md }, style: { backgroundColor: c.surface } };
-
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title={title} onBack={back} />
@@ -130,8 +128,8 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
           {item ? (
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-              <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.space.xs + 2 }]}>
-                <Icon name={fromPos ? 'point_of_sale' : 'edit'} color={c.primary} size={18} />
+              <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.space.xs }]}>
+                <Icon name={fromPos ? 'point_of_sale' : 'edit'} color={c.primary} size={t.size.iconSm} />
                 <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? `з каси ${provider}` : 'додано вручну'}</Text>
               </View>
             </View>
@@ -139,15 +137,9 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
           {fromPos ? <Banner kind="info" icon="point_of_sale" text={`Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`} /> : null}
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="menu-fields" style={{ gap: t.space.sm }}>
-          <View>
-            <TextInput {...field} label="Назва" accessibilityLabel="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={Boolean(show('name'))} maxLength={MENU_NAME_MAX} />
-            {show('name') ? <FieldHint type="error">{show('name')}</FieldHint> : null}
-          </View>
+          <TextField background="surface" label="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={show('name')} maxLength={MENU_NAME_MAX} />
           <View style={[styles.row, styles.top, { gap: t.space.md }]}>
-            <View style={styles.flex}>
-              <TextInput {...field} label="Ціна, ₴" accessibilityLabel="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={Boolean(show('price'))} />
-              {show('price') ? <FieldHint type="error">{show('price')}</FieldHint> : null}
-            </View>
+            <TextField background="surface" containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
             <View style={styles.flex}>
               <Menu
                 visible={menuOpen}
@@ -156,8 +148,9 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
                 contentStyle={{ backgroundColor: c.card }}
                 anchor={
                   <Pressable accessibilityRole="button" accessibilityLabel={`Категорія: ${category?.name ?? 'не вибрано'}`} onPress={() => setMenuOpen(true)}>
+                    {/* Усередині кнопки — лише неінтерактивне поле й декоративний шеврон (без «кнопки в кнопці» у вебі). */}
                     <View pointerEvents="none">
-                      <TextInput {...field} label="Категорія" value={category?.name ?? ''} editable={false} right={<TextInput.Icon icon={({ color }) => <Icon name="chevron_right" color={color} />} />} />
+                      <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="chevron_right" accessible={false} importantForAccessibility="no-hide-descendants" />
                     </View>
                   </Pressable>
                 }
@@ -191,9 +184,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={{ padding: t.space.lg }}>
-        <Button mode="contained" onPress={save} loading={busy} disabled={busy} accessibilityLabel="Зберегти" style={{ borderRadius: t.radius.full }} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Зберегти
-        </Button>
+        <AppButton label="Зберегти" onPress={save} loading={busy} disabled={busy} />
       </View>
     </SafeAreaView>
   );
@@ -205,6 +196,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { alignItems: 'flex-start' },
   photo: { height: 180, overflow: 'hidden', justifyContent: 'flex-end' },
-  label: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 6, paddingLeft: 10, paddingRight: 12 },
+  label: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
 });

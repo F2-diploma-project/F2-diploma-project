@@ -3,7 +3,7 @@ import { useColorScheme } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { loadThemePreference, saveThemePreference } from '../data/settings';
 import { buildPaperTheme } from './paperTheme';
-import { colors, radius, size, space, typeScale, type ColorTokens, type Scheme } from './tokens';
+import { colors, radius, shadow, size, space, typeScale, type ColorTokens, type Scheme } from './tokens';
 
 export type ThemePreference = Scheme | 'system';
 
@@ -15,6 +15,7 @@ export interface AppTheme {
   space: typeof space;
   radius: typeof radius;
   size: typeof size;
+  shadow: typeof shadow;
   type: typeof typeScale;
 }
 
@@ -44,7 +45,7 @@ export function ThemeProvider({ children, initialPreference = 'system', persist 
   const scheme: Scheme = preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference;
 
   const value = useMemo<AppTheme>(
-    () => ({ scheme, preference, setPreference, colors: colors[scheme], space, radius, size, type: typeScale }),
+    () => ({ scheme, preference, setPreference, colors: colors[scheme], space, radius, size, shadow, type: typeScale }),
     [scheme, preference, setPreference],
   );
   const paperTheme = useMemo(() => buildPaperTheme(scheme), [scheme]);

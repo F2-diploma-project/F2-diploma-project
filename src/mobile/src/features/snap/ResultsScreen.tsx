@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
+import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { Banner, ConfirmDialog, LotCard, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, LotCard, TextField, TopBar } from '../../components/ui';
 import { formatDiscount, formatPrice, imageSource, plural } from '../../data/format';
 import { cropLayout, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
 import type { LotsService, StaffLot } from '../../data/types';
-import { useTheme } from '../../theme';
+import { radius, size, space, useTheme } from '../../theme';
 
 const BUNDLE_PHOTOS = [require('../../../assets/photos/croissant_b.jpg'), require('../../../assets/photos/coffee.jpg')];
 
@@ -63,32 +63,18 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
         {photo !== null ? <PhotoCrop photo={photo} box={item.box} size={t.size.thumb} /> : null}
         <View style={[styles.flex, { gap: t.space.xs }]}>
           <View style={[styles.tag, styles.start, { backgroundColor: c.tertiaryContainer, borderRadius: t.radius.full }]}>
-            <Icon name="help" color={c.onTertiaryContainer} size={18} />
+            <Icon name="help" color={c.onTertiaryContainer} size={t.size.iconSm} />
             <Text style={[t.type.labelLarge, { color: c.onTertiaryContainer }]}>Не впевнені · {Math.round(item.confidence * 100)} %</Text>
           </View>
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Перевірте назву й кількість</Text>
         </View>
       </View>
-      <TextInput mode="outlined" label="Назва" accessibilityLabel="Назва" value={name} onChangeText={setName} theme={{ roundness: t.radius.md }} style={{ backgroundColor: c.card }} />
-      <View style={styles.half}>
-        <TextInput mode="outlined" label="Кількість" accessibilityLabel="Кількість" value={qty} onChangeText={setQty} keyboardType="number-pad" theme={{ roundness: t.radius.md }} style={{ backgroundColor: c.card }} />
-      </View>
-      <View style={[styles.row, { gap: t.space.sm }]}>
-        <Button
-          mode="contained"
-          disabled={!valid || busy}
-          onPress={() => decide('accept')}
-          accessibilityLabel="Додати до чернеток"
-          icon={({ color }) => <Icon name="add" color={color} size={20} />}
-          style={[styles.flex, { borderRadius: t.radius.full }]}
-          contentStyle={{ height: t.size.touchMin }}
-          labelStyle={t.type.labelLarge}
-        >
-          Додати до чернеток
-        </Button>
-        <Button mode="text" disabled={busy} onPress={() => decide('reject')} accessibilityLabel="Це не те" contentStyle={{ height: t.size.touchMin }} labelStyle={t.type.labelLarge}>
-          Це не те
-        </Button>
+      {/* Поля однакової ширини — на всю ширину картки (рішення Марії, 2026-12-10). */}
+      <TextField testID="review-name" label="Назва" value={name} onChangeText={setName} />
+      <TextField testID="review-quantity" label="Кількість" value={qty} onChangeText={setQty} keyboardType="number-pad" />
+      <View style={{ gap: t.space.xs }}>
+        <AppButton size="medium" icon="add" label="Додати до чернеток" disabled={!valid || busy} onPress={() => decide('accept')} />
+        <AppButton variant="text" size="medium" label="Це не те" disabled={busy} onPress={() => decide('reject')} />
       </View>
     </View>
   );
@@ -101,11 +87,11 @@ function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; on
     <View style={[styles.box, { backgroundColor: c.secondaryContainer, borderRadius: t.radius.card, paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, paddingTop: t.space.sm, gap: t.space.md }]}>
       <View style={[styles.row, styles.between]}>
         <View style={[styles.tag, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
-          <Icon name="bolt" color={c.primary} size={16} />
+          <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
           <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>Пропонуємо набір</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Не треба" onPress={onDismiss} style={styles.close}>
-          <Icon name="close" color={c.onSecondaryContainer} size={20} />
+          <Icon name="close" color={c.onSecondaryContainer} />
         </Pressable>
       </View>
       <View style={[styles.row, { gap: t.space.md }]}>
@@ -120,7 +106,7 @@ function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; on
         </View>
         <View style={styles.price}>
           <Text style={[t.type.titleLarge, { color: c.onSecondaryContainer }]}>{formatPrice(bundle.price_minor)}</Text>
-          <View style={[styles.row, { gap: 6 }]}>
+          <View style={[styles.row, { gap: t.space.xs }]}>
             <Text style={[t.type.bodySmall, styles.strike, { color: c.onSecondaryContainer }]}>{formatPrice(bundle.regular_price_minor)}</Text>
             <View style={[styles.pill, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
               <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>{formatDiscount(bundle.price_minor, bundle.regular_price_minor)}</Text>
@@ -128,17 +114,7 @@ function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; on
           </View>
         </View>
       </View>
-      <Button
-        mode="contained"
-        onPress={onAdd}
-        accessibilityLabel="Додати набір до чернеток"
-        icon={({ color }) => <Icon name="add" color={color} size={20} />}
-        style={{ borderRadius: t.radius.full }}
-        contentStyle={{ height: t.size.touchMin }}
-        labelStyle={t.type.labelLarge}
-      >
-        Додати набір до чернеток
-      </Button>
+      <AppButton size="medium" icon="add" label="Додати набір до чернеток" onPress={onAdd} />
     </View>
   );
 }
@@ -245,12 +221,12 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }}>
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           {loadFailed ? (
-            <Button mode="contained-tonal" icon="refresh" onPress={retryLoad} accessibilityLabel="Спробувати ще раз" labelStyle={t.type.labelLarge}>
-              Спробувати ще раз
-            </Button>
+            <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={retryLoad} />
           ) : null}
           {n > 0 ? <Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /> : null}
           {bundleAdded ? <Banner kind="info" icon="bolt" text="Набір додано до чернеток" /> : null}
+          {/* Нове — пропозиція набору — зверху, над позиціями (рішення Марії, 2026-12-10). */}
+          {bundle ? <BundleCard bundle={bundle} onAdd={addBundle} onDismiss={() => setBundle(null)} /> : null}
           {accepted.map((i) => {
             const lot = drafts[i.lot_id as string];
             return lot ? <LotCard key={i.id} lot={lot} onPress={() => onOpenLot(lot.id)} /> : null;
@@ -258,16 +234,11 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
           {pending.map((i) => (
             <ReviewCard key={i.id} item={i} photo={recognition.photoOf(jobId)} onDecide={(d, fix) => decide(i, d, fix)} />
           ))}
-          {bundle ? <BundleCard bundle={bundle} onAdd={addBundle} onDismiss={() => setBundle(null)} /> : null}
         </ScrollView>
       )}
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <Button mode="outlined" onPress={onSaved} style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Зберегти
-        </Button>
-        <Button mode="contained" onPress={publishAll} loading={busy} disabled={busy || n === 0} accessibilityLabel="Опублікувати всі" style={[styles.flex, { borderRadius: t.radius.full }]} contentStyle={{ height: t.size.buttonHeight }} labelStyle={t.type.labelLarge}>
-          Опублікувати всі
-        </Button>
+        <AppButton variant="outlined" label="Зберегти" onPress={onSaved} style={styles.flex} />
+        <AppButton label="Опублікувати всі" onPress={publishAll} loading={busy} disabled={busy || n === 0} style={styles.flex} />
       </View>
     </SafeAreaView>
   );
@@ -278,14 +249,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   start: { alignSelf: 'flex-start' },
-  half: { width: '50%' },
   between: { justifyContent: 'space-between' },
   box: {},
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 8, paddingRight: 12 },
-  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  stack: { width: 92, height: 56 },
-  stackPhoto: { position: 'absolute', top: 0, width: 56, height: 56, borderRadius: 16, borderWidth: 2 },
-  price: { alignItems: 'flex-end', gap: 4 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
+  close: { width: size.touchMin, height: size.touchMin, alignItems: 'center', justifyContent: 'center' },
+  stack: { width: 92, height: size.thumb },
+  stackPhoto: { position: 'absolute', top: 0, width: size.thumb, height: size.thumb, borderRadius: radius.lg, borderWidth: 2 },
+  price: { alignItems: 'flex-end', gap: space.xs },
   strike: { textDecorationLine: 'line-through' },
-  pill: { paddingHorizontal: 8, paddingVertical: 2 },
+  pill: { paddingHorizontal: space.sm, paddingVertical: 2 },
 });

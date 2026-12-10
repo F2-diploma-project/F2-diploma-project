@@ -2,11 +2,10 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { EmptyState } from '../../components/ui';
+import { AppButton, EmptyState } from '../../components/ui';
 import type { PickupRef } from '../../data/pickup';
 import { useTheme } from '../../theme';
 
@@ -49,45 +48,28 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
     }, 1500);
   };
 
-  const manualButton = (mode: 'contained-tonal' | 'outlined') => (
-    <Button
-      mode={mode}
-      onPress={onManual}
-      icon={({ color }) => <Icon name="keyboard" color={color} size={20} />}
-      style={{ borderRadius: t.radius.full }}
-      contentStyle={{ height: t.size.buttonHeight }}
-      labelStyle={t.type.labelLarge}
-    >
-      Ввести код вручну
-    </Button>
-  );
+  const manualButton = (variant: 'tonal' | 'outlined') => <AppButton variant={variant} icon="keyboard" label="Ввести код вручну" onPress={onManual} />;
 
-  const devButton = (color: string) =>
-    __DEV__ && devToken ? (
-      <Button mode="text" textColor={color} onPress={() => handle(devToken)}>
-        Тестовий QR (розробка)
-      </Button>
-    ) : null;
+  const devButton = (color?: string) =>
+    __DEV__ && devToken ? <AppButton variant="text" size="medium" color={color} label="Тестовий QR (розробка)" onPress={() => handle(devToken)} /> : null;
 
   if (!permission?.granted) {
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         <Text accessibilityRole="header" style={[t.type.headlineMedium, { color: c.onSurface, paddingHorizontal: t.space.lg, paddingTop: t.space.lg }]}>Видача</Text>
-        <View style={[styles.center, { paddingHorizontal: t.space.lg }]}>
-          <EmptyState icon="no_photography" title="Немає доступу до камери" text="Щоб сканувати QR-коди, дозвольте застосунку користуватися камерою в налаштуваннях телефона." />
-          {devButton(c.primary)}
-        </View>
-        <View style={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset, gap: t.space.md }}>
-          <Button
-            mode="contained"
-            onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())}
-            style={{ borderRadius: t.radius.full }}
-            contentStyle={{ height: t.size.buttonHeight }}
-            labelStyle={t.type.labelLarge}
-          >
-            {permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'}
-          </Button>
-          {manualButton('outlined')}
+        <View style={[styles.center, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}>
+          <EmptyState
+            icon="no_photography"
+            title="Немає доступу до камери"
+            text="Щоб сканувати QR-коди, дозвольте застосунку користуватися камерою в налаштуваннях телефона."
+            actions={
+              <>
+                <AppButton label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />
+                {manualButton('outlined')}
+                {devButton()}
+              </>
+            }
+          />
         </View>
       </SafeAreaView>
     );
@@ -119,7 +101,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
 
       <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
-          <Icon name="qr_code_scanner" color={c.primary} size={18} />
+          <Icon name="qr_code_scanner" color={c.primary} size={t.size.iconSm} />
           <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Видача замовлень</Text>
         </View>
         <View testID="scanner-frame" style={styles.frame}>
@@ -130,14 +112,14 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
         <Text style={[t.type.bodyLarge, styles.text, { color: c.cameraOnBg }]}>Наведіть камеру на QR-код замовлення в телефоні покупця</Text>
         {hint ? (
           <View accessibilityRole="alert" style={[styles.hint, { backgroundColor: c.errorContainer, borderRadius: t.radius.lg, gap: t.space.sm, padding: t.space.md }]}>
-            <Icon name="error" color={c.onErrorContainer} size={20} />
+            <Icon name="error" color={c.onErrorContainer} size={t.size.iconSm} />
             <Text style={[t.type.bodyMedium, styles.flex, { color: c.onErrorContainer }]}>{hint}</Text>
           </View>
         ) : null}
         {devButton(c.cameraOnBg)}
       </View>
 
-      <View style={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset }}>{manualButton('contained-tonal')}</View>
+      <View style={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset }}>{manualButton('tonal')}</View>
     </View>
   );
 }
