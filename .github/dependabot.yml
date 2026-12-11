@@ -28,6 +28,11 @@ updates:
       - dependency-name: "react-native-*"
       - dependency-name: "@react-native-async-storage/*"
       - dependency-name: "@react-native/*"
+      # Expo's ESLint config and TypeScript setup support only the current major versions.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
     groups:
       mobile-minor-patch:
         update-types: [minor, patch]

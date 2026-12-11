@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-11
 
+### Apply server library updates and stop incompatible update suggestions — 09:34 UTC
+
+**Summary:** Three server library updates are applied, and the update bot no longer suggests versions the app's toolkit cannot use.
+**Details:** Server: @nestjs/config 12.1.1, @nestjs/cli 12.0.15, typescript-eslint 8.75.0. The newer code checker flagged four places where objects were passed without being created properly (two test setups, one test stub and the order pickup reference); they are rewritten, with no change in behaviour. Dependabot now skips major updates of TypeScript and ESLint in the app, which Expo SDK 58 does not support.
+
 ### Update dependencies and tidy up the update bot — 09:11 UTC
 
 **Summary:** Eight small library updates suggested by the update bot are applied, and the bot will now send fewer, grouped suggestions.
