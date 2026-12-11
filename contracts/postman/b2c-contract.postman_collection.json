@@ -1,0 +1,2075 @@
+{
+  "info": {
+    "name": "B2B ↔ B2C контракт",
+    "description": "Інтеграційні перевірки 5 викликів contracts/b2c-contract.yaml. Запускати всю колекцію зверху вниз. Інструкція — README.md поруч.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-API-Key"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}"
+      },
+      {
+        "key": "in",
+        "value": "header"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Підготовка",
+      "item": [
+        {
+          "name": "Вхід адміністратора",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin.maria\",\n  \"password\": \"{{seedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Вхід касира",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+                  "pm.collectionVariables.set('cashierToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"cashier.olena\",\n  \"password\": \"{{seedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Створити лот: основний (5 шт.)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hour = 3600 * 1000;",
+                  "const at = (ms) => new Date(Date.now() + ms).toISOString();",
+                  "pm.collectionVariables.set('runStartedAt', at(-60 * 1000));",
+                  "pm.collectionVariables.set('pickupFrom', at(-hour));",
+                  "pm.collectionVariables.set('pickupTo', at(3 * hour));",
+                  "pm.collectionVariables.set('purchasedAt', at(0));",
+                  "pm.collectionVariables.set('orderId', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('secondOrderId', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('unknownId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }",
+                  "pm.collectionVariables.set('lotId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman: основний (5 шт.)\",\n  \"base_price_minor\": 5000,\n  \"quantity\": 5,\n  \"pickup_from\": \"{{pickupFrom}}\",\n  \"pickup_to\": \"{{pickupTo}}\",\n  \"allergens\": [\n    \"gluten\",\n    \"milk\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Опублікувати основний лот",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots/{{lotId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots",
+                "{{lotId}}",
+                "publish"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Створити лот: чернетка",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }",
+                  "pm.collectionVariables.set('draftLotId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman: чернетка\",\n  \"base_price_minor\": 5000,\n  \"quantity\": 1,\n  \"pickup_from\": \"{{pickupFrom}}\",\n  \"pickup_to\": \"{{pickupTo}}\",\n  \"allergens\": [\n    \"gluten\",\n    \"milk\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Створити лот: для зняття",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }",
+                  "pm.collectionVariables.set('withdrawnLotId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman: для зняття\",\n  \"base_price_minor\": 5000,\n  \"quantity\": 1,\n  \"pickup_from\": \"{{pickupFrom}}\",\n  \"pickup_to\": \"{{pickupTo}}\",\n  \"allergens\": [\n    \"gluten\",\n    \"milk\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Опублікувати лот для зняття",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots/{{withdrawnLotId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots",
+                "{{withdrawnLotId}}",
+                "publish"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Зняти лот з продажу",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots/{{withdrawnLotId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots",
+                "{{withdrawnLotId}}",
+                "withdraw"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Створити лот: час видачі спливає",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const closes = Date.now() + 5000;",
+                  "pm.collectionVariables.set('expiringAt', closes);",
+                  "pm.collectionVariables.set('expiringTo', new Date(closes).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }",
+                  "pm.collectionVariables.set('expiringLotId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman: час видачі спливає\",\n  \"base_price_minor\": 5000,\n  \"quantity\": 1,\n  \"pickup_from\": \"{{pickupFrom}}\",\n  \"pickup_to\": \"{{expiringTo}}\",\n  \"allergens\": [\n    \"gluten\",\n    \"milk\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Опублікувати лот з коротким часом видачі",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots/{{expiringLotId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots",
+                "{{expiringLotId}}",
+                "publish"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. GET health",
+      "item": [
+        {
+          "name": "200 система працює (без ключа)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі Health з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaHealth'))));",
+                  "pm.test('status = ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. GET lots feed",
+      "item": [
+        {
+          "name": "200 перший запит без параметрів",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі LotsFeedPage з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLotsFeedPage'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 нові лоти після updated_since",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі LotsFeedPage з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLotsFeedPage'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "const body = pm.response.json();",
+                  "const byId = (id) => body.items.find((lot) => lot.id === pm.collectionVariables.get(id));",
+                  "pm.test('опублікований лот є у фіді й активний', () => {",
+                  "  pm.expect(byId('lotId')).to.include({ status: 'active', quantity: 5, base_price_minor: 5000, currency: 'UAH' });",
+                  "});",
+                  "pm.test('чернетки у фіді немає', () => pm.expect(byId('draftLotId')).to.be.undefined);",
+                  "pm.test('знятий лот у фіді зі статусом withdrawn', () => pm.expect(byId('withdrawnLotId').status).to.eql('withdrawn'));",
+                  "pm.collectionVariables.set('serverTime', body.server_time);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed?updated_since={{runStartedAt}}&limit=200",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ],
+              "query": [
+                {
+                  "key": "updated_since",
+                  "value": "{{runStartedAt}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "200"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 перша сторінка (limit=1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі LotsFeedPage з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLotsFeedPage'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('один лот і є next_cursor', () => {",
+                  "  pm.expect(body.items).to.have.lengthOf(1);",
+                  "  pm.expect(body.next_cursor).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('cursor', body.next_cursor);",
+                  "pm.collectionVariables.set('firstPageLotId', body.items[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed?limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 наступна сторінка за cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі LotsFeedPage з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLotsFeedPage'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test('інший лот, ніж на першій сторінці', () => {",
+                  "  pm.expect(pm.response.json().items[0].id).to.not.eql(pm.collectionVariables.get('firstPageLotId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed?limit=1&cursor={{cursor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{cursor}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 неправильна дата updated_since",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed?updated_since=yesterday",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ],
+              "query": [
+                {
+                  "key": "updated_since",
+                  "value": "yesterday"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "401 без ключа",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "401 неправильний ключ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ]
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key"
+                },
+                {
+                  "key": "value",
+                  "value": "wrong-key"
+                },
+                {
+                  "key": "in",
+                  "value": "header"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. GET lot",
+      "item": [
+        {
+          "name": "200 активний лот",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі Lot з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLot'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test(\"status = active, quantity = 5\", () => {",
+                  "  pm.expect(pm.response.json()).to.include({\"status\":\"active\",\"quantity\":5});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/{{lotId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "{{lotId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 lotId не UUID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/not-a-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "not-a-uuid"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "401 без ключа",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/{{lotId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "{{lotId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "404 такого лота немає",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 404', () => pm.response.to.have.status(404));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = LOT_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('LOT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/{{unknownId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "{{unknownId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "404 чернетка не видна B2C",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 404', () => pm.response.to.have.status(404));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = LOT_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('LOT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/{{draftLotId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "{{draftLotId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. POST order",
+      "item": [
+        {
+          "name": "201 покупку підтверджено",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 201', () => pm.response.to.have.status(201));",
+                  "pm.test('відповідає схемі OrderConfirmation з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaOrderConfirmation'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test('залишок після покупки = 3', () => {",
+                  "  pm.expect(pm.response.json()).to.include({ status: 'confirmed', quantity: 2, remaining_quantity: 3 });",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('qr_path веде на QR цього замовлення', () => {",
+                  "  pm.expect(body.qr_path).to.eql('/v1/orders/' + pm.collectionVariables.get('orderId') + '/qr');",
+                  "});",
+                  "pm.collectionVariables.set('confirmationCode', body.confirmation_code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{orderId}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 2,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 повтор того самого замовлення",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі OrderConfirmation з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaOrderConfirmation'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test('залишок після покупки = 3', () => {",
+                  "  pm.expect(pm.response.json()).to.include({ status: 'confirmed', quantity: 2, remaining_quantity: 3 });",
+                  "});",
+                  "pm.test('той самий код підтвердження', () => {",
+                  "  pm.expect(pm.response.json().confirmation_code).to.eql(pm.collectionVariables.get('confirmationCode'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{orderId}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 2,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 повтор не зменшив залишок удруге",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі Lot з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLot'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test(\"status = active, quantity = 3\", () => {",
+                  "  pm.expect(pm.response.json()).to.include({\"status\":\"active\",\"quantity\":3});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/{{lotId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "{{lotId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "409 той самий order_id з іншими даними",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 409', () => pm.response.to.have.status(409));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = ORDER_ID_CONFLICT', () => pm.expect(pm.response.json().code).to.eql('ORDER_ID_CONFLICT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{orderId}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 1,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "409 залишку не вистачає",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 409', () => pm.response.to.have.status(409));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = INSUFFICIENT_QUANTITY', () => pm.expect(pm.response.json().code).to.eql('INSUFFICIENT_QUANTITY'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 10,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "409 лот знято з продажу",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 409', () => pm.response.to.have.status(409));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = LOT_NOT_AVAILABLE', () => pm.expect(pm.response.json().code).to.eql('LOT_NOT_AVAILABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{withdrawnLotId}}\",\n  \"quantity\": 1,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "422 інша валюта",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 422', () => pm.response.to.have.status(422));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = CURRENCY_MISMATCH', () => pm.expect(pm.response.json().code).to.eql('CURRENCY_MISMATCH'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 1,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"EUR\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "422 час видачі минув",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Чекаємо, доки мине час видачі лота з коротким вікном (кілька секунд).",
+                  "const wait = Number(pm.collectionVariables.get('expiringAt')) + 1000 - Date.now();",
+                  "if (wait > 0) { setTimeout(() => {}, wait); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 422', () => pm.response.to.have.status(422));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = PICKUP_WINDOW_CLOSED', () => pm.expect(pm.response.json().code).to.eql('PICKUP_WINDOW_CLOSED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{expiringLotId}}\",\n  \"quantity\": 1,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "404 такого лота немає",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 404', () => pm.response.to.have.status(404));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = LOT_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('LOT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{unknownId}}\",\n  \"quantity\": 1,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 quantity = 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 0,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "401 без ключа",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{$guid}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 1,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "201 викуп решти (3 шт.)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 201', () => pm.response.to.have.status(201));",
+                  "pm.test('відповідає схемі OrderConfirmation з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaOrderConfirmation'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test('залишок після покупки = 0', () => {",
+                  "  pm.expect(pm.response.json()).to.include({ status: 'confirmed', quantity: 3, remaining_quantity: 0 });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{secondOrderId}}\",\n  \"lot_id\": \"{{lotId}}\",\n  \"quantity\": 3,\n  \"unit_price_minor\": 2700,\n  \"currency\": \"UAH\",\n  \"purchased_at\": \"{{purchasedAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 лот розпродано",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі Lot з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLot'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test(\"status = sold_out, quantity = 0\", () => {",
+                  "  pm.expect(pm.response.json()).to.include({\"status\":\"sold_out\",\"quantity\":0});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/{{lotId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "{{lotId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "200 фід повідомляє про sold_out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі LotsFeedPage з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLotsFeedPage'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "pm.test('лот у фіді зі статусом sold_out', () => {",
+                  "  const found = pm.response.json().items.find((item) => item.id === pm.collectionVariables.get('lotId'));",
+                  "  pm.expect(found).to.include({ status: 'sold_out', quantity: 0 });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/lots/feed?updated_since={{serverTime}}&limit=200",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "lots",
+                "feed"
+              ],
+              "query": [
+                {
+                  "key": "updated_since",
+                  "value": "{{serverTime}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "200"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. GET order QR",
+      "item": [
+        {
+          "name": "200 QR до видачі",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі OrderQr з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaOrderQr'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('статус awaiting_pickup, той самий код підтвердження', () => {",
+                  "  pm.expect(body.status).to.eql('awaiting_pickup');",
+                  "  pm.expect(body.confirmation_code).to.eql(pm.collectionVariables.get('confirmationCode'));",
+                  "});",
+                  "pm.test('QR — картинка PNG у base64', () => pm.expect(body.qr_image.data_base64.startsWith('iVBORw0KGgo')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders/{{orderId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "qr"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Касир видає замовлення (дія персоналу)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/redemptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "redemptions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{cashierToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmation_code\": \"{{confirmationCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Не входить у контракт B2C: потрібно, щоб перевірити статус picked_up."
+          },
+          "response": []
+        },
+        {
+          "name": "200 QR після видачі",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('відповідає схемі OrderQr з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaOrderQr'))));",
+                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
+                  "  }",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('статус picked_up, той самий код підтвердження', () => {",
+                  "  pm.expect(body.status).to.eql('picked_up');",
+                  "  pm.expect(body.confirmation_code).to.eql(pm.collectionVariables.get('confirmationCode'));",
+                  "});",
+                  "pm.test('QR — картинка PNG у base64', () => pm.expect(body.qr_image.data_base64.startsWith('iVBORw0KGgo')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders/{{orderId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "qr"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 orderId не UUID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders/not-a-uuid/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders",
+                "not-a-uuid",
+                "qr"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "401 без ключа",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders/{{orderId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "qr"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "404 замовлення не підтверджувалось",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 404', () => pm.response.to.have.status(404));",
+                  "pm.test('відповідає схемі Error з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaError'))));",
+                  "pm.test('code = ORDER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/orders/{{unknownId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "orders",
+                "{{unknownId}}",
+                "qr"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Прибирання",
+      "item": [
+        {
+          "name": "Зняти лот з коротким часом видачі",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/venue/lots/{{expiringLotId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "venue",
+                "lots",
+                "{{expiringLotId}}",
+                "withdraw"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "schemaHealth",
+      "value": "{\"type\":\"object\",\"required\":[\"status\",\"version\",\"time\"],\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"ok\",\"degraded\"]},\"version\":{\"type\":\"string\"},\"time\":{\"type\":\"string\"}}}"
+    },
+    {
+      "key": "schemaLot",
+      "value": "{\"type\":\"object\",\"required\":[\"id\",\"venue\",\"name\",\"base_price_minor\",\"currency\",\"quantity\",\"pickup_from\",\"pickup_to\",\"allergens\",\"is_bundle\",\"status\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\"},\"venue\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"address\",\"location\"],\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\",\"maxLength\":200},\"address\":{\"type\":\"string\",\"maxLength\":300},\"location\":{\"type\":\"object\",\"required\":[\"lat\",\"lng\"],\"properties\":{\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lng\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}}}}},\"name\":{\"type\":\"string\",\"maxLength\":200},\"description\":{\"type\":[\"string\",\"null\"],\"maxLength\":1000},\"category\":{\"type\":[\"string\",\"null\"],\"maxLength\":100},\"base_price_minor\":{\"type\":\"integer\",\"minimum\":1},\"currency\":{\"type\":\"string\",\"enum\":[\"UAH\"]},\"quantity\":{\"type\":\"integer\",\"minimum\":0},\"pickup_from\":{\"type\":\"string\"},\"pickup_to\":{\"type\":\"string\"},\"allergens\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"photo_url\":{\"type\":[\"string\",\"null\"]},\"is_bundle\":{\"type\":\"boolean\"},\"bundle_items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"name\",\"quantity\"],\"properties\":{\"name\":{\"type\":\"string\",\"maxLength\":200},\"quantity\":{\"type\":\"integer\",\"minimum\":1}}}},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"sold_out\",\"withdrawn\"]},\"updated_at\":{\"type\":\"string\"}}}"
+    },
+    {
+      "key": "schemaLotsFeedPage",
+      "value": "{\"type\":\"object\",\"required\":[\"items\",\"next_cursor\",\"server_time\"],\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"id\",\"venue\",\"name\",\"base_price_minor\",\"currency\",\"quantity\",\"pickup_from\",\"pickup_to\",\"allergens\",\"is_bundle\",\"status\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\"},\"venue\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"address\",\"location\"],\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\",\"maxLength\":200},\"address\":{\"type\":\"string\",\"maxLength\":300},\"location\":{\"type\":\"object\",\"required\":[\"lat\",\"lng\"],\"properties\":{\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lng\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}}}}},\"name\":{\"type\":\"string\",\"maxLength\":200},\"description\":{\"type\":[\"string\",\"null\"],\"maxLength\":1000},\"category\":{\"type\":[\"string\",\"null\"],\"maxLength\":100},\"base_price_minor\":{\"type\":\"integer\",\"minimum\":1},\"currency\":{\"type\":\"string\",\"enum\":[\"UAH\"]},\"quantity\":{\"type\":\"integer\",\"minimum\":0},\"pickup_from\":{\"type\":\"string\"},\"pickup_to\":{\"type\":\"string\"},\"allergens\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"photo_url\":{\"type\":[\"string\",\"null\"]},\"is_bundle\":{\"type\":\"boolean\"},\"bundle_items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"name\",\"quantity\"],\"properties\":{\"name\":{\"type\":\"string\",\"maxLength\":200},\"quantity\":{\"type\":\"integer\",\"minimum\":1}}}},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"sold_out\",\"withdrawn\"]},\"updated_at\":{\"type\":\"string\"}}}},\"next_cursor\":{\"type\":[\"string\",\"null\"]},\"server_time\":{\"type\":\"string\"}}}"
+    },
+    {
+      "key": "schemaOrderConfirmation",
+      "value": "{\"type\":\"object\",\"required\":[\"order_id\",\"lot_id\",\"quantity\",\"status\",\"confirmation_code\",\"remaining_quantity\",\"qr_path\"],\"properties\":{\"order_id\":{\"type\":\"string\"},\"lot_id\":{\"type\":\"string\"},\"quantity\":{\"type\":\"integer\",\"minimum\":1},\"status\":{\"type\":\"string\",\"enum\":[\"confirmed\"]},\"confirmation_code\":{\"type\":\"string\"},\"remaining_quantity\":{\"type\":\"integer\",\"minimum\":0},\"qr_path\":{\"type\":\"string\"}}}"
+    },
+    {
+      "key": "schemaOrderQr",
+      "value": "{\"type\":\"object\",\"required\":[\"order_id\",\"confirmation_code\",\"status\",\"qr_image\",\"pickup_from\",\"pickup_to\",\"venue\"],\"properties\":{\"order_id\":{\"type\":\"string\"},\"confirmation_code\":{\"type\":\"string\"},\"status\":{\"type\":\"string\",\"enum\":[\"awaiting_pickup\",\"picked_up\"]},\"qr_image\":{\"type\":\"object\",\"required\":[\"mime_type\",\"data_base64\"],\"properties\":{\"mime_type\":{\"type\":\"string\",\"enum\":[\"image/png\"]},\"data_base64\":{\"type\":\"string\"}}},\"pickup_from\":{\"type\":\"string\"},\"pickup_to\":{\"type\":\"string\"},\"venue\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"address\",\"location\"],\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\",\"maxLength\":200},\"address\":{\"type\":\"string\",\"maxLength\":300},\"location\":{\"type\":\"object\",\"required\":[\"lat\",\"lng\"],\"properties\":{\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lng\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}}}}}}}"
+    },
+    {
+      "key": "schemaError",
+      "value": "{\"type\":\"object\",\"required\":[\"code\",\"message\"],\"properties\":{\"code\":{\"type\":\"string\",\"enum\":[\"VALIDATION_ERROR\",\"UNAUTHORIZED\",\"LOT_NOT_FOUND\",\"ORDER_NOT_FOUND\",\"INSUFFICIENT_QUANTITY\",\"LOT_NOT_AVAILABLE\",\"ORDER_ID_CONFLICT\",\"CURRENCY_MISMATCH\",\"PICKUP_WINDOW_CLOSED\",\"RATE_LIMITED\",\"INTERNAL_ERROR\"]},\"message\":{\"type\":\"string\"},\"details\":{\"type\":\"object\"}}}"
+    }
+  ]
+}
