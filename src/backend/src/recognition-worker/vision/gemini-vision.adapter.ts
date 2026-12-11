@@ -88,6 +88,11 @@ function normaliseBox(box: unknown): unknown {
   };
 }
 
+/**
+ * Gemini answers with the schema object `{ items: [...] }`; the validator takes the plain item list.
+ * Boxes move from the 0-1000 scale to 0-1, and an absent box becomes null (the schema leaves it optional).
+ * Anything else passes through unchanged so the validator reports SCHEMA_INVALID.
+ */
 function normaliseRaw(text: string | undefined): unknown {
   if (text === undefined) return undefined;
   let parsed: unknown;
@@ -99,15 +104,11 @@ function normaliseRaw(text: string | undefined): unknown {
   if (parsed === null || typeof parsed !== 'object' || !Array.isArray((parsed as { items?: unknown }).items)) {
     return parsed;
   }
-  const items = (parsed as { items: unknown[] }).items.map((item) =>
-    item !== null && typeof item === 'object' && 'box' in item
-      ? {
-          ...(item as Record<string, unknown>),
-          box: normaliseBox(item.box),
-        }
+  return (parsed as { items: unknown[] }).items.map((item) =>
+    item !== null && typeof item === 'object' && !Array.isArray(item)
+      ? { ...(item as Record<string, unknown>), box: normaliseBox((item as { box?: unknown }).box ?? null) }
       : item,
   );
-  return { ...parsed, items };
 }
 
 function isDailyQuota(error: ApiError): boolean {

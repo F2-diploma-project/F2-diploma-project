@@ -1,5 +1,6 @@
 import { ApiError, ThinkingLevel } from '@google/genai';
 import { GeminiVisionAdapter, type GeminiClientLike } from './gemini-vision.adapter';
+import { VisionResponseValidator } from '../../recognition/domain/vision-response.validator';
 import { VisionDailyQuotaError, VisionRejectedError, VisionTransientError } from './vision.port';
 
 type GenerateParams = Parameters<GeminiClientLike['models']['generateContent']>[0];
@@ -104,7 +105,7 @@ describe('GeminiVisionAdapter box normalisation', () => {
       }),
     );
     const result = await new GeminiVisionAdapter(client).recognize(input);
-    return (result.raw as { items: { box: unknown }[] }).items[0]?.box;
+    return (result.raw as { box: unknown }[])[0]?.box;
   };
 
   it('converts the 0-1000 scale to 0-1', async () => {
@@ -137,6 +138,28 @@ describe('GeminiVisionAdapter box normalisation', () => {
 
   it('keeps a null box null', async () => {
     expect(await run(null)).toBeNull();
+  });
+
+  it('turns a missing box into null', async () => {
+    const { client } = clientReturning(JSON.stringify({ items: [{ name: 'Круасан', quantity: 1, confidence: 0.9 }] }));
+    const result = await new GeminiVisionAdapter(client).recognize(input);
+    expect(result.raw).toEqual([{ name: 'Круасан', quantity: 1, confidence: 0.9, box: null }]);
+  });
+
+  it('hands the validator a plain item list it accepts (live Gemini shape)', async () => {
+    // Shape seen from gemini-3.5-flash-lite on 2026-12-11: an object with items, box on a 0-1000 scale or absent.
+    const { client } = clientReturning(
+      JSON.stringify({
+        items: [
+          { name: 'Круасан', quantity: 1, confidence: 0.95, box: { x: 120, y: 300, width: 350, height: 280 } },
+          { name: 'Кава', quantity: 1, confidence: 0.9 },
+        ],
+      }),
+    );
+    const result = await new GeminiVisionAdapter(client).recognize(input);
+    expect(Array.isArray(result.raw)).toBe(true);
+    const validation = new VisionResponseValidator().validate(result.raw);
+    expect(validation.ok).toBe(true);
   });
 
   it('passes unparseable output through as raw text for the validator', async () => {
