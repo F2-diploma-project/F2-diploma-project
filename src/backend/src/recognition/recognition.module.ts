@@ -3,18 +3,21 @@ import { ConfigService } from '@nestjs/config';
 import { ThrottlingStorageModule } from '../throttling/throttling-storage.module';
 import { Env } from '../config/env';
 import { DatabaseModule } from '../database/database.module';
+import { LotsModule } from '../lots/lots.module';
+import { LotsService } from '../lots/lots.service';
 import type { ImageStoragePort } from './image-storage.port';
 import { RecognitionQueue } from './recognition.queue';
 import { RecognitionService } from './recognition.service';
-import { IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
+import { DRAFT_LOT_WRITER, IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
 import { S3ImageStorage } from './s3-image-storage';
 import { VenueRecognitionController } from './venue-recognition.controller';
 
 @Module({
-  imports: [DatabaseModule, ThrottlingStorageModule],
+  imports: [DatabaseModule, ThrottlingStorageModule, LotsModule],
   controllers: [VenueRecognitionController],
   providers: [
     RecognitionService,
+    { provide: DRAFT_LOT_WRITER, useExisting: LotsService },
     {
       provide: IMAGE_STORAGE,
       inject: [ConfigService],

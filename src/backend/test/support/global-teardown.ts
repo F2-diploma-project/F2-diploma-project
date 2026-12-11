@@ -34,6 +34,7 @@ const IMPLEMENTED_OPERATIONS = [
   'openapi GET /v1/venue/me/today',
   'openapi POST /v1/venue/recognition-jobs',
   'openapi GET /v1/venue/recognition-jobs/{jobId}',
+  'openapi POST /v1/venue/recognition-jobs/{jobId}/items/{itemId}/review',
   'openapi GET /v1/health',
   'openapi GET /v1/lots/feed',
   'openapi GET /v1/lots/{lotId}',

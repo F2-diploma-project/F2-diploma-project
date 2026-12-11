@@ -1,3 +1,4 @@
+import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 import type { ItemBox, RecognitionItemRecord, RecognitionJobRecord } from './recognition.repository';
 
 export interface RecognitionJobAcceptedResponse {
@@ -27,7 +28,7 @@ export interface RecognitionJobResponse {
   finished_at: string | null;
 }
 
-function toItemResponse(item: RecognitionItemRecord): RecognitionItemResponse {
+export function toItemResponse(item: RecognitionItemRecord): RecognitionItemResponse {
   return {
     id: item.id,
     position: item.position,
@@ -51,4 +52,30 @@ export function toJobResponse(job: RecognitionJobRecord): RecognitionJobResponse
     created_at: job.createdAt.toISOString(),
     finished_at: job.finishedAt?.toISOString() ?? null,
   };
+}
+
+export const REVIEW_DECISIONS = ['accept', 'reject'] as const;
+export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
+
+/** Body of `POST .../items/{itemId}/review`; the corrections are for `accept` only (checked in the service). */
+export class ReviewRequest {
+  @IsIn(REVIEW_DECISIONS)
+  decision!: ReviewDecision;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 200)
+  @Matches(/\S/, { message: 'name must not be blank' })
+  name?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  quantity?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  base_price_minor?: number;
 }

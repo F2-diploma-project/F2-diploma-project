@@ -29,6 +29,7 @@ export type ErrorCode =
   | 'SERVICE_UNAVAILABLE'
   | 'INVALID_IMAGE'
   | 'IMAGE_TOO_LARGE'
+  | 'ITEM_ALREADY_REVIEWED'
   | 'INTERNAL_ERROR';
 
 export interface ErrorBody {
@@ -70,6 +71,13 @@ export class ApiError extends HttpException {
 
   static notFound(): ApiError {
     return new ApiError(HttpStatus.NOT_FOUND, { code: 'NOT_FOUND', message: 'Resource not found.' });
+  }
+
+  static itemAlreadyReviewed(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'ITEM_ALREADY_REVIEWED',
+      message: 'Item is not in pending_review state.',
+    });
   }
 
   static invalidImage(): ApiError {

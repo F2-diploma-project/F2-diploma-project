@@ -182,6 +182,43 @@ export const recognitionRepository = {
     return load(client, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
   },
 
+  /** Locks a job of this venue; null for a missing job and for a job of another venue alike. */
+  lockJobInVenue(client: PoolClient, venueId: string, jobId: string): Promise<RecognitionJobRecord | null> {
+    return load(client, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1 AND venue_id = $2 FOR UPDATE`, [jobId, venueId]);
+  },
+
+  /** The last guarantee against a double decision: only a still pending item changes. False when it did not. */
+  async decideItem(
+    client: PoolClient,
+    itemId: string,
+    decision: { reviewStatus: 'accepted' | 'rejected'; name: string; quantity: number; lotId: string | null },
+  ): Promise<boolean> {
+    const result = await client.query(
+      `UPDATE recognition_items SET review_status = $2, name = $3, quantity = $4, lot_id = $5
+       WHERE id = $1 AND review_status = 'pending_review'`,
+      [itemId, decision.reviewStatus, decision.name, decision.quantity, decision.lotId],
+    );
+    return result.rowCount === 1;
+  },
+
+  async countPending(client: PoolClient, jobId: string): Promise<number> {
+    const result = await client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM recognition_items WHERE job_id = $1 AND review_status = 'pending_review'`,
+      [jobId],
+    );
+    return Number(result.rows[0]?.n);
+  },
+
+  async findItem(client: PoolClient, itemId: string): Promise<RecognitionItemRecord | null> {
+    const result = await client.query<ItemRow>(
+      `SELECT id, job_id, venue_id, position, name, quantity, confidence, review_status, box, menu_item_id, lot_id
+       FROM recognition_items WHERE id = $1`,
+      [itemId],
+    );
+    const row = result.rows[0];
+    return row ? toItem(row) : null;
+  },
+
   /** The Worker picked the job up: one more attempt is counted. */
   async markProcessing(db: Db, jobId: string): Promise<void> {
     await db.query(

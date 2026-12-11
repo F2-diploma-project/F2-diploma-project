@@ -3,12 +3,17 @@ import { Pool } from 'pg';
 import { ApiError } from '../common/api-error';
 import { describeError } from '../common/describe-error';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
+import { catalogRepository } from '../catalog/catalog.repository';
 import { PG_POOL } from '../database/database.module';
-import { IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
+import { withTransaction } from '../database/transaction';
+import { draftPrice, pickupWindow } from './domain/draft-defaults';
+import type { DraftLotWriter } from './draft-lot-writer.port';
+import type { ReviewRequest } from './recognition.dto';
+import { DRAFT_LOT_WRITER, IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
 import { type ImageStoragePort, imageKey } from './image-storage.port';
 import { detectImageType } from './image-signature';
 import type { RecognitionQueue } from './recognition.queue';
-import { RecognitionJobRecord, recognitionRepository } from './recognition.repository';
+import { RecognitionItemRecord, RecognitionJobRecord, recognitionRepository } from './recognition.repository';
 
 /** FR-13b: 10 photos a minute per employee; only accepted uploads count. */
 const PHOTOS_LIMIT = 10;
@@ -25,6 +30,7 @@ export class RecognitionService {
     @Inject(IMAGE_STORAGE) private readonly storage: ImageStoragePort,
     @Inject(RECOGNITION_QUEUE) private readonly queue: RecognitionQueue,
     private readonly limiter: RedisThrottlerStorage,
+    @Inject(DRAFT_LOT_WRITER) private readonly lots: DraftLotWriter,
   ) {}
 
   /** Order of EF-01C: job id, then the photo, then the job row, then the queue. */
@@ -72,5 +78,82 @@ export class RecognitionService {
       throw ApiError.notFound();
     }
     return job;
+  }
+
+  /**
+   * One decision on an uncertain item. Lock order: job, then menu item and lot (inside createDraft).
+   * The job lock serialises decisions of one job, so the last two parallel decisions cannot both miss the completion.
+   */
+  async reviewItem(
+    userId: string,
+    venueId: string,
+    jobId: string,
+    itemId: string,
+    body: ReviewRequest,
+  ): Promise<RecognitionItemRecord> {
+    return withTransaction(this.pool, async (client) => {
+      const job = await recognitionRepository.lockJobInVenue(client, venueId, jobId);
+      const item = job?.items.find((candidate) => candidate.id === itemId);
+      if (!job || !item) throw ApiError.notFound();
+      if (item.reviewStatus !== 'pending_review') throw ApiError.itemAlreadyReviewed();
+
+      let decided: { reviewStatus: 'accepted' | 'rejected'; name: string; quantity: number; lotId: string | null };
+      if (body.decision === 'reject') {
+        const extras = (['name', 'quantity', 'base_price_minor'] as const).filter((field) => body[field] !== undefined);
+        if (extras.length > 0) {
+          throw ApiError.validation(extras.map((field) => ({ field, issue: `${field} is allowed only for accept` })));
+        }
+        decided = { reviewStatus: 'rejected', name: item.name, quantity: item.quantity, lotId: null };
+      } else {
+        const menuItem =
+          item.menuItemId === null ? null : await catalogRepository.findItem(client, venueId, item.menuItemId, true);
+        let price: number;
+        if (menuItem) {
+          price = body.base_price_minor ?? draftPrice(menuItem.basePriceMinor);
+          if (price > menuItem.basePriceMinor) {
+            throw ApiError.validation([
+              { field: 'base_price_minor', issue: `must not exceed the menu price ${String(menuItem.basePriceMinor)}` },
+            ]);
+          }
+        } else {
+          if (body.base_price_minor === undefined) {
+            throw ApiError.validation([{ field: 'base_price_minor', issue: 'is required for an item that is not on the menu' }]);
+          }
+          price = body.base_price_minor;
+        }
+        const name = body.name ?? menuItem?.name ?? item.name;
+        const quantity = body.quantity ?? item.quantity;
+        const timezone = await recognitionRepository.venueTimezone(client, venueId);
+        const window = pickupWindow(job.createdAt, timezone);
+        const lotId = await this.lots.createDraft(
+          client,
+          venueId,
+          {
+            menuItemId: menuItem?.id ?? null,
+            name,
+            description: null,
+            basePriceMinor: price,
+            quantity,
+            pickupFrom: window.startsAt,
+            pickupTo: window.endsAt,
+            allergens: menuItem?.allergens ?? [],
+            bundleItems: [],
+          },
+          userId,
+        );
+        decided = { reviewStatus: 'accepted', name, quantity, lotId };
+      }
+
+      if (!(await recognitionRepository.decideItem(client, itemId, decided))) throw ApiError.itemAlreadyReviewed();
+      if (job.status === 'needs_review' && (await recognitionRepository.countPending(client, jobId)) === 0) {
+        await recognitionRepository.finish(client, jobId, 'completed');
+      }
+      const updated = await recognitionRepository.findItem(client, itemId);
+      if (!updated) throw ApiError.notFound();
+      this.logger.log(
+        JSON.stringify({ event: 'recognition.item_reviewed', job_id: jobId, item_id: itemId, decision: body.decision }),
+      );
+      return updated;
+    });
   }
 }

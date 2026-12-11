@@ -1,5 +1,6 @@
 import {
   CallHandler,
+  Body,
   Controller,
   ExecutionContext,
   Get,
@@ -22,10 +23,21 @@ import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
 import type { HttpResponse } from '../common/http-types';
-import { RecognitionJobAcceptedResponse, RecognitionJobResponse, toJobResponse } from './recognition.dto';
+import {
+  RecognitionItemResponse,
+  RecognitionJobAcceptedResponse,
+  RecognitionJobResponse,
+  ReviewRequest,
+  toItemResponse,
+  toJobResponse,
+} from './recognition.dto';
 import { RecognitionService } from './recognition.service';
 
 export const MAX_IMAGE_BYTES = 10_485_760;
+
+export const itemIdPipe = new ParseUUIDPipe({
+  exceptionFactory: () => ApiError.validation([{ field: 'itemId', issue: 'must be a UUID' }]),
+});
 
 export const jobIdPipe = new ParseUUIDPipe({
   exceptionFactory: () => ApiError.validation([{ field: 'jobId', issue: 'must be a UUID' }]),
@@ -82,5 +94,16 @@ export class VenueRecognitionController {
     @Param('jobId', jobIdPipe) jobId: string,
   ): Promise<RecognitionJobResponse> {
     return toJobResponse(await this.recognition.getJob(user.venueId, jobId));
+  }
+
+  @Post(':jobId/items/:itemId/review')
+  @HttpCode(HttpStatus.OK)
+  async review(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('jobId', jobIdPipe) jobId: string,
+    @Param('itemId', itemIdPipe) itemId: string,
+    @Body() body: ReviewRequest,
+  ): Promise<RecognitionItemResponse> {
+    return toItemResponse(await this.recognition.reviewItem(user.userId, user.venueId, jobId, itemId, body));
   }
 }
