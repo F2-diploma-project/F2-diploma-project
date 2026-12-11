@@ -1,0 +1,3 @@
+# Maestro: сценарії, що «проклікують» застосунок на тестових даних (заглушка, EXPO_PUBLIC_DATA_SOURCE=mock).
+flows:
+  - "*.yaml"

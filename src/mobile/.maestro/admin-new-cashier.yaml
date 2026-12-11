@@ -1,0 +1,15 @@
+# Адміністратор: вхід → «Ще» → «Персонал» → «Додати касира» → форма «Новий касир».
+appId: host.exp.Exponent
+name: Адміністратор відкриває форму нового касира
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: admin.maria
+- extendedWaitUntil:
+    visible: "Ще"
+    timeout: 20000
+- tapOn: "Ще"
+- tapOn: "Персонал"
+- tapOn: "Додати касира"
+- assertVisible: "Новий касир"

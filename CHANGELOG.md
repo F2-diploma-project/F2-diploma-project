@@ -9,6 +9,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** Buttons with an icon now have a small space between the icon and the text.
 **Details:** Shared button component: the label offset now accounts for the icon, so every button with an icon (for example «Ввести код вручну») has an 8 pt gap, as in Material 3 and the design system. Buttons without an icon are unchanged.
 
+### Add automatic safety checks on every pull request — 17:08 UTC
+
+**Summary:** Every pull request is now checked automatically: the server and the app must match the API description, test coverage cannot drop, and risky dependencies are flagged.
+**Details:** Server tests validate every response against the API description and the agreement with the marketplace team; app test data is checked against the same description. CI fails if test coverage falls more than 2% below today's level or if a dependency has a known serious vulnerability; Dependabot suggests updates weekly. Two Maestro click-through scenarios (cashier hands out an order, admin opens "New cashier") run on the simulator.
+**Technical details:** Test and CI only: two dev-only test libraries, coverage thresholds and an audit step in both CI pipelines, the mobile pipeline now runs on every PR. Security patch update of the server framework (minor version) and lockfile fixes. One missing 400 response added to the API description. No database or deployment changes.
+
 ### Make buttons and fields look the same across the staff app — 16:28 UTC
 
 **Summary:** All buttons and input fields in the staff app now look and behave the same, and Maria's eight design remarks are fixed.

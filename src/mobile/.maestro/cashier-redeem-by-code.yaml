@@ -1,0 +1,22 @@
+# Касир: вхід → «Лоти» → «Видача» → «Ввести код вручну» → K7Q4M2 → «Видати замовлення» → «Видано».
+appId: host.exp.Exponent
+name: Касир видає замовлення за кодом
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: cashier.olena
+- extendedWaitUntil:
+    visible: "Лоти"
+    timeout: 20000
+- tapOn: "Видача"
+- tapOn: "Ввести код вручну"
+- tapOn: "Код замовлення"
+- inputText: "K7Q4M2"
+- extendedWaitUntil:
+    visible: "Видати замовлення"
+    timeout: 10000
+- tapOn: "Видати замовлення"
+- extendedWaitUntil:
+    visible: "Видано"
+    timeout: 10000

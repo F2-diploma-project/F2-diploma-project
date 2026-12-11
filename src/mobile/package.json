@@ -28,11 +28,13 @@
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
+    "@types/js-yaml": "4.0.9",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.14",
+    "js-yaml": "4.3.3",
     "test-renderer": "^1.3.1",
     "typescript": "~6.0.3"
   },
@@ -55,6 +57,19 @@
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
-    ]
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.{ts,tsx}",
+      "!src/**/__tests__/**",
+      "!src/**/__fixtures__/**"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 89,
+        "branches": 82,
+        "functions": 85,
+        "lines": 91
+      }
+    }
   }
 }
