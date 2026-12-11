@@ -19,7 +19,10 @@ export interface CreateCashierRequest {
 /** `PATCH /v1/venue/staff/{staffId}`: хоч одне поле. */
 export type StaffPatch = { is_active?: boolean; display_name?: string };
 
-export type StaffErrorCode = 'LOGIN_TAKEN' | 'VALIDATION' | 'NOT_FOUND' | 'NETWORK';
+export type StaffErrorCode = 'LOGIN_TAKEN' | 'VALIDATION' | 'NOT_FOUND' | 'FORBIDDEN' | 'NETWORK';
+
+/** Текст для 403: повтор не допоможе, потрібен інший обліковий запис. */
+export const FORBIDDEN_TEXT = 'Немає доступу до цієї дії. Увійдіть під іншим обліковим записом.';
 
 export class StaffError extends Error {
   constructor(public readonly code: StaffErrorCode) {

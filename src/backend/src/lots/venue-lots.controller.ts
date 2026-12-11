@@ -69,4 +69,13 @@ export class VenueLotsController {
   ): Promise<VenueLotResponse> {
     return toVenueLotResponse(await this.lots.withdraw(user.userId, user.venueId, lotId));
   }
+
+  @Post(':lotId/unpublish')
+  @HttpCode(HttpStatus.OK)
+  async unpublish(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('lotId', lotIdPipe) lotId: string,
+  ): Promise<VenueLotResponse> {
+    return toVenueLotResponse(await this.lots.unpublish(user.userId, user.venueId, lotId));
+  }
 }

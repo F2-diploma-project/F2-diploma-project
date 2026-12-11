@@ -1,6 +1,7 @@
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { ThemeProvider } from '../../../theme';
 import { createMockBackend } from '../../../data/mockStore';
+import { LotError } from '../../../data/types';
 import { DraftLotScreen } from '../DraftLotScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
@@ -70,6 +71,17 @@ describe('Чернетка лота', () => {
     await backend.lots.update('lot-syrnyk', { version: 1, quantity: 5 });
     await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     expect(await screen.findByText(/Лот щойно змінив інший працівник/)).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['VALIDATION' as const, 'Сервер не прийняв дані лота. Перевірте ціну, кількість і час видачі.'],
+    ['FORBIDDEN' as const, 'Немає доступу до цієї дії. Увійдіть під іншим обліковим записом.'],
+  ])('%s — пояснення без «перевірте звʼязок»', async (code, text) => {
+    const { user, backend } = await setup();
+    jest.spyOn(backend.lots, 'update').mockRejectedValueOnce(new LotError(code));
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    expect(await screen.findByText(text)).toBeOnTheScreen();
+    expect(screen.queryByText(/Перевірте звʼязок/)).toBeNull();
   });
 
 });

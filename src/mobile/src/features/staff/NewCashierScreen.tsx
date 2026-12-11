@@ -4,7 +4,7 @@ import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, TextField, TopBar } from '../../components/ui';
-import { PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
+import { FORBIDDEN_TEXT, PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 
 /** «Новий касир» (Figma «17–18»): ім'я, логін і тимчасовий пароль (`POST /v1/venue/staff`). */
@@ -32,6 +32,7 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
       onCreated(await service.create({ display_name: form.display_name.trim(), login: form.login.trim(), password: form.password }));
     } catch (e) {
       if (e instanceof StaffError && e.code === 'LOGIN_TAKEN') setTaken(form.login.trim());
+      else if (e instanceof StaffError && e.code === 'FORBIDDEN') setProblem(FORBIDDEN_TEXT);
       else setProblem('Не вдалося створити обліковий запис. Перевірте звʼязок і спробуйте ще раз.');
     } finally {
       setBusy(false);

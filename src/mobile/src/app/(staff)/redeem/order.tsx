@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { backend } from '../../../data/mockStore';
+import { pickupService } from '../../../data/services';
 import { OrderScreen } from '../../../features/pickup/OrderScreen';
 import { pickupSession } from '../../../features/pickup/session';
 
@@ -10,7 +10,7 @@ export default function RedeemOrder() {
   if (!pickupRef) return <Redirect href="/pickup" />;
   return (
     <OrderScreen
-      service={backend.pickup}
+      service={pickupService}
       pickupRef={pickupRef}
       onIssued={(r) => {
         pickupSession.setRedemption(r);

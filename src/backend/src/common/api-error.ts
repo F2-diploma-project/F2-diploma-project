@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'LOGIN_TAKEN'
   | 'VERSION_CONFLICT'
   | 'INVALID_STATE_TRANSITION'
+  | 'LOT_HAS_ORDERS'
   | 'LOT_NOT_FOUND'
   | 'ORDER_NOT_FOUND'
   | 'INSUFFICIENT_QUANTITY'
@@ -118,6 +119,13 @@ export class ApiError extends HttpException {
           ? `Lot in status ${current} cannot be modified.`
           : `Transition from status ${current} to ${to} is not allowed.`,
       details: { current },
+    });
+  }
+
+  static lotHasOrders(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'LOT_HAS_ORDERS',
+      message: 'Lot already has orders and can only be withdrawn.',
     });
   }
 

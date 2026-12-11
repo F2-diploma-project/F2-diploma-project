@@ -217,6 +217,12 @@ export const lotsRepository = {
     return row ? toRecord(row) : null;
   },
 
+  /** Whether the B2C module has confirmed at least one order for the lot. */
+  async hasOrders(db: Db, lotId: string): Promise<boolean> {
+    const result = await db.query<{ exists: boolean }>('SELECT EXISTS (SELECT 1 FROM orders WHERE lot_id = $1) AS exists', [lotId]);
+    return result.rows[0]?.exists ?? false;
+  },
+
   /** Any venue's lot, locked until the end of the transaction (a purchase by the B2C module). */
   async findForOrder(client: PoolClient, lotId: string): Promise<LotRecord | null> {
     const result = await client.query<LotRow>(SELECT_FOR_ORDER, [lotId]);
