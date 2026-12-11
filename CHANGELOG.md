@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-11
 
+### Update dependencies and tidy up the update bot — 09:11 UTC
+
+**Summary:** Eight small library updates suggested by the update bot are applied, and the bot will now send fewer, grouped suggestions.
+**Details:** Server: eslint, ioredis, ts-jest, supertest (patch/minor). App: react-native 0.88.2 and jest-expo 58.0.16 (the versions Expo SDK 58 expects), Testing Library 14.1.1. CI: markdownlint action 25.1.0. Dependabot now groups minor and patch updates into one PR per folder and skips packages pinned by Expo (react, react-native, expo-*, async-storage), which must be updated through Expo.
+
 ### Make Maestro click-through scenarios pass on the simulator — 09:08 UTC
 
 **Summary:** The two automatic click-through checks of the app (cashier hands out an order, admin opens “New cashier”) now actually run and pass.
