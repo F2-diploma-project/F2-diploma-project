@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-11
 
+### Show the menu category of lots in the marketplace feed — 15:06 UTC
+
+**Summary:** Lots made from a menu dish now tell the customer app which category they belong to, such as "Pastry".
+**Details:** The marketplace feed and single-lot view now fill the category field with the name of the menu item's category. Bundles and lots not linked to a menu item keep an empty category, as the contract with the customer app allows. Renaming a category does not by itself resend already published lots.
+
 ### Add Postman checks for the marketplace contract — 14:52 UTC
 
 **Summary:** One click now checks that the customer-side system can talk to ours exactly as agreed.
