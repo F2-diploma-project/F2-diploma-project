@@ -11,5 +11,9 @@ appId: host.exp.Exponent
 - inputText: ${LOGIN}
 - tapOn: "Пароль"
 - inputText: "correct-horse-battery"
-- hideKeyboard
-- tapOn: "Увійти"
+# Return у полі пароля натискає «Увійти» (клавіатуру в Expo Go не сховати командою hideKeyboard).
+- pressKey: Enter
+# Системне вікно iOS «Save Password?» (з'являється не завжди) — закрити, щоб не заступало застосунок.
+- tapOn:
+    text: "Not Now"
+    optional: true

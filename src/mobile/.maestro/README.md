@@ -7,8 +7,8 @@
 
 Запуск (з `src/mobile/`):
 
-1. Один раз: встановити Java 17+ і Maestro — `curl -fsSL "https://get.maestro.mobile.dev" | bash`.
+1. Один раз: Java 17 (`brew install openjdk@17`, потім `sudo ln -sfn /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-17.jdk`) і Maestro (`curl -fsSL "https://get.maestro.mobile.dev" | bash`), новий термінал.
 2. `npx expo start --ios` — застосунок у симуляторі (режим заглушки, без `src/mobile/.env` з `api`).
-3. В іншому вікні терміналу: `maestro test .maestro/`.
+3. В іншому вікні терміналу: `maestro test .maestro/` — очікуваний результат `2/2 Flows Passed`.
 
 У CI не запускається: потрібен macOS-раннер із симулятором.
