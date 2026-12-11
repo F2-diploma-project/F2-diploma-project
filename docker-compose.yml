@@ -33,7 +33,8 @@ services:
       MINIO_ROOT_USER: b2b-minio
       MINIO_ROOT_PASSWORD: b2b-minio-secret
     ports:
-      - "${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio-data:/data
     healthcheck:
