@@ -55,7 +55,7 @@ describe('Recognition: photo -> Worker -> draft lot -> GET (tracer)', () => {
     fake = new FakeVisionAdapter(steps);
   };
   const croissantReply = (): FakeVisionStep => ({
-    raw: { items: [{ name: 'Круасан', quantity: 3, confidence: 0.9 }] },
+    raw: [{ name: 'Круасан', quantity: 3, confidence: 0.9, box: null }],
   });
 
   beforeAll(async () => {
@@ -140,7 +140,7 @@ describe('Recognition: photo -> Worker -> draft lot -> GET (tracer)', () => {
       name: 'Круасан',
       quantity: 3,
       status: 'draft',
-      base_price_minor: MENU_PRICE,
+      base_price_minor: MENU_PRICE / 2,
       menu_item_id: menuItemId,
     });
   });

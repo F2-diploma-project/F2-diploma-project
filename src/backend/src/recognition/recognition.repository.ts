@@ -4,6 +4,8 @@ type Db = Pool | PoolClient;
 
 export const JOB_STATUSES = ['queued', 'processing', 'completed', 'failed', 'needs_review'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
+/** The error codes this slice writes; the rest of the enum belongs to the retry slice. */
+export type JobErrorCode = 'SCHEMA_INVALID' | 'EMPTY_RESULT';
 export const ITEM_REVIEW_STATUSES = ['auto_accepted', 'pending_review', 'accepted', 'rejected'] as const;
 export type ItemReviewStatus = (typeof ITEM_REVIEW_STATUSES)[number];
 
@@ -176,7 +178,7 @@ export const recognitionRepository = {
   },
 
   /** Locks the job row until the end of the transaction; null when it does not exist. */
-  async lockById(client: PoolClient, jobId: string): Promise<RecognitionJobRecord | null> {
+  async lockJob(client: PoolClient, jobId: string): Promise<RecognitionJobRecord | null> {
     return load(client, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
   },
 
@@ -189,32 +191,54 @@ export const recognitionRepository = {
     );
   },
 
-  async insertItem(client: PoolClient, item: NewItem): Promise<void> {
-    await client.query(
-      `INSERT INTO recognition_items
-         (job_id, venue_id, position, name, quantity, confidence, review_status, box, menu_item_id, lot_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [
-        item.jobId,
-        item.venueId,
-        item.position,
-        item.name,
-        item.quantity,
-        item.confidence,
-        item.reviewStatus,
-        item.box === null ? null : JSON.stringify(item.box),
-        item.menuItemId,
-        item.lotId,
-      ],
+  /** Writes the items of one job; a position that already exists is skipped, so a redelivery cannot duplicate. */
+  async insertItems(client: PoolClient, items: NewItem[]): Promise<void> {
+    for (const item of items) {
+      await client.query(
+        `INSERT INTO recognition_items
+           (job_id, venue_id, position, name, quantity, confidence, review_status, box, menu_item_id, lot_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (job_id, position) DO NOTHING`,
+        [
+          item.jobId,
+          item.venueId,
+          item.position,
+          item.name,
+          item.quantity,
+          item.confidence,
+          item.reviewStatus,
+          item.box === null ? null : JSON.stringify(item.box),
+          item.menuItemId,
+          item.lotId,
+        ],
+      );
+    }
+  },
+
+  /** The job reached `completed` or `needs_review`. */
+  async finish(db: Db, jobId: string, status: 'completed' | 'needs_review'): Promise<void> {
+    await db.query(
+      `UPDATE recognition_jobs
+       SET status = $2, updated_at = clock_timestamp(), finished_at = clock_timestamp()
+       WHERE id = $1`,
+      [jobId, status],
     );
   },
 
-  async markCompleted(db: Db, jobId: string): Promise<void> {
+  async markFailed(db: Db, jobId: string, errorCode: JobErrorCode): Promise<void> {
     await db.query(
       `UPDATE recognition_jobs
-       SET status = 'completed', updated_at = clock_timestamp(), finished_at = clock_timestamp()
+       SET status = 'failed', error_code = $2, updated_at = clock_timestamp(), finished_at = clock_timestamp()
        WHERE id = $1`,
-      [jobId],
+      [jobId, errorCode],
     );
+  },
+
+  /** The venue's time zone (an IANA name), which decides the pickup window. */
+  async venueTimezone(db: Db, venueId: string): Promise<string> {
+    const result = await db.query<{ timezone: string }>('SELECT timezone FROM venues WHERE id = $1', [venueId]);
+    const row = result.rows[0];
+    if (!row) throw new Error('Venue of the job does not exist');
+    return row.timezone;
   },
 };
