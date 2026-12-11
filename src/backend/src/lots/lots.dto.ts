@@ -268,8 +268,7 @@ export function toLotResponse(lot: FeedLotRecord): LotResponse {
     },
     name: lot.name,
     description: lot.description,
-    // Category comes from the menu item, and the menu (catalog) is not built yet.
-    category: null,
+    category: lot.category,
     base_price_minor: lot.basePriceMinor,
     currency: 'UAH',
     quantity: lot.quantity,

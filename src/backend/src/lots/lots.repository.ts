@@ -47,6 +47,8 @@ export interface FeedVenue {
 
 export interface FeedLotRecord extends LotRecord {
   venue: FeedVenue;
+  /** Category of the menu item the lot was made from; null for bundles and unlinked lots. */
+  category: string | null;
 }
 
 export interface NewLot {
@@ -99,6 +101,7 @@ interface FeedLotRow extends LotRow {
   venue_address: string;
   venue_latitude: string;
   venue_longitude: string;
+  category_name: string | null;
 }
 
 const LOT_COLUMNS = `
@@ -114,7 +117,9 @@ const LOT_COLUMNS = `
 
 const FEED_COLUMNS = `${LOT_COLUMNS},
   v.name AS venue_name, v.address AS venue_address,
-  v.latitude AS venue_latitude, v.longitude AS venue_longitude`;
+  v.latitude AS venue_latitude, v.longitude AS venue_longitude,
+  (SELECT c.name FROM menu_items m JOIN categories c ON c.venue_id = m.venue_id AND c.id = m.category_id
+   WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id) AS category_name`;
 
 // Fixed SQL text: queries never receive interpolated strings (design doc, section 2.8).
 const SELECT_IN_VENUE_FOR_UPDATE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2 FOR UPDATE OF l`;
@@ -169,6 +174,7 @@ function toFeedRecord(row: FeedLotRow): FeedLotRecord {
       latitude: Number(row.venue_latitude),
       longitude: Number(row.venue_longitude),
     },
+    category: row.category_name,
   };
 }
 
