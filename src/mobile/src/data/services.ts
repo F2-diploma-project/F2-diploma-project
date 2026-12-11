@@ -3,7 +3,8 @@
  * Перемикач — `EXPO_PUBLIC_DATA_SOURCE=api` і `EXPO_PUBLIC_API_URL` у `src/mobile/.env` (див. `.env.example`).
  * У режимі `api` через сервер ходять вхід, профіль, лоти, видача, персонал і меню (категорії й позиції).
  * Каса (підключення й імпорт меню), Snap & Sell і аналітика поки лише на заглушці (`mockStore.ts`) — на сервері
- * їх ще немає; тому стан каси — окремий сервіс `posService`, який і в режимі `api` бере заглушку.
+ * їх ще немає. Стан каси — окремий сервіс `posService`: у режимі `api` він чесно каже «каса не підключена»,
+ * бо позиції з сервера додані вручну, а не імпортовані з каси.
  */
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
@@ -59,5 +60,10 @@ export const lotsService = services.lots;
 export const pickupService = services.pickup;
 export const staffService = services.staff;
 export const menuService = services.menu;
-/** Каса — завжди заглушка (див. коментар угорі). */
-export const posService: PosService = backend.pos;
+/** Стан каси: на тестових даних — заглушка з Poster; з бекендом — «не підключено» (каси на сервері ще немає). */
+export function posServiceFor(source: DataSource): PosService {
+  if (source.kind === 'mock') return backend.pos;
+  return { pos: async () => ({ connected: false, provider: null, import_time: null, import_before_close_min: null }) };
+}
+
+export const posService = posServiceFor(dataSource);
