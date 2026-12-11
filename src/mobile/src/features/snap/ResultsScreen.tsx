@@ -41,18 +41,23 @@ function PhotoCrop({ photo, box, size }: { photo: string | number; box: PhotoBox
 }
 
 /** Позиція з низькою впевненістю: стан «Не впевнені · N %», фрагмент фото, поля назви й кількості, «Додати до чернеток» / «Це не те». */
-function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: string | number | null; onDecide: (decision: 'accept' | 'reject', fix: { name: string; quantity: number }) => Promise<void> }) {
+function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: string | number | null; onDecide: (decision: 'accept' | 'reject', fix: { name: string; quantity: number; base_price_minor?: number }) => Promise<void> }) {
   const t = useTheme();
   const c = t.colors;
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(String(item.quantity));
+  const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
   const quantity = Number.parseInt(qty, 10);
-  const valid = name.trim().length > 0 && Number.isInteger(quantity) && quantity >= 1;
+  // Ціну питаємо лише для позиції поза меню (menu_item_id === null): у позиції з меню вона вже відома.
+  const needsPrice = item.menu_item_id === null;
+  const hryvnia = Number(price.trim().replace(',', '.'));
+  const priceValid = !needsPrice || (price.trim() !== '' && Number.isFinite(hryvnia) && hryvnia > 0);
+  const valid = name.trim().length > 0 && Number.isInteger(quantity) && quantity >= 1 && priceValid;
   const decide = async (d: 'accept' | 'reject') => {
     setBusy(true);
     try {
-      await onDecide(d, { name: name.trim(), quantity });
+      await onDecide(d, needsPrice ? { name: name.trim(), quantity, base_price_minor: Math.round(hryvnia * 100) } : { name: name.trim(), quantity });
     } finally {
       setBusy(false);
     }
@@ -70,8 +75,11 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
         </View>
       </View>
       {/* Поля однакової ширини — на всю ширину картки (рішення Марії, 2026-12-10). */}
-      <TextField testID="review-name" label="Назва" value={name} onChangeText={setName} />
-      <TextField testID="review-quantity" label="Кількість" value={qty} onChangeText={setQty} keyboardType="number-pad" />
+      <View style={{ gap: t.space.sm }}>
+        <TextField testID="review-name" label="Назва" value={name} onChangeText={setName} />
+        <TextField testID="review-quantity" label="Кількість" value={qty} onChangeText={setQty} keyboardType="number-pad" />
+        {needsPrice ? <TextField testID="review-price" label="Ціна, ₴" value={price} onChangeText={setPrice} keyboardType="decimal-pad" /> : null}
+      </View>
       <View style={{ gap: t.space.xs }}>
         <AppButton size="medium" icon="add" label="Додати до чернеток" disabled={!valid || busy} onPress={() => decide('accept')} />
         <AppButton variant="text" size="medium" label="Це не те" disabled={busy} onPress={() => decide('reject')} />
@@ -180,7 +188,7 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
 
   const addBundle = async () => {
     if (!bundle) return;
-    await lots.create({ name: bundle.name, base_price_minor: bundle.price_minor, regular_price_minor: bundle.regular_price_minor, quantity: 1, pickup_to: Object.values(drafts)[0]?.pickup_to ?? new Date().toISOString(), bundle_items: bundle.items, photo: BUNDLE_PHOTOS[0] });
+    await lots.create({ name: bundle.name, base_price_minor: bundle.price_minor, regular_price_minor: bundle.regular_price_minor, quantity: bundle.quantity, pickup_to: Object.values(drafts)[0]?.pickup_to ?? new Date().toISOString(), bundle_items: bundle.items, photo: BUNDLE_PHOTOS[0] });
     setBundle(null);
     setBundleAdded(true);
   };
