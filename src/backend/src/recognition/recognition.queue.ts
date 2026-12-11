@@ -65,25 +65,14 @@ export class RecognitionQueue {
 
   /** Puts the job into the queue; the BullMQ job id is the recognition job id, so a repeat is ignored. */
   async enqueue(jobId: string, venueId?: string): Promise<void> {
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error('Recognition queue is unavailable'));
-      }, ENQUEUE_TIMEOUT_MS);
-    });
-    try {
-      await Promise.race([
-        this.queue.add('recognize', venueId === undefined ? { jobId } : { jobId, venueId }, {
-          jobId,
-          removeOnComplete: true,
-          attempts: RECOGNITION_ATTEMPTS,
-          backoff: { type: 'exponential', delay: this.backoffDelayMs },
-        }),
-        timeout,
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await withinTimeout(
+      this.queue.add('recognize', venueId === undefined ? { jobId } : { jobId, venueId }, {
+        jobId,
+        removeOnComplete: true,
+        attempts: RECOGNITION_ATTEMPTS,
+        backoff: { type: 'exponential', delay: this.backoffDelayMs },
+      }),
+    );
   }
 
   /** True while BullMQ still holds the job as waiting, delayed or active (so a retry or a running attempt counts). */
