@@ -17,7 +17,7 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 ### Connect lots, pickup and staff screens to the real server — 09:07 UTC
 
 **Summary:** In server mode the app now works with real lots, order pickup and staff accounts instead of demo data.
-**Details:** Lots (list, create draft, edit, publish, withdraw), pickup by QR or code (with used, expired, not found and too-many-attempts errors) and staff (list, add, change, anonymise) now use the backend API. Snap & Sell shows an honest "not available yet" screen with a manual draft option. Menu, analytics and POS stay on demo data. Rejected lot data and missing access get their own messages, not «no connection». Demo mode is unchanged.
+**Details:** Lots (list, draft, edit, publish, withdraw), pickup by QR or code and staff now use the backend API. "Undo" after publishing returns a lot to drafts on the server while nobody has bought it; once there is an order, the cashier is told it can only be withdrawn. Rejected data and missing access get their own messages, not "no connection". Snap & Sell shows a "not available yet" screen. Menu, analytics and POS stay on demo data.
 
 ## 2026-12-10
 
