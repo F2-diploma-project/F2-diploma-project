@@ -6,10 +6,12 @@ import { DatabaseModule } from '../database/database.module';
 import { LotsModule } from '../lots/lots.module';
 import { LotsService } from '../lots/lots.service';
 import { ImageStoragePort } from '../recognition/image-storage.port';
-import { DRAFT_LOT_WRITER, IMAGE_STORAGE } from '../recognition/recognition.tokens';
+import { RecognitionQueue } from '../recognition/recognition.queue';
+import { DRAFT_LOT_WRITER, IMAGE_STORAGE, RECOGNITION_QUEUE } from '../recognition/recognition.tokens';
 import { S3ImageStorage } from '../recognition/s3-image-storage';
 import { REDIS_CLIENT, RedisModule } from '../redis/redis.module';
 import { BudgetedVision, RAW_VISION_PORT } from './budgeted-vision';
+import { MAINTENANCE_CLOCK, MaintenanceScheduler, MaintenanceUseCase } from './maintenance.use-case';
 import { DailyBudget } from './daily-budget';
 import { ProcessRecognitionUseCase } from './process-recognition.use-case';
 import { RecognitionConsumer } from './recognition.consumer';
@@ -22,6 +24,15 @@ import { VISION_PORT, VisionPort } from './vision/vision.port';
   providers: [
     ProcessRecognitionUseCase,
     RecognitionConsumer,
+    MaintenanceUseCase,
+    MaintenanceScheduler,
+    { provide: MAINTENANCE_CLOCK, useValue: () => new Date() },
+    {
+      provide: RECOGNITION_QUEUE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<WorkerEnv, true>): RecognitionQueue =>
+        new RecognitionQueue(config.get('REDIS_URL', { infer: true })),
+    },
     { provide: DRAFT_LOT_WRITER, useExisting: LotsService },
     {
       provide: IMAGE_STORAGE,

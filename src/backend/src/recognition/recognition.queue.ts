@@ -12,6 +12,21 @@ const CONNECTION_TIMEOUT_MS = 1000;
 /** Queue.add waits for the first connection without a limit, so enqueue gets its own. */
 const ENQUEUE_TIMEOUT_MS = 2000;
 
+/** Rejects when Redis does not answer in time, so a down Redis fails a call instead of hanging it. */
+async function withinTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('Recognition queue is unavailable'));
+    }, ENQUEUE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface RecognitionJobData {
   jobId: string;
   /** The job's venue as the API saw it; the worker's tenant guard compares it with the stored job (2.3.3.1). */
@@ -38,8 +53,12 @@ export class RecognitionQueue {
     });
     // Connection errors surface as failed enqueue calls; this keeps them from becoming unhandled events.
     this.connection.on('error', () => undefined);
-    this.queue = new Queue<RecognitionJobData>(RECOGNITION_QUEUE_NAME, { connection: this.connection });
-    this.deadLetters = new Queue<RecognitionJobData>(RECOGNITION_DLQ_NAME, { connection: this.connection });
+    this.queue = new Queue<RecognitionJobData>(RECOGNITION_QUEUE_NAME, {
+      connection: this.connection,
+    });
+    this.deadLetters = new Queue<RecognitionJobData>(RECOGNITION_DLQ_NAME, {
+      connection: this.connection,
+    });
     this.queue.on('error', () => undefined);
     this.deadLetters.on('error', () => undefined);
   }
@@ -53,15 +72,39 @@ export class RecognitionQueue {
       }, ENQUEUE_TIMEOUT_MS);
     });
     try {
-      await Promise.race([this.queue.add('recognize', venueId === undefined ? { jobId } : { jobId, venueId }, {
+      await Promise.race([
+        this.queue.add('recognize', venueId === undefined ? { jobId } : { jobId, venueId }, {
           jobId,
           removeOnComplete: true,
           attempts: RECOGNITION_ATTEMPTS,
           backoff: { type: 'exponential', delay: this.backoffDelayMs },
-        }), timeout]);
+        }),
+        timeout,
+      ]);
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /** True while BullMQ still holds the job as waiting, delayed or active (so a retry or a running attempt counts). */
+  async isQueued(jobId: string): Promise<boolean> {
+    const job = await withinTimeout(this.queue.getJob(jobId));
+    if (!job) return false;
+    const state = await withinTimeout(job.getState());
+    return state !== 'completed' && state !== 'failed' && state !== 'unknown';
+  }
+
+  /** Drops a finished BullMQ record of the job: it would make a repeat `enqueue` with the same id a no-op. */
+  async discardFinished(jobId: string): Promise<void> {
+    const job = await this.queue.getJob(jobId);
+    if (!job) return;
+    const state = await job.getState();
+    if (state === 'completed' || state === 'failed') await job.remove();
+  }
+
+  /** Records a job in the dead-letter queue once (the BullMQ job id is the recognition job id). */
+  async deadLetter(jobId: string, venueId?: string): Promise<void> {
+    await this.deadLetters.add('recognize', venueId === undefined ? { jobId } : { jobId, venueId }, { jobId });
   }
 
   async close(): Promise<void> {
@@ -71,7 +114,10 @@ export class RecognitionQueue {
   }
 
   /** For tests and maintenance: the underlying queues. */
-  get queues(): { main: Queue<RecognitionJobData>; deadLetters: Queue<RecognitionJobData> } {
+  get queues(): {
+    main: Queue<RecognitionJobData>;
+    deadLetters: Queue<RecognitionJobData>;
+  } {
     return { main: this.queue, deadLetters: this.deadLetters };
   }
 }
