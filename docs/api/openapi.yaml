@@ -2317,7 +2317,7 @@ components:
 
     RecognitionItem:
       type: object
-      required: [id, position, name, quantity, confidence, review_status, lot_id]
+      required: [id, position, name, quantity, confidence, review_status, lot_id, menu_item_id]
       properties:
         id:
           type: string
@@ -2342,6 +2342,10 @@ components:
           type: [string, 'null']
           format: uuid
           description: Ідентифікатор чернетки лота; `null`, доки позицію не прийнято.
+        menu_item_id:
+          type: [string, 'null']
+          format: uuid
+          description: Позиція меню, з якою зіставлено розпізнану страву; `null`, якщо страви немає в меню (тоді для `accept` потрібна `base_price_minor`).
         box:
           description: |
             Де на фото вітрини знайдено позицію — прямокутник у частках ширини й висоти фото (0…1).
@@ -2395,8 +2399,8 @@ components:
           type: [string, 'null']
           description: |
             Заповнюється лише для статусу `failed`: `TENANT_MISMATCH`, `IMAGE_MISSING`, `IMAGE_CORRUPT`,
-            `VISION_REJECTED`, `SCHEMA_INVALID`, `EMPTY_RESULT`, `RETRIES_EXHAUSTED`.
-          enum: [TENANT_MISMATCH, IMAGE_MISSING, IMAGE_CORRUPT, VISION_REJECTED, SCHEMA_INVALID, EMPTY_RESULT, RETRIES_EXHAUSTED, null]
+            `VISION_REJECTED`, `SCHEMA_INVALID`, `EMPTY_RESULT`, `RETRIES_EXHAUSTED`, `DAILY_LIMIT_REACHED`.
+          enum: [TENANT_MISMATCH, IMAGE_MISSING, IMAGE_CORRUPT, VISION_REJECTED, SCHEMA_INVALID, EMPTY_RESULT, RETRIES_EXHAUSTED, DAILY_LIMIT_REACHED, null]
         items:
           type: array
           items:
@@ -2407,6 +2411,44 @@ components:
         finished_at:
           type: [string, 'null']
           format: date-time
+        bundle_suggestion:
+          description: |
+            Пропозиція набору з позицій цього завдання; `null` або відсутнє поле — набору немає.
+            Поле необов'язкове, доки його не заповнює сервер.
+          oneOf:
+            - $ref: '#/components/schemas/BundleSuggestion'
+            - type: 'null'
+
+    BundleSuggestion:
+      type: object
+      required: [name, items, quantity, price_minor, regular_price_minor]
+      properties:
+        name:
+          type: string
+          description: Назва набору, «Сет «А + Б»» з назв позицій меню.
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, quantity]
+            properties:
+              name:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          description: Кількість наборів — мінімум за складовими.
+        price_minor:
+          type: integer
+          minimum: 1
+          description: Сума цін чернеток складових (50 % від ціни меню), у копійках.
+        regular_price_minor:
+          type: integer
+          minimum: 1
+          description: Сума цін меню складових, у копійках.
 
     ReviewRequest:
       type: object
@@ -2426,6 +2468,12 @@ components:
           minimum: 1
           maximum: 100000
           description: Виправлена кількість; допускається лише для `accept`.
+        base_price_minor:
+          type: integer
+          minimum: 1
+          description: |
+            Ціна чернетки в копійках; допускається лише для `accept`. Для позиції без меню (`menu_item_id` = `null`)
+            обов'язкова, для позиції з меню — не більше ціни меню (інакше 400 `VALIDATION_ERROR`).
 
     VenueLotStatus:
       type: string

@@ -37,12 +37,12 @@ export const FIXTURE_LOTS: StaffLot[] = [
 /** Що «бачить» Vision на тестовому фото вітрини. */
 export const FIXTURE_RECOGNITION = {
   items: [
-    { name: 'Круасан з мигдалем', quantity: 3, confidence: 0.94, price: 4500, regular: 9500, photo: P.croissant, allergens: ['gluten', 'nuts', 'milk'], box: { x: 0.05, y: 0.05, width: 0.45, height: 0.45 } },
-    { name: 'Сирник із родзинками', quantity: 2, confidence: 0.88, price: 4000, regular: 8000, photo: P.syrtea, allergens: ['milk', 'eggs'], box: { x: 0.5, y: 0.05, width: 0.45, height: 0.45 } },
-    { name: 'Кава фільтр', quantity: 6, confidence: 0.81, price: 3000, regular: 5500, photo: P.coffee, allergens: [], box: { x: 0.05, y: 0.5, width: 0.45, height: 0.45 } },
-    { name: 'Булочка з корицею', quantity: 4, confidence: 0.58, price: 3500, regular: 6500, photo: null, allergens: ['gluten', 'milk'], box: { x: 0.5, y: 0.5, width: 0.45, height: 0.45 } },
+    { name: 'Круасан з мигдалем', menuItemId: 'menu-croissant', quantity: 3, confidence: 0.94, price: 4500, regular: 9500, photo: P.croissant, allergens: ['gluten', 'nuts', 'milk'], box: { x: 0.05, y: 0.05, width: 0.45, height: 0.45 } },
+    { name: 'Сирник із родзинками', menuItemId: 'menu-syrnyk', quantity: 2, confidence: 0.88, price: 4000, regular: 8000, photo: P.syrtea, allergens: ['milk', 'eggs'], box: { x: 0.5, y: 0.05, width: 0.45, height: 0.45 } },
+    { name: 'Кава фільтр', menuItemId: 'menu-coffee', quantity: 6, confidence: 0.81, price: 3000, regular: 5500, photo: P.coffee, allergens: [], box: { x: 0.05, y: 0.5, width: 0.45, height: 0.45 } },
+    { name: 'Булочка з корицею', menuItemId: null, quantity: 4, confidence: 0.58, price: 3500, regular: 6500, photo: null, allergens: ['gluten', 'milk'], box: { x: 0.5, y: 0.5, width: 0.45, height: 0.45 } },
   ],
-  bundle: { name: 'Сет «Круасан + кава»', items: [{ name: 'Круасан з мигдалем', quantity: 1 }, { name: 'Кава фільтр', quantity: 1 }], price_minor: 6900, regular_price_minor: 15000 } as BundleSuggestion,
+  bundle: { name: 'Сет «Круасан + кава»', items: [{ name: 'Круасан з мигдалем', quantity: 1 }, { name: 'Кава фільтр', quantity: 1 }], quantity: 3, price_minor: 6900, regular_price_minor: 15000 } as BundleSuggestion,
 } as const;
 
 export const FIXTURE_CATEGORIES: Category[] = [
@@ -178,7 +178,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async createJob(image: PickedImage) {
       await wait();
       const id = `job-${++seq}`;
-      jobs.set(id, { job: { id, status: 'queued', error_code: null, items: [] }, polls: 0, photo: image.uri });
+      jobs.set(id, { job: { id, status: 'queued', attempts: 0, error_code: null, items: [], created_at: new Date().toISOString(), finished_at: null }, polls: 0, photo: image.uri });
       return { job_id: id };
     },
     async getJob(jobId) {
@@ -190,17 +190,17 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
         entry.job = { ...entry.job, status: entry.polls === 1 ? 'queued' : 'processing' };
       } else if (entry.job.status === 'queued' || entry.job.status === 'processing') {
         if (recognition === 'empty') {
-          entry.job = { ...entry.job, status: 'failed', error_code: 'EMPTY_RESULT' };
+          entry.job = { ...entry.job, status: 'failed', error_code: 'EMPTY_RESULT', finished_at: new Date().toISOString() };
         } else {
           const items: RecognitionItem[] = FIXTURE_RECOGNITION.items.map((it, i) => {
             const auto = it.confidence >= 0.7;
             const lot = auto
               ? createLot({ name: it.name, base_price_minor: it.price, regular_price_minor: it.regular, quantity: it.quantity, pickup_to: at(21), photo: it.photo, allergens: [...it.allergens] as StaffLot['allergens'], unit: it.name.startsWith('Кава') ? 'portions' : 'pcs' })
               : null;
-            return { id: `${jobId}-item-${i + 1}`, position: i + 1, name: it.name, quantity: it.quantity, confidence: it.confidence, review_status: auto ? 'auto_accepted' : 'pending_review', lot_id: lot?.id ?? null, box: it.box };
+            return { id: `${jobId}-item-${i + 1}`, position: i + 1, name: it.name, quantity: it.quantity, confidence: it.confidence, review_status: auto ? 'auto_accepted' : 'pending_review', lot_id: lot?.id ?? null, menu_item_id: it.menuItemId, box: it.box };
           });
           const pending = items.some((i) => i.review_status === 'pending_review');
-          entry.job = { ...entry.job, status: pending ? 'needs_review' : 'completed', items, bundle_suggestion: FIXTURE_RECOGNITION.bundle };
+          entry.job = { ...entry.job, status: pending ? 'needs_review' : 'completed', items, finished_at: pending ? null : new Date().toISOString(), bundle_suggestion: FIXTURE_RECOGNITION.bundle };
         }
       }
       return { ...entry.job, items: entry.job.items.map((i) => ({ ...i })) };
@@ -216,7 +216,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       if (decision === 'accept') {
         const name = fix?.name ?? item.name;
         const quantity = fix?.quantity ?? item.quantity;
-        const lot = createLot({ name, base_price_minor: source.price, regular_price_minor: source.regular, quantity, pickup_to: at(21), photo: source.photo, allergens: [...source.allergens] as StaffLot['allergens'] });
+        const lot = createLot({ name, base_price_minor: fix?.base_price_minor ?? source.price, regular_price_minor: source.regular, quantity, pickup_to: at(21), photo: source.photo, allergens: [...source.allergens] as StaffLot['allergens'] });
         next = { ...item, name, quantity, review_status: 'accepted', lot_id: lot.id };
       } else {
         next = { ...item, review_status: 'rejected' };

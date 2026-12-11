@@ -1,3 +1,4 @@
+import { createMockBackend } from '../mockStore';
 import { checkImage, cropLayout, MAX_IMAGE_BYTES } from '../recognition';
 
 describe('перевірка фото перед завантаженням', () => {
@@ -30,3 +31,38 @@ describe('фрагмент фото позиції', () => {
   });
 });
 
+
+describe('заглушка розпізнавання: меню, набір, ціна у review', () => {
+  async function finished() {
+    const b = createMockBackend({ delayMs: 0 });
+    const { job_id } = await b.recognition.createJob({ uri: 'x', mimeType: 'image/jpeg', fileSize: 1 });
+    let job = await b.recognition.getJob(job_id);
+    for (let i = 0; i < 5 && job.status !== 'needs_review'; i++) job = await b.recognition.getJob(job_id);
+    return { b, job };
+  }
+
+  it('позиції з меню мають menu_item_id, одна очікує рішення без меню; набір має quantity', async () => {
+    const { job } = await finished();
+    const pending = job.items.filter((i) => i.review_status === 'pending_review');
+    expect(pending).toHaveLength(1);
+    expect(pending[0].menu_item_id).toBeNull();
+    expect(job.items.filter((i) => i.menu_item_id !== null)).toHaveLength(3);
+    expect(job.bundle_suggestion?.quantity).toBe(3);
+  });
+
+  it('review приймає base_price_minor і створює чернетку з цією ціною', async () => {
+    const { b, job } = await finished();
+    const item = job.items.find((i) => i.review_status === 'pending_review')!;
+    const accepted = await b.recognition.review(job.id, item.id, 'accept', { base_price_minor: 2700 });
+    const lot = (await b.lots.list('draft')).find((l) => l.id === accepted.lot_id);
+    expect(lot?.base_price_minor).toBe(2700);
+  });
+
+  it('без base_price_minor ціна лишається як була (3500)', async () => {
+    const { b, job } = await finished();
+    const item = job.items.find((i) => i.review_status === 'pending_review')!;
+    const accepted = await b.recognition.review(job.id, item.id, 'accept');
+    const lot = (await b.lots.list('draft')).find((l) => l.id === accepted.lot_id);
+    expect(lot?.base_price_minor).toBe(3500);
+  });
+});
