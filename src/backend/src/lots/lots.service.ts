@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
+import { catalogRepository } from '../catalog/catalog.repository';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
@@ -33,6 +34,13 @@ function checkPickupWindow(from: Date, to: Date): void {
   }
 }
 
+/** A lot made from a menu item costs from 1 kopiyka up to the item's regular price (design doc, AF-01F). */
+function checkPriceWithinMenu(lotPrice: number, menuPrice: number): void {
+  if (lotPrice > menuPrice) {
+    throw ApiError.validation([{ field: 'base_price_minor', issue: `must not exceed the menu price ${String(menuPrice)}` }]);
+  }
+}
+
 @Injectable()
 export class LotsService {
   private readonly logger = new Logger('Lots');
@@ -48,10 +56,14 @@ export class LotsService {
     const pickupFrom = parseTime(body.pickup_from, 'pickup_from');
     const pickupTo = parseTime(body.pickup_to, 'pickup_to');
     checkPickupWindow(pickupFrom, pickupTo);
-    // The menu (catalog module) is not built yet, so no menu item can belong to the venue.
-    if (menuItemId !== null) throw this.notFound(userId, 'menu_item', menuItemId);
 
     const lot = await withTransaction(this.pool, async (client) => {
+      if (menuItemId !== null) {
+        // Locked until the end of the transaction, so the item cannot be deleted before the lot refers to it.
+        const item = await catalogRepository.findItem(client, venueId, menuItemId, true);
+        if (!item) throw this.notFound(userId, 'menu_item', menuItemId);
+        checkPriceWithinMenu(body.base_price_minor, item.basePriceMinor);
+      }
       const lotId = await lotsRepository.insert(client, {
         venueId,
         menuItemId,
@@ -114,6 +126,11 @@ export class LotsService {
         status: lot.status,
       };
       checkPickupWindow(fields.pickupFrom, fields.pickupTo);
+      if (changes.base_price_minor !== undefined && lot.menuItemId !== null) {
+        const item = await catalogRepository.findItem(client, venueId, lot.menuItemId);
+        // A deleted menu item leaves the lot unlinked (ON DELETE SET NULL), so `item` exists here unless a delete races.
+        if (item) checkPriceWithinMenu(fields.basePriceMinor, item.basePriceMinor);
+      }
       // An active lot with nothing left is sold out (LotStatus in the contract).
       if (lot.status === 'active' && fields.quantity === 0) fields.status = 'sold_out';
 

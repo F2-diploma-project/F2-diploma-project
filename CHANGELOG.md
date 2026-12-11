@@ -4,6 +4,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-11
 
+### Link lots to menu items — 14:33 UTC
+
+**Summary:** A lot can now be made from a dish in the menu, and its price can never be higher than the dish's regular price.
+**Details:** Creating a lot with a menu item now checks that the item belongs to the same venue (otherwise not found) and that the lot price does not exceed the menu price (otherwise a validation error on the price); changing the price of such a lot is checked the same way. Deleting the menu item keeps the lot, without the link.
+**Technical details:** Changes one existing staff API endpoint pair (create and edit lot); no database or deployment changes.
+
 ### Add the venue menu on the server — 09:55 UTC
 
 **Summary:** The menu (categories and dishes) is now stored on the server, and the app shows and edits the real menu when it works with the server.

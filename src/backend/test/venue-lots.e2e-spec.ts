@@ -234,6 +234,94 @@ describe('Venue lots', () => {
     });
   });
 
+  describe('lots made from a menu item', () => {
+    /** A menu item of the venue at 9 500 kopiykas (made by the admin through the API). */
+    async function menuItem(token = adminToken): Promise<string> {
+      const category = await t.http().post('/v1/venue/categories').set(...bearer(token)).send({ name: 'Випічка' }).expect(201);
+      const item = await t
+        .http()
+        .post('/v1/venue/menu-items')
+        .set(...bearer(token))
+        .send({ name: 'Круасан з мигдалем', category_id: (category.body as { id: string }).id, base_price_minor: 9500 })
+        .expect(201);
+      return (item.body as { id: string }).id;
+    }
+
+    it('links the lot to a menu item of the venue', async () => {
+      const menuItemId = await menuItem();
+
+      const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 6500 }));
+
+      expect(lot.menu_item_id).toBe(menuItemId);
+    });
+
+    it('accepts a lot price equal to the menu price', async () => {
+      const menuItemId = await menuItem();
+
+      const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 9500 }));
+
+      expect(lot.base_price_minor).toBe(9500);
+    });
+
+    it('rejects a lot price above the menu price', async () => {
+      const menuItemId = await menuItem();
+
+      const response = await t
+        .http()
+        .post('/v1/venue/lots')
+        .set(...bearer(cashierToken))
+        .send(croissants({ menu_item_id: menuItemId, base_price_minor: 9501 }))
+        .expect(400);
+
+      expect(response.body as ErrorBody).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: { fields: [{ field: 'base_price_minor' }] },
+      });
+    });
+
+    it('answers 404 for a menu item of another venue', async () => {
+      const otherVenue = await t.createVenue();
+      await t.createStaff({ venueId: otherVenue, login: 'admin.other', role: 'admin' });
+      const foreignItem = await menuItem((await t.login('admin.other')).access_token);
+
+      await t
+        .http()
+        .post('/v1/venue/lots')
+        .set(...bearer(cashierToken))
+        .send(croissants({ menu_item_id: foreignItem }))
+        .expect(404);
+    });
+
+    it('rejects raising the price of a linked lot above the menu price', async () => {
+      const menuItemId = await menuItem();
+      const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 6500 }));
+
+      await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: lot.version, base_price_minor: 9600 })
+        .expect(400);
+      const ok = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: lot.version, base_price_minor: 9000 })
+        .expect(200);
+      expect((ok.body as VenueLotBody).base_price_minor).toBe(9000);
+    });
+
+    it('keeps the lot when its menu item is deleted, without the link', async () => {
+      const menuItemId = await menuItem();
+      const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 6500 }));
+      await t.http().delete(`/v1/venue/menu-items/${menuItemId}`).set(...bearer(adminToken)).expect(204);
+
+      const after = await t.http().get(`/v1/venue/lots/${lot.id}`).set(...bearer(cashierToken)).expect(200);
+
+      expect(after.body as VenueLotBody).toMatchObject({ menu_item_id: null, base_price_minor: 6500 });
+    });
+  });
+
   describe('GET /v1/venue/lots/{lotId}', () => {
     it('returns the lot', async () => {
       const lot = await createLot();
