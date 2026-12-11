@@ -43,7 +43,8 @@ describe('GET /v1/health', () => {
         { provide: HEALTH_CHECK_TIMEOUT_MS, useValue: 50 },
       ],
     }).compile();
-    const created = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    const created = moduleRef.createNestApplication<INestApplication<App>>();
+    created.useLogger(false);
     attachContractRecorder(created);
     await created.init();
     app = created;

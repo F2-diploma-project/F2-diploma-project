@@ -6,7 +6,7 @@ import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
 import { hashQrToken } from '../orders/order-secrets';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
-import { OrderPreview, Redemption, RedemptionLookupRequest } from './redemption.dto';
+import { LookupRef, OrderPreview, Redemption } from './redemption.dto';
 import { PickupOrder, redemptionRepository } from './redemption.repository';
 
 /**
@@ -33,7 +33,7 @@ export class RedemptionService {
   ) {}
 
   /** The order before giving it out; changes nothing. A redeemed order is shown, not refused. */
-  async lookup(user: AuthenticatedUser, body: RedemptionLookupRequest): Promise<OrderPreview> {
+  async lookup(user: AuthenticatedUser, body: LookupRef): Promise<OrderPreview> {
     const order = await this.find(user, await this.ref(user, body));
     return {
       order_id: order.orderId,
@@ -53,7 +53,7 @@ export class RedemptionService {
   }
 
   /** Checks in the contract's order: found in the venue (404), not used (409), not expired (410). */
-  async redeem(user: AuthenticatedUser, body: RedemptionLookupRequest, allowLate: boolean): Promise<Redemption> {
+  async redeem(user: AuthenticatedUser, body: LookupRef, allowLate: boolean): Promise<Redemption> {
     const order = await this.find(user, await this.ref(user, body));
     const used = await withTransaction(this.pool, async (client) => {
       const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate);
@@ -80,7 +80,7 @@ export class RedemptionService {
   }
 
   /** Exactly one of the fields; a typed code counts against the employee's attempts before any lookup. */
-  private async ref(user: AuthenticatedUser, body: RedemptionLookupRequest): Promise<PickupRef> {
+  private async ref(user: AuthenticatedUser, body: LookupRef): Promise<PickupRef> {
     const hasToken = body.token !== undefined;
     const hasCode = body.confirmation_code !== undefined;
     if (hasToken === hasCode) {

@@ -16,6 +16,9 @@ export class RedemptionLookupRequest {
   confirmation_code?: string;
 }
 
+/** The order reference itself, as a plain object (a request body, or its part without `allow_late`). */
+export type LookupRef = Pick<RedemptionLookupRequest, 'token' | 'confirmation_code'>;
+
 /** `RedeemRequest`. */
 export class RedeemRequest extends RedemptionLookupRequest {
   @IsOptional()

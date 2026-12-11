@@ -52,7 +52,8 @@ export async function createTestApp(extraImports: ModuleMetadata['imports'] = []
   const privateKey = process.env.JWT_PRIVATE_KEY ?? '';
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, ...extraImports] }).compile();
-  const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+  const app = moduleRef.createNestApplication<INestApplication<App>>();
+  app.useLogger(false);
   attachContractRecorder(app);
   configureApp(app);
   await app.init();
