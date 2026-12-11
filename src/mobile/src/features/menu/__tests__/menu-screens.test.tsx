@@ -1,5 +1,6 @@
 import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { MenuError, type MenuService } from '../../../data/menu';
 import { createMockBackend } from '../../../data/mockStore';
 import { ThemeProvider } from '../../../theme';
 import { MenuItemScreen } from '../MenuItemScreen';
@@ -8,11 +9,12 @@ import { MenuScreen } from '../MenuScreen';
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 
 const wrap = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
+const menuServices = (b: ReturnType<typeof createMockBackend>) => ({ service: b.menu, posService: b.pos });
 const handlers = () => ({ onOpenItem: jest.fn(), onAddManual: jest.fn(), onConnectPos: jest.fn() });
 
 describe('Меню', () => {
   it('позиції з фото, ціною й міткою джерела; банер про касу', async () => {
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
     expect(await screen.findByRole('button', { name: 'Круасан з мигдалем, 95 ₴, з каси' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Лимонад домашній, 65 ₴, вручну' })).toBeOnTheScreen();
     expect(screen.getByText(/Меню й залишки підтягуються з каси Poster/)).toBeOnTheScreen();
@@ -21,7 +23,7 @@ describe('Меню', () => {
 
   it('фільтр за категорією', async () => {
     const user = userEvent.setup();
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
     await screen.findByText('Круасан з мигдалем');
     expect(screen.getByRole('radio', { name: 'Усе' })).toBeChecked();
     await user.press(screen.getByRole('radio', { name: 'Напої' }));
@@ -32,7 +34,7 @@ describe('Меню', () => {
 
   it('пошук за назвою в шапці, порожній результат і вихід', async () => {
     const user = userEvent.setup();
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
     await screen.findByText('Круасан з мигдалем');
     await user.press(screen.getByRole('button', { name: 'Пошук у меню' }));
     await user.type(screen.getByLabelText('Пошук у меню'), 'лимонад');
@@ -52,7 +54,7 @@ describe('Меню', () => {
 
   it('пошук діє в межах вибраної категорії', async () => {
     const user = userEvent.setup();
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
     await screen.findByText('Круасан з мигдалем');
     await user.press(screen.getByRole('radio', { name: 'Напої' }));
     await user.press(screen.getByRole('button', { name: 'Пошук у меню' }));
@@ -63,7 +65,7 @@ describe('Меню', () => {
   it('відкриття позиції й «Додати позицію вручну» останнім рядком', async () => {
     const h = handlers();
     const user = userEvent.setup();
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...h} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...h} />);
     await user.press(await screen.findByRole('button', { name: /^Кіш зі шпинатом/ }));
     expect(h.onOpenItem).toHaveBeenCalledWith('menu-quiche');
     await user.press(screen.getByRole('button', { name: 'Додати позицію вручну' }));
@@ -73,7 +75,7 @@ describe('Меню', () => {
   it('каса не підключена: порожній стан з двома діями, без фільтрів', async () => {
     const h = handlers();
     const user = userEvent.setup();
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0, pos: 'none' }).menu} {...h} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0, pos: 'none' }))} {...h} />);
     expect(await screen.findByRole('header', { name: 'Меню ще порожнє' })).toBeOnTheScreen();
     expect(screen.queryByRole('radio', { name: 'Усе' })).toBeNull();
     await user.press(screen.getByRole('button', { name: 'Підключити касу' }));
@@ -83,14 +85,14 @@ describe('Меню', () => {
   });
 
   it('немає зв’язку — повтор', async () => {
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0, fail: true }).menu} {...handlers()} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0, fail: true }))} {...handlers()} />);
     expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });
 });
 
 describe('Позиція меню', () => {
   it('з каси: назва й ціна лише для читання, пояснення, мітка «з каси Poster»', async () => {
-    await wrap(<MenuItemScreen itemId="menu-croissant" service={createMockBackend({ delayMs: 0 }).menu} onBack={jest.fn()} onSaved={jest.fn()} />);
+    await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={jest.fn()} onSaved={jest.fn()} />);
     expect(await screen.findByText('з каси Poster')).toBeOnTheScreen();
     expect(screen.getByText(/Назва й ціна змінюються в Poster/)).toBeOnTheScreen();
     expect(screen.getByLabelText('Назва')).toHaveDisplayValue('Круасан з мигдалем');
@@ -105,7 +107,7 @@ describe('Позиція меню', () => {
     const backend = createMockBackend({ delayMs: 0 });
     const onSaved = jest.fn();
     const user = userEvent.setup();
-    await wrap(<MenuItemScreen itemId="menu-croissant" service={backend.menu} onBack={jest.fn()} onSaved={onSaved} />);
+    await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(backend)} onBack={jest.fn()} onSaved={onSaved} />);
     await user.press(await screen.findByRole('checkbox', { name: 'Горіхи' }));
     await user.press(screen.getByRole('checkbox', { name: 'Соя' }));
     await user.press(screen.getByRole('button', { name: 'Категорія: Випічка' }));
@@ -121,7 +123,7 @@ describe('Позиція меню', () => {
     const backend = createMockBackend({ delayMs: 0 });
     const onSaved = jest.fn();
     const user = userEvent.setup();
-    await wrap(<MenuItemScreen itemId="menu-lemonade" service={backend.menu} onBack={jest.fn()} onSaved={onSaved} />);
+    await wrap(<MenuItemScreen itemId="menu-lemonade" {...menuServices(backend)} onBack={jest.fn()} onSaved={onSaved} />);
     const name = await screen.findByLabelText('Назва');
     expect(name).toBeEnabled();
     expect(screen.getByText('додано вручну')).toBeOnTheScreen();
@@ -140,7 +142,7 @@ describe('Позиція меню', () => {
     const backend = createMockBackend({ delayMs: 0 });
     const onSaved = jest.fn();
     const user = userEvent.setup();
-    await wrap(<MenuItemScreen itemId="new" service={backend.menu} onBack={jest.fn()} onSaved={onSaved} />);
+    await wrap(<MenuItemScreen itemId="new" {...menuServices(backend)} onBack={jest.fn()} onSaved={onSaved} />);
     expect(await screen.findByRole('header', { name: 'Нова позиція' })).toBeOnTheScreen();
     await user.type(await screen.findByLabelText('Назва'), 'Морс журавлиний');
     await user.type(screen.getByLabelText('Ціна, ₴'), '55');
@@ -154,7 +156,7 @@ describe('Позиція меню', () => {
   it('«Назад»', async () => {
     const onBack = jest.fn();
     const user = userEvent.setup();
-    await wrap(<MenuItemScreen itemId="menu-croissant" service={createMockBackend({ delayMs: 0 }).menu} onBack={onBack} onSaved={jest.fn()} />);
+    await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={onBack} onSaved={jest.fn()} />);
     await user.press(await screen.findByRole('button', { name: 'Назад' }));
     expect(onBack).toHaveBeenCalled();
   });
@@ -162,7 +164,7 @@ describe('Позиція меню', () => {
   it('зі змінами «Назад» питає підтвердження; без змін — одразу', async () => {
     const onBack = jest.fn();
     const user = userEvent.setup();
-    await wrap(<MenuItemScreen itemId="menu-lemonade" service={createMockBackend({ delayMs: 0 }).menu} onBack={onBack} onSaved={jest.fn()} />);
+    await wrap(<MenuItemScreen itemId="menu-lemonade" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={onBack} onSaved={jest.fn()} />);
     await user.press(await screen.findByRole('button', { name: 'Назад' }));
     expect(onBack).toHaveBeenCalledTimes(1);
     await user.type(screen.getByLabelText('Назва'), '!');
@@ -176,14 +178,52 @@ describe('Позиція меню', () => {
   });
 });
 
+describe('помилки сервера (режим api)', () => {
+  it('позицію щойно змінив хтось інший — пояснення, а не «немає зв’язку»', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const service: MenuService = { ...backend.menu, update: () => Promise.reject(new MenuError('VERSION_CONFLICT')) };
+    const user = userEvent.setup();
+    await wrap(<MenuItemScreen itemId="menu-lemonade" service={service} posService={backend.pos} onBack={jest.fn()} onSaved={jest.fn()} />);
+    await user.clear(await screen.findByLabelText('Ціна, ₴'));
+    await user.type(screen.getByLabelText('Ціна, ₴'), '70');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Позицію щойно змінив хтось інший. Поверніться до меню й відкрийте її знову.')).toBeOnTheScreen();
+  });
+
+  it('сервер не прийняв дані — окремий текст', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const service: MenuService = { ...backend.menu, create: () => Promise.reject(new MenuError('VALIDATION')) };
+    const user = userEvent.setup();
+    await wrap(<MenuItemScreen itemId="new" service={service} posService={backend.pos} onBack={jest.fn()} onSaved={jest.fn()} />);
+    await user.type(await screen.findByLabelText('Назва'), 'Морс');
+    await user.type(screen.getByLabelText('Ціна, ₴'), '50');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Сервер не прийняв дані позиції. Перевірте назву, ціну й категорію.')).toBeOnTheScreen();
+  });
+
+  it('немає доступу до меню — «Немає доступу», а не «Немає зв’язку»', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const service: MenuService = { ...backend.menu, list: () => Promise.reject(new MenuError('FORBIDDEN')) };
+    await wrap(<MenuScreen service={service} posService={backend.pos} {...handlers()} />);
+    expect(await screen.findByText('Немає доступу')).toBeOnTheScreen();
+    expect(screen.queryByText('Немає зв’язку')).toBeNull();
+  });
+
+  it('позиції вже немає — «Не знайдено»', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    await wrap(<MenuItemScreen itemId="missing" {...menuServices(backend)} onBack={jest.fn()} onSaved={jest.fn()} />);
+    expect(await screen.findByText('Не знайдено')).toBeOnTheScreen();
+  });
+});
+
 describe('Зауваження Марії (2026-12-10)', () => {
   it('фільтри → банер: відступ 16, як всюди', async () => {
-    await wrap(<MenuScreen service={createMockBackend({ delayMs: 0 }).menu} {...handlers()} />);
+    await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
     expect(await screen.findByTestId('menu-filters')).toHaveStyle({ marginBottom: 16 });
   });
 
   it('поле «Категорія» в кнопці — без вкладеної кнопки (у вебі «<button> у <button>»)', async () => {
-    await wrap(<MenuItemScreen itemId="menu-croissant" service={createMockBackend({ delayMs: 0 }).menu} onBack={jest.fn()} onSaved={jest.fn()} />);
+    await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={jest.fn()} onSaved={jest.fn()} />);
     const category = await screen.findByRole('button', { name: /^Категорія:/ });
     expect(within(category).queryAllByRole('button', { includeHiddenElements: true })).toHaveLength(0);
     expect(within(category).getByTestId('icon-chevron_right', { includeHiddenElements: true })).toBeOnTheScreen();

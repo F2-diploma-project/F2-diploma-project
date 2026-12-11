@@ -438,6 +438,8 @@ paths:
       responses:
         '204':
           description: Категорію видалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -608,7 +610,9 @@ paths:
       tags: [Catalog]
       operationId: updateMenuItem
       summary: Зміна позиції меню
-      description: 'Роль: `admin`. Передаються лише змінювані поля.'
+      description: |
+        Роль: `admin`. Передаються лише змінювані поля разом із `version`, яку клієнт прочитав
+        (оптимістичне блокування, як у лотів).
       x-required-roles: [admin]
       parameters:
         - $ref: '#/components/parameters/MenuItemId'
@@ -633,6 +637,18 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Позицію змінено іншим запитом після того, як клієнт її прочитав.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: VERSION_CONFLICT
+                message: Menu item was modified by another request.
+                details:
+                  expected: 1
+                  actual: 2
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2224,9 +2240,14 @@ components:
 
     MenuItemPatch:
       type: object
-      minProperties: 1
+      description: Версія, яку прочитав клієнт, і щонайменше одне змінюване поле.
+      required: [version]
+      minProperties: 2
       additionalProperties: false
       properties:
+        version:
+          type: integer
+          minimum: 1
         name:
           type: string
           minLength: 1
@@ -2243,7 +2264,7 @@ components:
 
     MenuItem:
       type: object
-      required: [id, name, category_id, base_price_minor, allergens, created_at, updated_at]
+      required: [id, name, category_id, base_price_minor, allergens, photo_url, version, created_at, updated_at]
       properties:
         id:
           type: string
@@ -2258,6 +2279,14 @@ components:
           minimum: 1
         allergens:
           $ref: '#/components/schemas/Allergens'
+        photo_url:
+          type: [string, 'null']
+          format: uri
+          description: Фото страви; заповнюється завантаженням фото (окрема функція), до того — `null`.
+        version:
+          type: integer
+          minimum: 1
+          description: Версія для оптимістичного блокування; передається в `PATCH`.
         created_at:
           type: string
           format: date-time

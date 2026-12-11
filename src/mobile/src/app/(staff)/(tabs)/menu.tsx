@@ -1,6 +1,6 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useAuth } from '../../../data/auth';
-import { backend } from '../../../data/mockStore';
+import { menuService, posService } from '../../../data/services';
 import { MenuScreen } from '../../../features/menu/MenuScreen';
 
 export default function AdminMenu() {
@@ -12,7 +12,7 @@ export default function AdminMenu() {
     <MenuScreen
       // Повернення з «Позиції меню» перечитує список.
       key={focused ? 'focused' : 'blurred'}
-      service={backend.menu}
+      service={menuService} posService={posService}
       onOpenItem={(id) => router.push(`/menu/${id}`)}
       onAddManual={() => router.push('/menu/new')}
       onConnectPos={() => router.push('/pos')}

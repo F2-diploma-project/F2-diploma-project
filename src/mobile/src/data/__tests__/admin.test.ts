@@ -26,28 +26,37 @@ describe('меню (заглушка)', () => {
     const backend = createMockBackend({ delayMs: 0 });
     const croissant = (await backend.menu.list()).find((i) => i.source === 'pos');
     if (!croissant) throw new Error('немає позиції з каси');
-    const saved = await backend.menu.update(croissant.id, { allergens: ['gluten'] });
+    const saved = await backend.menu.update(croissant.id, { version: croissant.version, allergens: ['gluten'] });
     expect(saved.allergens).toEqual(['gluten']);
-    await expect(backend.menu.update(croissant.id, { name: 'Інша назва' })).rejects.toMatchObject({ code: 'READ_ONLY' });
+    await expect(backend.menu.update(croissant.id, { version: saved.version, name: 'Інша назва' })).rejects.toMatchObject({ code: 'READ_ONLY' });
   });
 
   it('позицію, додану вручну, можна змінити повністю', async () => {
     const backend = createMockBackend({ delayMs: 0 });
     const manual = (await backend.menu.list()).find((i) => i.source === 'manual');
     if (!manual) throw new Error('немає позиції, доданої вручну');
-    const saved = await backend.menu.update(manual.id, { name: 'Лимонад м’ятний', base_price_minor: 7000 });
+    const saved = await backend.menu.update(manual.id, { version: manual.version, name: 'Лимонад м’ятний', base_price_minor: 7000 });
     expect(saved).toEqual(expect.objectContaining({ name: 'Лимонад м’ятний', base_price_minor: 7000 }));
     expect((await backend.menu.get(manual.id)).name).toBe('Лимонад м’ятний');
+  });
+
+  it('зміна зі старою версією — VERSION_CONFLICT, як на сервері', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const manual = (await backend.menu.list()).find((i) => i.source === 'manual');
+    if (!manual) throw new Error('немає позиції, доданої вручну');
+    const saved = await backend.menu.update(manual.id, { version: manual.version, base_price_minor: 7000 });
+    expect(saved.version).toBe(manual.version + 1);
+    await expect(backend.menu.update(manual.id, { version: manual.version, base_price_minor: 7500 })).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
   });
 
   it('каса не підключена → меню порожнє', async () => {
     const backend = createMockBackend({ delayMs: 0, pos: 'none' });
     expect(await backend.menu.list()).toEqual([]);
-    expect(await backend.menu.pos()).toEqual(expect.objectContaining({ connected: false }));
+    expect(await backend.pos.pos()).toEqual(expect.objectContaining({ connected: false }));
   });
 
   it('стан каси: Poster підключено, імпорт о 20:00', async () => {
-    expect(await createMockBackend({ delayMs: 0 }).menu.pos()).toEqual({ connected: true, provider: 'Poster', import_time: '20:00', import_before_close_min: 60 });
+    expect(await createMockBackend({ delayMs: 0 }).pos.pos()).toEqual({ connected: true, provider: 'Poster', import_time: '20:00', import_before_close_min: 60 });
   });
 });
 

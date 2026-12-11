@@ -2,7 +2,7 @@ import { PasswordHasher } from '../auth/password-hasher';
 import { createCliPool, runCli } from './cli-support';
 import { DEV_SEED, seedDev, SetupError } from './staff-setup';
 
-/** Demo accounts for local development only; the password comes from SEED_PASSWORD in .env. */
+/** Demo accounts and menu for local development only; the password comes from SEED_PASSWORD in .env. */
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new SetupError('Тестові дані не можна створювати в робочому середовищі (NODE_ENV=production).');
@@ -18,8 +18,8 @@ async function main(): Promise<void> {
     const logins = `${DEV_SEED.admin.login}, ${DEV_SEED.cashier.login}`;
     process.stdout.write(
       outcome === 'created'
-        ? `Створено заклад «${DEV_SEED.venue.name}» і облікові записи: ${logins}.\n`
-        : `Тестові дані вже є (${logins}) — нічого не змінено.\n`,
+        ? `Створено заклад «${DEV_SEED.venue.name}», облікові записи (${logins}) і демо-меню.\n`
+        : `Тестові облікові записи вже є (${logins}); демо-меню додано, якщо його ще не було.\n`,
     );
   } finally {
     await pool.end();

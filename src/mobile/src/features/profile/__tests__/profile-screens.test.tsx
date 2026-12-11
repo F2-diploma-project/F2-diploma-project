@@ -105,7 +105,7 @@ describe('Допомога', () => {
 describe('Налаштування адміністратора', () => {
   const admin = (extra: Partial<Parameters<typeof ProfileScreen>[0]> = {}, pos: 'connected' | 'none' = 'connected', staff: 'ok' | 'none' = 'ok') => {
     const backend = createMockBackend({ delayMs: 0, pos, staff });
-    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.menu} staffService={backend.staff} onStaff={jest.fn()} onPos={jest.fn()} onImport={jest.fn()} {...handlers()} {...extra} />;
+    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.pos} staffService={backend.staff} onStaff={jest.fn()} onPos={jest.fn()} onImport={jest.fn()} {...handlers()} {...extra} />;
   };
 
   it('рядок «Персонал»: скільки касирів і скільки вимкнено', async () => {

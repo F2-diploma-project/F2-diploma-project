@@ -5,13 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource } from '../../data/format';
-import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, type Category, type MenuItem, type MenuService, type PosStatus } from '../../data/menu';
+import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService, type PosService, type PosStatus } from '../../data/menu';
 import type { AllergenCode } from '../../data/types';
 import { size, space, useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 
-type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; item: MenuItem | null; categories: Category[]; pos: PosStatus };
+type Load = { state: 'loading' } | { state: 'error'; code: MenuErrorCode } | { state: 'ready'; item: MenuItem | null; categories: Category[]; pos: PosStatus };
 interface Form {
   name: string;
   price: string;
@@ -32,7 +32,7 @@ const fingerprint = (f: Form) => JSON.stringify({ ...f, allergens: [...f.allerge
 const fromMinor = (minor: number) => (minor % 100 ? (minor / 100).toFixed(2).replace('.', ',') : String(minor / 100));
 
 /** «Позиція меню»: для позицій з каси змінюються лише категорія й алергени; `itemId = 'new'` — нова позиція вручну. */
-export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: string; service: MenuService; onBack: () => void; onSaved: () => void }) {
+export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }: { itemId: string; service: MenuService; posService: PosService; onBack: () => void; onSaved: () => void }) {
   const t = useTheme();
   const c = t.colors;
   const isNew = itemId === 'new';
@@ -48,7 +48,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
 
   useEffect(() => {
     let alive = true;
-    Promise.all([isNew ? Promise.resolve(null) : service.get(itemId), service.categories(), service.pos()]).then(
+    Promise.all([isNew ? Promise.resolve(null) : service.get(itemId), service.categories(), posService.pos()]).then(
       ([item, categories, pos]) => {
         if (!alive) return;
         setLoad({ state: 'ready', item, categories, pos });
@@ -58,12 +58,12 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
         setForm(loaded);
         setInitial(fingerprint(loaded));
       },
-      () => alive && setLoad({ state: 'error' }),
+      (e: unknown) => alive && setLoad({ state: 'error', code: e instanceof MenuError ? e.code : 'NETWORK' }),
     );
     return () => {
       alive = false;
     };
-  }, [service, itemId, isNew, reloadKey]);
+  }, [service, posService, itemId, isNew, reloadKey]);
 
   const title = isNew ? 'Нова позиція' : 'Позиція меню';
   if (load.state !== 'ready') {
@@ -74,7 +74,7 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
           {load.state === 'loading' ? (
             <ActivityIndicator color={c.primary} size="large" />
           ) : (
-            <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося відкрити позицію. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
+            <EmptyState {...menuLoadError(load.code, 'Не вдалося відкрити позицію. Перевірте інтернет і спробуйте ще раз.')} actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
           )}
         </View>
       </SafeAreaView>
@@ -107,13 +107,13 @@ export function MenuItemScreen({ itemId, service, onBack, onSaved }: { itemId: s
       if (!item) {
         await service.create({ name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens });
       } else if (fromPos) {
-        await service.update(item.id, { category_id: form.categoryId, allergens });
+        await service.update(item.id, { version: item.version, category_id: form.categoryId, allergens });
       } else {
-        await service.update(item.id, { name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens });
+        await service.update(item.id, { version: item.version, name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens });
       }
       onSaved();
-    } catch {
-      setError('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
+    } catch (e) {
+      setError(menuSaveErrorText(e instanceof MenuError ? e.code : 'NETWORK'));
     } finally {
       setBusy(false);
     }

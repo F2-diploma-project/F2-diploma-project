@@ -2,7 +2,7 @@ import { LotError, type LotsService, type StaffLot, type VenueLotStatus } from '
 import type { BundleSuggestion, PickedImage, RecognitionItem, RecognitionJob, RecognitionService } from './recognition';
 import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
-import { MenuError, type Category, type MenuItem, type MenuService, type PosStatus } from './menu';
+import { MenuError, type Category, type MenuItem, type MenuService, type PosService, type PosStatus } from './menu';
 import { addDays, isoDate, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
 
@@ -53,7 +53,7 @@ export const FIXTURE_CATEGORIES: Category[] = [
 
 const created = '2026-11-01T09:00:00.000Z';
 const item = (id: string, name: string, category_id: string, price: number, allergens: MenuItem['allergens'], photo: number | null, source: MenuItem['source'] = 'pos'): MenuItem => ({
-  id, name, category_id, base_price_minor: price, allergens, created_at: created, updated_at: created, photo, source,
+  id, name, category_id, base_price_minor: price, allergens, version: 1, created_at: created, updated_at: created, photo, source,
 });
 
 /** Позиції меню закладу (ціни — звичайні, без знижки; від них рахується знижка лотів). */
@@ -326,20 +326,24 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       await menuWait();
       if (!input.name.trim()) throw new MenuError('VALIDATION');
       const stamp = now().toISOString();
-      const created: MenuItem = { id: `menu-new-${++seq}`, allergens: [], ...input, created_at: stamp, updated_at: stamp, photo: null, source: 'manual' };
+      const created: MenuItem = { id: `menu-new-${++seq}`, allergens: [], ...input, version: 1, created_at: stamp, updated_at: stamp, photo: null, source: 'manual' };
       menu = [...menu, created];
       return { ...created };
     },
     async update(id, patch) {
       await menuWait();
       const current = findItem(id);
+      if (patch.version !== current.version) throw new MenuError('VERSION_CONFLICT');
       // Назву й ціну позиції з каси змінюють у касі — при наступному імпорті вони однаково перезапишуться.
       if (current.source === 'pos' && (patch.name !== undefined || patch.base_price_minor !== undefined)) throw new MenuError('READ_ONLY');
       if (patch.name !== undefined && !patch.name.trim()) throw new MenuError('VALIDATION');
-      const next: MenuItem = { ...current, ...patch, updated_at: now().toISOString() };
+      const next: MenuItem = { ...current, ...patch, version: current.version + 1, updated_at: now().toISOString() };
       menu = menu.map((m) => (m.id === id ? next : m));
       return { ...next };
     },
+  };
+
+  const posService: PosService = {
     async pos() {
       await menuWait();
       return { ...posStatus };
@@ -425,7 +429,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
-  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService, menu: menuService, analytics: analyticsService };
+  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService, menu: menuService, pos: posService, analytics: analyticsService };
 }
 
 /** Один екземпляр на весь застосунок (поки немає API). */
