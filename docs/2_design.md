@@ -1254,6 +1254,7 @@ erDiagram
         varchar(200) name
         integer base_price_minor "kopiykas"
         text[] allergens
+        integer version
         timestamptz created_at
         timestamptz updated_at
     }
@@ -1434,6 +1435,7 @@ erDiagram
 | name | varchar(200) | NOT NULL | Назва позиції |
 | base_price_minor | integer | NOT NULL, CHECK > 0 | Базова ціна в копійках |
 | allergens | text[] | NOT NULL, DEFAULT '{}' | Алергени для маркування; порожній масив означає, що алергенів не виявлено |
+| version | integer | NOT NULL, DEFAULT 1, CHECK ≥ 1 | Номер версії для оптимістичного блокування: зміна позиції виконується за умови `version = :expected`, інакше `409 VERSION_CONFLICT` |
 | created_at | timestamptz | NOT NULL, DEFAULT now() | Момент створення запису |
 | updated_at | timestamptz | NOT NULL, DEFAULT now() | Момент останньої зміни запису |
 
