@@ -17,6 +17,20 @@ export interface FeedPage extends Page<FeedLotRecord> {
   serverTime: string;
 }
 
+/** The fields of a new draft lot; recognition builds it from a recognised dish. */
+export interface DraftLotInput {
+  /** The menu item the lot is made from; null for a bundle. */
+  menuItemId: string | null;
+  name: string;
+  description: string | null;
+  basePriceMinor: number;
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  allergens: string[];
+  bundleItems: { name: string; quantity: number }[];
+}
+
 export const FEED_PAGE_DEFAULT = 100;
 
 /** Statuses whose fields may still be changed (contract: PATCH is allowed for draft and active). */
@@ -58,29 +72,42 @@ export class LotsService {
     checkPickupWindow(pickupFrom, pickupTo);
 
     const lot = await withTransaction(this.pool, async (client) => {
-      if (menuItemId !== null) {
-        // Locked until the end of the transaction, so the item cannot be deleted before the lot refers to it.
-        const item = await catalogRepository.findItem(client, venueId, menuItemId, true);
-        if (!item) throw this.notFound(userId, 'menu_item', menuItemId);
-        checkPriceWithinMenu(body.base_price_minor, item.basePriceMinor);
-      }
-      const lotId = await lotsRepository.insert(client, {
+      const lotId = await this.createDraft(
+        client,
         venueId,
-        menuItemId,
-        name: body.name,
-        description: body.description ?? null,
-        basePriceMinor: body.base_price_minor,
-        quantity: body.quantity,
-        pickupFrom,
-        pickupTo,
-        allergens: body.allergens ?? [],
-        bundleItems: bundleItems.map((item) => ({ name: item.name, quantity: item.quantity })),
-      });
-      await lotsRepository.insertStatusChange(client, lotId, null, 'draft', userId);
+        {
+          menuItemId,
+          name: body.name,
+          description: body.description ?? null,
+          basePriceMinor: body.base_price_minor,
+          quantity: body.quantity,
+          pickupFrom,
+          pickupTo,
+          allergens: body.allergens ?? [],
+          bundleItems: bundleItems.map((item) => ({ name: item.name, quantity: item.quantity })),
+        },
+        userId,
+      );
       return this.reload(client, venueId, lotId);
     });
     this.logger.log(JSON.stringify({ event: 'lot.created', lot_id: lot.id, user_id: userId }));
     return lot;
+  }
+
+  /**
+   * Writes a draft lot inside the caller's transaction and returns its id; commit and rollback are the caller's.
+   * Lock order for callers: job, then menu item (locked here), then lot.
+   */
+  async createDraft(client: PoolClient, venueId: string, draft: DraftLotInput, changedBy: string): Promise<string> {
+    if (draft.menuItemId !== null) {
+      // Locked until the end of the transaction, so the item cannot be deleted before the lot refers to it.
+      const item = await catalogRepository.findItem(client, venueId, draft.menuItemId, true);
+      if (!item) throw this.notFound(changedBy, 'menu_item', draft.menuItemId);
+      checkPriceWithinMenu(draft.basePriceMinor, item.basePriceMinor);
+    }
+    const lotId = await lotsRepository.insert(client, { venueId, ...draft });
+    await lotsRepository.insertStatusChange(client, lotId, null, 'draft', changedBy);
+    return lotId;
   }
 
   async get(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
