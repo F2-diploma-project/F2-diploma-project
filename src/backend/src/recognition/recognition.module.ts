@@ -1,0 +1,47 @@
+import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Env } from '../config/env';
+import { DatabaseModule } from '../database/database.module';
+import type { ImageStoragePort } from './image-storage.port';
+import { RecognitionQueue } from './recognition.queue';
+import { RecognitionService } from './recognition.service';
+import { IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
+import { S3ImageStorage } from './s3-image-storage';
+import { VenueRecognitionController } from './venue-recognition.controller';
+
+@Module({
+  imports: [DatabaseModule],
+  controllers: [VenueRecognitionController],
+  providers: [
+    RecognitionService,
+    {
+      provide: IMAGE_STORAGE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): ImageStoragePort =>
+        new S3ImageStorage({
+          S3_ENDPOINT: config.get('S3_ENDPOINT', { infer: true }),
+          S3_REGION: config.get('S3_REGION', { infer: true }),
+          S3_BUCKET: config.get('S3_BUCKET', { infer: true }),
+          S3_ACCESS_KEY_ID: config.get('S3_ACCESS_KEY_ID', { infer: true }),
+          S3_SECRET_ACCESS_KEY: config.get('S3_SECRET_ACCESS_KEY', { infer: true }),
+        }),
+    },
+    {
+      provide: RECOGNITION_QUEUE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): RecognitionQueue =>
+        new RecognitionQueue(config.get('REDIS_URL', { infer: true })),
+    },
+  ],
+})
+export class RecognitionModule implements OnApplicationShutdown {
+  constructor(
+    @Inject(IMAGE_STORAGE) private readonly storage: ImageStoragePort,
+    @Inject(RECOGNITION_QUEUE) private readonly queue: RecognitionQueue,
+  ) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.queue.close();
+    if (this.storage instanceof S3ImageStorage) this.storage.destroy();
+  }
+}

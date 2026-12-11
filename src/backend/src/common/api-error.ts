@@ -27,6 +27,7 @@ export type ErrorCode =
   | 'TOKEN_EXPIRED'
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
+  | 'INVALID_IMAGE'
   | 'INTERNAL_ERROR';
 
 export interface ErrorBody {
@@ -68,6 +69,20 @@ export class ApiError extends HttpException {
 
   static notFound(): ApiError {
     return new ApiError(HttpStatus.NOT_FOUND, { code: 'NOT_FOUND', message: 'Resource not found.' });
+  }
+
+  static invalidImage(): ApiError {
+    return new ApiError(HttpStatus.BAD_REQUEST, {
+      code: 'INVALID_IMAGE',
+      message: 'Only JPEG and PNG images are accepted.',
+    });
+  }
+
+  static serviceUnavailable(): ApiError {
+    return new ApiError(HttpStatus.SERVICE_UNAVAILABLE, {
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Service is temporarily unavailable.',
+    });
   }
 
   static invalidCredentials(): ApiError {

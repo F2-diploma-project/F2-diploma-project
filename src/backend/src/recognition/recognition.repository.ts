@@ -51,6 +51,19 @@ export interface NewJob {
   imageKey: string;
 }
 
+export interface NewItem {
+  jobId: string;
+  venueId: string;
+  position: number;
+  name: string;
+  quantity: number;
+  confidence: number;
+  reviewStatus: ItemReviewStatus;
+  box: ItemBox | null;
+  menuItemId: string | null;
+  lotId: string | null;
+}
+
 interface JobRow {
   id: string;
   venue_id: string;
@@ -160,5 +173,48 @@ export const recognitionRepository = {
   /** For the Worker, which has no venue yet: it checks the venue against the image key itself. */
   findById(db: Db, jobId: string): Promise<RecognitionJobRecord | null> {
     return load(db, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1`, [jobId]);
+  },
+
+  /** Locks the job row until the end of the transaction; null when it does not exist. */
+  async lockById(client: PoolClient, jobId: string): Promise<RecognitionJobRecord | null> {
+    return load(client, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
+  },
+
+  /** The Worker picked the job up: one more attempt is counted. */
+  async markProcessing(db: Db, jobId: string): Promise<void> {
+    await db.query(
+      `UPDATE recognition_jobs SET status = 'processing', attempts = attempts + 1, updated_at = clock_timestamp()
+       WHERE id = $1`,
+      [jobId],
+    );
+  },
+
+  async insertItem(client: PoolClient, item: NewItem): Promise<void> {
+    await client.query(
+      `INSERT INTO recognition_items
+         (job_id, venue_id, position, name, quantity, confidence, review_status, box, menu_item_id, lot_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        item.jobId,
+        item.venueId,
+        item.position,
+        item.name,
+        item.quantity,
+        item.confidence,
+        item.reviewStatus,
+        item.box === null ? null : JSON.stringify(item.box),
+        item.menuItemId,
+        item.lotId,
+      ],
+    );
+  },
+
+  async markCompleted(db: Db, jobId: string): Promise<void> {
+    await db.query(
+      `UPDATE recognition_jobs
+       SET status = 'completed', updated_at = clock_timestamp(), finished_at = clock_timestamp()
+       WHERE id = $1`,
+      [jobId],
+    );
   },
 };
