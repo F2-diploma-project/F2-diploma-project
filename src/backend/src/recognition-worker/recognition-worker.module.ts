@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import { ConfigService } from '@nestjs/config';
 import { WorkerEnv } from '../config/env';
 import { DatabaseModule } from '../database/database.module';
@@ -7,13 +8,17 @@ import { LotsService } from '../lots/lots.service';
 import { ImageStoragePort } from '../recognition/image-storage.port';
 import { DRAFT_LOT_WRITER, IMAGE_STORAGE } from '../recognition/recognition.tokens';
 import { S3ImageStorage } from '../recognition/s3-image-storage';
+import { REDIS_CLIENT, RedisModule } from '../redis/redis.module';
+import { BudgetedVision, RAW_VISION_PORT } from './budgeted-vision';
+import { DailyBudget } from './daily-budget';
 import { ProcessRecognitionUseCase } from './process-recognition.use-case';
 import { RecognitionConsumer } from './recognition.consumer';
+import { DEFAULT_WORKER_OPTIONS, RECOGNITION_WORKER_OPTIONS } from './retry.policy';
 import { createVisionPort } from './vision/vision.factory';
 import { VISION_PORT, VisionPort } from './vision/vision.port';
 
 @Module({
-  imports: [DatabaseModule, LotsModule],
+  imports: [DatabaseModule, LotsModule, RedisModule],
   providers: [
     ProcessRecognitionUseCase,
     RecognitionConsumer,
@@ -32,14 +37,21 @@ import { VISION_PORT, VisionPort } from './vision/vision.port';
           }),
         }),
     },
+    { provide: RECOGNITION_WORKER_OPTIONS, useValue: DEFAULT_WORKER_OPTIONS },
     {
-      provide: VISION_PORT,
+      provide: RAW_VISION_PORT,
       inject: [ConfigService],
       useFactory: (config: ConfigService<WorkerEnv, true>): VisionPort =>
         createVisionPort({
           VISION_PROVIDER: config.get('VISION_PROVIDER', { infer: true }),
           GEMINI_API_KEY: config.get('GEMINI_API_KEY', { infer: true }),
         }),
+    },
+    {
+      provide: VISION_PORT,
+      inject: [RAW_VISION_PORT, REDIS_CLIENT, ConfigService],
+      useFactory: (raw: VisionPort, redis: Redis, config: ConfigService<WorkerEnv, true>): VisionPort =>
+        new BudgetedVision(raw, new DailyBudget(redis, config.get('GEMINI_DAILY_LIMIT', { infer: true }))),
     },
   ],
 })

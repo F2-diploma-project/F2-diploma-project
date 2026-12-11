@@ -3,6 +3,10 @@ import { Redis } from 'ioredis';
 
 export const RECOGNITION_QUEUE_NAME = 'recognition';
 export const RECOGNITION_DLQ_NAME = 'recognition-dlq';
+/** One first try and three retries. */
+export const RECOGNITION_ATTEMPTS = 4;
+/** Exponential back-off base: the retries wait 2, 4 and 8 seconds. */
+export const RECOGNITION_BACKOFF_MS = 2000;
 
 const CONNECTION_TIMEOUT_MS = 1000;
 /** Queue.add waits for the first connection without a limit, so enqueue gets its own. */
@@ -21,7 +25,10 @@ export class RecognitionQueue {
   private readonly queue: Queue<RecognitionJobData>;
   private readonly deadLetters: Queue<RecognitionJobData>;
 
-  constructor(redisUrl: string) {
+  private readonly backoffDelayMs: number;
+
+  constructor(redisUrl: string, options: { backoffDelayMs?: number } = {}) {
+    this.backoffDelayMs = options.backoffDelayMs ?? RECOGNITION_BACKOFF_MS;
     this.connection = new Redis(redisUrl, {
       connectTimeout: CONNECTION_TIMEOUT_MS,
       enableOfflineQueue: false,
@@ -44,7 +51,12 @@ export class RecognitionQueue {
       }, ENQUEUE_TIMEOUT_MS);
     });
     try {
-      await Promise.race([this.queue.add('recognize', { jobId }, { jobId, removeOnComplete: true }), timeout]);
+      await Promise.race([this.queue.add('recognize', { jobId }, {
+          jobId,
+          removeOnComplete: true,
+          attempts: RECOGNITION_ATTEMPTS,
+          backoff: { type: 'exponential', delay: this.backoffDelayMs },
+        }), timeout]);
     } finally {
       clearTimeout(timer);
     }
