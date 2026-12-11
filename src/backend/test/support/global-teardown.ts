@@ -18,6 +18,7 @@ const IMPLEMENTED_OPERATIONS = [
   'openapi PATCH /v1/venue/lots/{lotId}',
   'openapi POST /v1/venue/lots/{lotId}/publish',
   'openapi POST /v1/venue/lots/{lotId}/withdraw',
+  'openapi POST /v1/venue/lots/{lotId}/unpublish',
   'openapi POST /v1/venue/redemptions',
   'openapi POST /v1/venue/redemptions/lookup',
   'openapi GET /v1/venue/me',

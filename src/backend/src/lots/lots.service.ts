@@ -142,6 +142,16 @@ export class LotsService {
     return this.transition(userId, venueId, lotId, 'active', 'withdrawn', () => undefined);
   }
 
+  /**
+   * active → draft (undo of a fresh publication), only while nobody has bought the lot. The lot row stays locked
+   * from the order check to the status change, and a purchase locks the same row first, so none can slip in between.
+   */
+  async unpublish(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
+    return this.transition(userId, venueId, lotId, 'active', 'draft', async (lot, client) => {
+      if (await lotsRepository.hasOrders(client, lot.id)) throw ApiError.lotHasOrders();
+    });
+  }
+
   /** Counter of GET /v1/venue/me/today. */
   countPublishedToday(venueId: string, userId: string): Promise<number> {
     return lotsRepository.countPublishedToday(this.pool, venueId, userId);
@@ -196,12 +206,12 @@ export class LotsService {
     lotId: string,
     from: LotStatus,
     to: LotStatus,
-    check: (lot: LotRecord) => void,
+    check: (lot: LotRecord, client: PoolClient) => void | Promise<void>,
   ): Promise<LotRecord> {
     const lot = await withTransaction(this.pool, async (client) => {
       const current = await this.lockForChange(client, userId, venueId, lotId);
       if (current.status !== from) throw ApiError.invalidStateTransition(current.status, to);
-      check(current);
+      await check(current, client);
       await lotsRepository.update(client, current.id, { ...current, status: to }, to === 'active');
       await lotsRepository.insertStatusChange(client, current.id, from, to, userId);
       return this.reload(client, venueId, current.id);

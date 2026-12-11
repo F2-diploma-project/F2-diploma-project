@@ -1008,6 +1008,55 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/lots/{lotId}/unpublish:
+    post:
+      tags: [Venue lots]
+      operationId: unpublishVenueLot
+      summary: Повернення опублікованого лота в чернетки
+      description: |
+        Роль: `admin` або `cashier`. Переводить лот зі статусу `active` у статус `draft` (скасування щойно зробленої
+        публікації). Можливо лише поки на лот немає жодного замовлення: інакше `409 LOT_HAS_ORDERS`, і лот можна лише
+        відкликати (`withdraw`). Перевірка замовлень і зміна статусу виконуються атомарно, тож покупка між ними
+        неможлива. Чернетка зникає зі стрічки B2C, бо стрічка показує лише активні лоти.
+      parameters:
+        - $ref: '#/components/parameters/LotId'
+      responses:
+        '200':
+          description: Лот повернуто в чернетки.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VenueLot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Лот не активний або його вже купують.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notActive:
+                  summary: Лот не в статусі active
+                  value:
+                    code: INVALID_STATE_TRANSITION
+                    message: Transition from status draft to draft is not allowed.
+                    details:
+                      current: draft
+                hasOrders:
+                  summary: На лот уже є замовлення
+                  value:
+                    code: LOT_HAS_ORDERS
+                    message: Lot already has orders and can only be withdrawn.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/redemptions:
     post:
       tags: [Redemptions]
@@ -1930,6 +1979,7 @@ components:
             - ITEM_ALREADY_REVIEWED
             - VERSION_CONFLICT
             - INVALID_STATE_TRANSITION
+            - LOT_HAS_ORDERS
             - LOT_NOT_FOUND
             - ORDER_NOT_FOUND
             - INSUFFICIENT_QUANTITY

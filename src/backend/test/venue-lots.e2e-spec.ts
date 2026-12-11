@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { createApiKey } from '../src/cli/api-key-setup';
 import { createTestApp, TestApp } from './support/test-app';
 
 interface VenueLotBody {
@@ -562,6 +564,73 @@ describe('Venue lots', () => {
         message: 'Transition from status draft to withdrawn is not allowed.',
         details: { current: 'draft' },
       });
+    });
+  });
+
+  describe('POST /v1/venue/lots/{lotId}/unpublish', () => {
+    async function order(lotId: string): Promise<void> {
+      const { key } = await createApiKey(t.pool, 'b2c-module');
+      await t
+        .http()
+        .post('/v1/orders')
+        .set('X-API-Key', key)
+        .send({ order_id: randomUUID(), lot_id: lotId, quantity: 1, unit_price_minor: 4500, currency: 'UAH', purchased_at: new Date().toISOString() })
+        .expect(201);
+    }
+
+    it('returns an active lot without orders to drafts and logs who did it', async () => {
+      const lot = await createLot(croissants({ pickup_from: inHours(-1) }));
+      const published = await publish(lot.id);
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/unpublish`).set(...bearer(cashierToken)).expect(200);
+
+      expect(response.body).toMatchObject({ status: 'draft', version: published.version + 1 });
+      const history = await t.pool.query<{ from_status: string; to_status: string; changed_by: string }>(
+        'SELECT from_status, to_status, changed_by FROM lot_status_history WHERE lot_id = $1 ORDER BY changed_at DESC, id DESC LIMIT 1',
+        [lot.id],
+      );
+      expect(history.rows[0]).toEqual({ from_status: 'active', to_status: 'draft', changed_by: cashierId });
+      await t.http().get(`/v1/lots/${lot.id}`).set('X-API-Key', (await createApiKey(t.pool, 'feed')).key).expect(404);
+    });
+
+    it('is available to the admin role too', async () => {
+      const lot = await createLot();
+      await publish(lot.id);
+
+      await t.http().post(`/v1/venue/lots/${lot.id}/unpublish`).set(...bearer(adminToken)).expect(200);
+    });
+
+    it('answers 409 LOT_HAS_ORDERS once the lot has an order and keeps it active', async () => {
+      const lot = await createLot(croissants({ pickup_from: inHours(-1) }));
+      await publish(lot.id);
+      await order(lot.id);
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/unpublish`).set(...bearer(cashierToken)).expect(409);
+
+      expect((response.body as ErrorBody).code).toBe('LOT_HAS_ORDERS');
+      const after = await t.http().get(`/v1/venue/lots/${lot.id}`).set(...bearer(cashierToken)).expect(200);
+      expect((after.body as VenueLotBody).status).toBe('active');
+    });
+
+    it('answers 409 INVALID_STATE_TRANSITION for a draft', async () => {
+      const lot = await createLot();
+
+      const response = await t.http().post(`/v1/venue/lots/${lot.id}/unpublish`).set(...bearer(cashierToken)).expect(409);
+
+      expect(response.body).toEqual({
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Transition from status draft to draft is not allowed.',
+        details: { current: 'draft' },
+      });
+    });
+
+    it('answers 404 for a lot of another venue', async () => {
+      const otherVenue = await t.createVenue({ name: 'Кав\'ярня «Зерно»' });
+      await t.createStaff({ venueId: otherVenue, login: 'cashier.other', role: 'cashier' });
+      const foreign = await createLot(croissants(), (await t.login('cashier.other')).access_token);
+      await publish(foreign.id, (await t.login('cashier.other')).access_token);
+
+      await t.http().post(`/v1/venue/lots/${foreign.id}/unpublish`).set(...bearer(cashierToken)).expect(404);
     });
   });
 });
