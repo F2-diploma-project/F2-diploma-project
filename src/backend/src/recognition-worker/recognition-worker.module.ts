@@ -9,7 +9,7 @@ import { DRAFT_LOT_WRITER, IMAGE_STORAGE } from '../recognition/recognition.toke
 import { S3ImageStorage } from '../recognition/s3-image-storage';
 import { ProcessRecognitionUseCase } from './process-recognition.use-case';
 import { RecognitionConsumer } from './recognition.consumer';
-import { FakeVisionAdapter } from './vision/fake-vision.adapter';
+import { createVisionPort } from './vision/vision.factory';
 import { VISION_PORT, VisionPort } from './vision/vision.port';
 
 @Module({
@@ -27,19 +27,19 @@ import { VISION_PORT, VisionPort } from './vision/vision.port';
           S3_REGION: config.get('S3_REGION', { infer: true }),
           S3_BUCKET: config.get('S3_BUCKET', { infer: true }),
           S3_ACCESS_KEY_ID: config.get('S3_ACCESS_KEY_ID', { infer: true }),
-          S3_SECRET_ACCESS_KEY: config.get('S3_SECRET_ACCESS_KEY', { infer: true }),
+          S3_SECRET_ACCESS_KEY: config.get('S3_SECRET_ACCESS_KEY', {
+            infer: true,
+          }),
         }),
     },
     {
       provide: VISION_PORT,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<WorkerEnv, true>): VisionPort => {
-        // The Gemini adapter arrives in a later slice; until then only the fake provider exists.
-        if (config.get('VISION_PROVIDER', { infer: true }) !== 'fake') {
-          throw new Error('VISION_PROVIDER=gemini is not implemented yet');
-        }
-        return new FakeVisionAdapter([]);
-      },
+      useFactory: (config: ConfigService<WorkerEnv, true>): VisionPort =>
+        createVisionPort({
+          VISION_PROVIDER: config.get('VISION_PROVIDER', { infer: true }),
+          GEMINI_API_KEY: config.get('GEMINI_API_KEY', { infer: true }),
+        }),
     },
   ],
 })
