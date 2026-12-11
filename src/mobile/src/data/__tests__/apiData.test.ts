@@ -126,6 +126,8 @@ describe('лоти через бекенд', () => {
     ['409 VERSION_CONFLICT', json(409, { code: 'VERSION_CONFLICT', message: 'x', details: { expected: 1, actual: 2 } }), 'VERSION_CONFLICT'],
     ['409 INVALID_STATE_TRANSITION', json(409, { code: 'INVALID_STATE_TRANSITION', message: 'x' }), 'INVALID_STATE'],
     ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
+    ['400 — сервер не прийняв дані', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
+    ['403 — немає доступу', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
     ['немає зв’язку', 'offline' as const, 'NETWORK'],
     ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' }), 'NETWORK'],
   ])('помилка зміни: %s', async (_name, reply, code) => {
@@ -193,6 +195,7 @@ describe('персонал через бекенд', () => {
     ['409 LOGIN_TAKEN', json(409, { code: 'LOGIN_TAKEN', message: 'x' }), 'LOGIN_TAKEN'],
     ['400', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
     ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
+    ['403 — немає доступу', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
     ['немає зв’язку', 'offline' as const, 'NETWORK'],
   ])('помилка створення: %s', async (_name, reply, code) => {
     const t = await setup({ 'POST /v1/venue/staff': [reply] });

@@ -8,6 +8,7 @@ import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, TopBar } from 
 import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
+import { FORBIDDEN_TEXT } from '../../data/staff';
 import { size, space, useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
@@ -220,9 +221,14 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
         onSaved();
       }
     } catch (e) {
-      setError(e instanceof LotError && e.code === 'VERSION_CONFLICT'
+      const code = e instanceof LotError ? e.code : 'NETWORK';
+      setError(code === 'VERSION_CONFLICT'
         ? 'Лот щойно змінив інший працівник. Поверніться до списку й відкрийте його знову.'
-        : 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
+        : code === 'VALIDATION'
+          ? 'Сервер не прийняв дані лота. Перевірте ціну, кількість і час видачі.'
+          : code === 'FORBIDDEN'
+            ? FORBIDDEN_TEXT
+            : 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
     } finally {
       setBusy(null);
     }

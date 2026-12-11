@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockBackend } from '../../../data/mockStore';
+import { StaffError } from '../../../data/staff';
 import { ThemeProvider } from '../../../theme';
 import { CashierScreen } from '../CashierScreen';
 import { NewCashierScreen } from '../NewCashierScreen';
@@ -118,6 +119,14 @@ describe('Новий касир', () => {
     await user.type(screen.getByLabelText('Логін'), login);
     await user.type(screen.getByLabelText('Тимчасовий пароль'), password);
   };
+
+  it('403 — пояснення про доступ, а не про звʼязок', async () => {
+    const { user, service } = await setup();
+    jest.spyOn(service, 'create').mockRejectedValueOnce(new StaffError('FORBIDDEN'));
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Створити обліковий запис' }));
+    expect(await screen.findByText('Немає доступу до цієї дії. Увійдіть під іншим обліковим записом.')).toBeOnTheScreen();
+  });
 
   it('банер, поля й підказки', async () => {
     const { user, onClose } = await setup();

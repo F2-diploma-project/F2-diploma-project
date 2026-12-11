@@ -54,6 +54,8 @@ function toLotError(e: unknown): LotError {
   if (e instanceof ApiRequestError) {
     if (e.code === 'VERSION_CONFLICT') return new LotError('VERSION_CONFLICT');
     if (e.code === 'INVALID_STATE_TRANSITION') return new LotError('INVALID_STATE');
+    if (e.status === 400) return new LotError('VALIDATION');
+    if (e.status === 403) return new LotError('FORBIDDEN');
     if (e.status === 404) return new LotError('NOT_FOUND');
   }
   return new LotError('NETWORK');
@@ -154,6 +156,7 @@ function toStaffError(e: unknown): StaffError {
   if (e instanceof ApiRequestError) {
     if (e.code === 'LOGIN_TAKEN') return new StaffError('LOGIN_TAKEN');
     if (e.status === 400) return new StaffError('VALIDATION');
+    if (e.status === 403) return new StaffError('FORBIDDEN');
     if (e.status === 404) return new StaffError('NOT_FOUND');
   }
   return new StaffError('NETWORK');

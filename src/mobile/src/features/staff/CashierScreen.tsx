@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, TopBar } from '../../components/ui';
-import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
+import { FORBIDDEN_TEXT, StaffError, isAnonymized, type Staff, type StaffService } from '../../data/staff';
 import { size, useTheme } from '../../theme';
 import { Avatar, statusOf, StatusPill } from './StaffCard';
 
@@ -45,8 +45,8 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
     try {
       await service.anonymize(staffId);
       onAnonymized();
-    } catch {
-      setProblem('Не вдалося знеособити. Перевірте звʼязок і спробуйте ще раз.');
+    } catch (e) {
+      setProblem(e instanceof StaffError && e.code === 'FORBIDDEN' ? FORBIDDEN_TEXT : 'Не вдалося знеособити. Перевірте звʼязок і спробуйте ще раз.');
       setBusy(false);
     }
   };

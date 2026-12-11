@@ -51,7 +51,7 @@ export interface LotCreate {
   photo?: number | string | null;
 }
 
-export type LotErrorCode = 'VERSION_CONFLICT' | 'INVALID_STATE' | 'NOT_FOUND' | 'NETWORK';
+export type LotErrorCode = 'VERSION_CONFLICT' | 'INVALID_STATE' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN' | 'NETWORK';
 
 export class LotError extends Error {
   constructor(public readonly code: LotErrorCode) {
