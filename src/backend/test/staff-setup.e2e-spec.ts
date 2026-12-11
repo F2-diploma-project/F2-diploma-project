@@ -129,6 +129,35 @@ describe('First admin setup (CLI)', () => {
       expect([venues.rows[0]?.n, users.rows[0]?.n]).toEqual(['1', '2']);
     });
 
+    it('fills the demo venue menu, as in the mobile mock data, once', async () => {
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+
+      const admin = await t.login('admin.maria', 'correct-horse-battery');
+      const auth: [string, string] = ['Authorization', `Bearer ${admin.access_token}`];
+      const categories = await t.http().get('/v1/venue/categories').set(...auth).expect(200);
+      expect((categories.body as { items: { name: string }[] }).items.map((c) => c.name)).toEqual([
+        'Випічка',
+        'Напої',
+        'Набори',
+      ]);
+      const menu = await t.http().get('/v1/venue/menu-items').set(...auth).expect(200);
+      const items = (menu.body as { items: { name: string; base_price_minor: number }[] }).items;
+      expect(items).toHaveLength(8);
+      expect(items[0]).toMatchObject({ name: 'Круасан з мигдалем', base_price_minor: 9500 });
+    });
+
+    it('adds the demo menu to a demo venue seeded before the menu existed', async () => {
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+      await t.pool.query('DELETE FROM menu_items');
+      await t.pool.query('DELETE FROM categories');
+
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+
+      const count = await t.pool.query<{ n: string }>('SELECT count(*) AS n FROM menu_items');
+      expect(count.rows[0]?.n).toBe('8');
+    });
+
     it('refuses a password shorter than the login rules allow', async () => {
       await expect(seedDev(t.pool, hasher, 'short')).rejects.toThrow(SetupError);
     });

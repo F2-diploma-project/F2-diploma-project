@@ -46,7 +46,7 @@ docker compose up -d --wait
 npm ci && cp .env.example .env && npm run build
 npm run keys:generate   # вставити обидва рядки JWT_* у .env; там же задати SEED_PASSWORD
 npm run migrate         # створює схему b2b і таблиці з файлів migrations/
-npm run seed:dev        # тестовий заклад «Пекарня «Жито»»: admin.maria, cashier.olena
+npm run seed:dev        # тестовий заклад «Пекарня «Жито»»: admin.maria, cashier.olena і демо-меню
 npm run start:dev
 ```
 

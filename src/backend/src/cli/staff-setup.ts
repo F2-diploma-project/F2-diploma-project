@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { LOGIN_MAX, LOGIN_MIN, LOGIN_PATTERN, PASSWORD_MAX, PASSWORD_MIN } from '../auth/auth.dto';
 import { PasswordHasher } from '../auth/password-hasher';
+import { catalogRepository } from '../catalog/catalog.repository';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { DISPLAY_NAME_MAX, DISPLAY_NAME_MIN } from '../staff/staff.dto';
 import { usersRepository } from '../users/users.repository';
@@ -114,11 +115,60 @@ export const DEV_SEED = {
   cashier: { login: 'cashier.olena', displayName: 'Олена Коваль' },
 } as const;
 
-/** Creates the demo venue and accounts once; running it again changes nothing. */
+/** Demo menu of the venue: the same categories, names and regular prices as the mobile mock data. */
+export const DEV_MENU = [
+  {
+    category: 'Випічка',
+    items: [
+      { name: 'Круасан з мигдалем', price: 9500, allergens: ['gluten', 'nuts', 'milk'] },
+      { name: 'Сирник із родзинками', price: 8000, allergens: ['milk', 'eggs'] },
+      { name: 'Кіш зі шпинатом', price: 12000, allergens: ['gluten', 'eggs', 'milk'] },
+      { name: 'Багет житній', price: 4800, allergens: ['gluten'] },
+    ],
+  },
+  {
+    category: 'Напої',
+    items: [
+      { name: 'Лимонад домашній', price: 6500, allergens: [] },
+      { name: 'Кава фільтр', price: 5500, allergens: [] },
+    ],
+  },
+  {
+    category: 'Набори',
+    items: [
+      { name: 'Сет «Круасан + кава»', price: 14000, allergens: ['gluten', 'milk'] },
+      { name: 'Сет «Сирник + чай»', price: 11500, allergens: ['milk', 'eggs'] },
+    ],
+  },
+] as const;
+
+/** Fills the menu of a venue that has no categories yet (a venue seeded before the menu existed gets it too). */
+async function seedDevMenu(pool: Pool, venueId: string): Promise<void> {
+  await withTransaction(pool, async (client) => {
+    await client.query('SELECT 1 FROM venues WHERE id = $1 FOR UPDATE', [venueId]);
+    if ((await catalogRepository.listCategories(client, venueId)).length > 0) return;
+    for (const group of DEV_MENU) {
+      const category = await catalogRepository.insertCategory(client, venueId, group.category);
+      for (const item of group.items) {
+        await catalogRepository.insertItem(client, venueId, {
+          categoryId: category.id,
+          name: item.name,
+          basePriceMinor: item.price,
+          allergens: [...item.allergens],
+        });
+      }
+    }
+  });
+}
+
+/** Creates the demo venue, accounts and menu once; running it again changes nothing. */
 export async function seedDev(pool: Pool, hasher: PasswordHasher, password: string): Promise<'created' | 'exists'> {
   validateAccount(DEV_SEED.admin.login, DEV_SEED.admin.displayName, password);
   const existing = await usersRepository.findForLogin(pool, DEV_SEED.admin.login);
-  if (existing) return 'exists';
+  if (existing) {
+    await seedDevMenu(pool, existing.venueId);
+    return 'exists';
+  }
 
   const { venueId } = await createAdmin(pool, hasher, {
     venue: DEV_SEED.venue,
@@ -133,5 +183,6 @@ export async function seedDev(pool: Pool, hasher: PasswordHasher, password: stri
     passwordHash: await hasher.hash(password),
     role: 'cashier',
   });
+  await seedDevMenu(pool, venueId);
   return 'created';
 }
