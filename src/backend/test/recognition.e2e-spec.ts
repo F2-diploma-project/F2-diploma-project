@@ -162,7 +162,8 @@ describe('Recognition: photo -> Worker -> draft lot -> GET (tracer)', () => {
     const job = await waitForStatus(accepted.job_id, 'completed');
 
     expect(job.items).toHaveLength(1);
-    expect(fake.calls[0]?.mimeType).toBe('image/png');
+    // Slice 4: the worker re-encodes every photo to JPEG before Vision.
+    expect(fake.calls[0]?.mimeType).toBe('image/jpeg');
   });
 
   it('rejects a request without a file with 400', async () => {

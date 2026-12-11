@@ -10,9 +10,10 @@ import { matchMenuItem, normalizeName } from '../recognition/domain/menu-matcher
 import { VisionItem, VisionResponseValidator } from '../recognition/domain/vision-response.validator';
 import type { DraftLotWriter } from '../recognition/draft-lot-writer.port';
 import type { ImageStoragePort } from '../recognition/image-storage.port';
-import { sniffImageType } from '../recognition/image-type';
 import { type JobErrorCode, type NewItem, recognitionRepository } from '../recognition/recognition.repository';
 import { DRAFT_LOT_WRITER, IMAGE_STORAGE } from '../recognition/recognition.tokens';
+import { ImageSanitizer } from './image-sanitizer';
+import { TenantGuard } from './tenant.guard';
 import { VISION_PORT, type VisionPort } from './vision/vision.port';
 
 const FINAL_STATUSES = ['completed', 'failed', 'needs_review'];
@@ -26,6 +27,8 @@ const FINAL_STATUSES = ['completed', 'failed', 'needs_review'];
 export class ProcessRecognitionUseCase {
   private readonly logger = new Logger('RecognitionWorker');
   private readonly validator = new VisionResponseValidator();
+  private readonly tenantGuard = new TenantGuard();
+  private readonly sanitizer = new ImageSanitizer();
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
@@ -34,7 +37,8 @@ export class ProcessRecognitionUseCase {
     @Inject(DRAFT_LOT_WRITER) private readonly lots: DraftLotWriter,
   ) {}
 
-  async run(jobId: string): Promise<void> {
+  /** `message.venueId` is the venue named in the queue message; it must match the job row. */
+  async run(jobId: string, message?: { venueId?: string }): Promise<void> {
     const job = await withTransaction(this.pool, async (client) => {
       const locked = await recognitionRepository.lockJob(client, jobId);
       if (!locked || FINAL_STATUSES.includes(locked.status)) return null;
@@ -43,13 +47,18 @@ export class ProcessRecognitionUseCase {
     });
     if (!job) return;
 
-    const image = await this.storage.get(job.imageKey);
-    if (image === null) throw new Error('Photo is missing from the storage');
-    const mimeType = sniffImageType(image);
-    if (mimeType === null) throw new Error('Stored photo is not a JPEG or PNG');
+    if (!this.tenantGuard.isOwn({ jobId, venueId: job.venueId, messageVenueId: message?.venueId ?? job.venueId, imageKey: job.imageKey })) {
+      await this.failUnrecoverable(jobId, 'TENANT_MISMATCH');
+    }
+
+    const stored = await this.storage.get(job.imageKey);
+    if (stored === null) await this.failUnrecoverable(jobId, 'IMAGE_MISSING');
+    const image = await this.sanitizer.sanitize(stored as Buffer);
+    if (image === null) await this.failUnrecoverable(jobId, 'IMAGE_CORRUPT');
+    const mimeType = 'image/jpeg';
 
     const menu = await catalogRepository.listItems(this.pool, job.venueId, null);
-    const { raw } = await this.vision.recognize({ image, mimeType, menuNames: menu.map((item) => item.name), jobId });
+    const { raw } = await this.vision.recognize({ image: image as Buffer, mimeType, menuNames: menu.map((item) => item.name), jobId });
 
     const checked = this.validator.validate(raw);
     if (!checked.ok) {
@@ -76,6 +85,13 @@ export class ProcessRecognitionUseCase {
     if (status !== null) {
       this.logger.log(JSON.stringify({ event: 'recognition.job_finished', job_id: jobId, status }));
     }
+  }
+
+  /** Marks the job failed with a code that no retry can fix, and stops it before Vision. */
+  private async failUnrecoverable(jobId: string, code: 'TENANT_MISMATCH' | 'IMAGE_MISSING' | 'IMAGE_CORRUPT'): Promise<never> {
+    // JobErrorCode in recognition.repository.ts still lists only two codes; the database enum has all of them.
+    await this.fail(jobId, code as JobErrorCode);
+    throw new UnrecoverableError(code);
   }
 
   private async fail(jobId: string, code: JobErrorCode): Promise<void> {
