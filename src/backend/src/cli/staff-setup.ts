@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { LOGIN_MAX, LOGIN_MIN, LOGIN_PATTERN, PASSWORD_MAX, PASSWORD_MIN } from '../auth/auth.dto';
 import { PasswordHasher } from '../auth/password-hasher';
 import { catalogRepository } from '../catalog/catalog.repository';
@@ -142,11 +142,17 @@ export const DEV_MENU = [
   },
 ] as const;
 
+/** Category pairs of the demo venue (bundle suggestions of Snap & Sell): names of the two categories. */
+export const DEV_CATEGORY_PAIRS = [['Випічка', 'Напої']] as const;
+
 /** Fills the menu of a venue that has no categories yet (a venue seeded before the menu existed gets it too). */
 async function seedDevMenu(pool: Pool, venueId: string): Promise<void> {
   await withTransaction(pool, async (client) => {
     await client.query('SELECT 1 FROM venues WHERE id = $1 FOR UPDATE', [venueId]);
-    if ((await catalogRepository.listCategories(client, venueId)).length > 0) return;
+    if ((await catalogRepository.listCategories(client, venueId)).length > 0) {
+      await seedDevCategoryPairs(client, venueId);
+      return;
+    }
     for (const group of DEV_MENU) {
       const category = await catalogRepository.insertCategory(client, venueId, group.category);
       for (const item of group.items) {
@@ -158,7 +164,22 @@ async function seedDevMenu(pool: Pool, venueId: string): Promise<void> {
         });
       }
     }
+    await seedDevCategoryPairs(client, venueId);
   });
+}
+
+/** Adds the demo category pairs that are missing; the smaller id is stored first, as the table requires. */
+async function seedDevCategoryPairs(client: PoolClient, venueId: string): Promise<void> {
+  for (const [first, second] of DEV_CATEGORY_PAIRS) {
+    await client.query(
+      `INSERT INTO category_pairs (venue_id, category_a_id, category_b_id)
+       SELECT $1, least(a.id, b.id), greatest(a.id, b.id)
+       FROM categories a, categories b
+       WHERE a.venue_id = $1 AND a.name = $2 AND b.venue_id = $1 AND b.name = $3
+       ON CONFLICT DO NOTHING`,
+      [venueId, first, second],
+    );
+  }
 }
 
 /** Creates the demo venue, accounts and menu once; running it again changes nothing. */
