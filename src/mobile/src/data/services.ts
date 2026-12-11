@@ -1,15 +1,17 @@
 /**
  * Звідки беруться вхід і профіль: тестові дані (за замовчуванням) чи справжній бекенд.
  * Перемикач — `EXPO_PUBLIC_DATA_SOURCE=api` і `EXPO_PUBLIC_API_URL` у `src/mobile/.env` (див. `.env.example`).
- * У режимі `api` через сервер ходять вхід, профіль, лоти, видача й персонал.
- * Меню, каса, Snap & Sell і аналітика поки лише на заглушці (`mockStore.ts`) — на сервері їх ще немає.
+ * У режимі `api` через сервер ходять вхід, профіль, лоти, видача, персонал і меню (категорії й позиції).
+ * Каса (підключення й імпорт меню), Snap & Sell і аналітика поки лише на заглушці (`mockStore.ts`) — на сервері
+ * їх ще немає; тому стан каси — окремий сервіс `posService`, який і в режимі `api` бере заглушку.
  */
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
-import { createApiLotsService, createApiPickupService, createApiStaffService } from './api/data';
+import { createApiLotsService, createApiMenuService, createApiPickupService, createApiStaffService } from './api/data';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
+import type { MenuService, PosService } from './menu';
 import { backend } from './mockStore';
 import type { PickupService } from './pickup';
 import type { ProfileService } from './profile';
@@ -34,10 +36,11 @@ interface Services {
   lots: LotsService;
   pickup: PickupService;
   staff: StaffService;
+  menu: MenuService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff, menu: backend.menu };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -45,6 +48,7 @@ function build(): Services {
     lots: createApiLotsService(client),
     pickup: createApiPickupService(client),
     staff: createApiStaffService(client),
+    menu: createApiMenuService(client),
   };
 }
 
@@ -54,3 +58,6 @@ export const profileService = services.profile;
 export const lotsService = services.lots;
 export const pickupService = services.pickup;
 export const staffService = services.staff;
+export const menuService = services.menu;
+/** Каса — завжди заглушка (див. коментар угорі). */
+export const posService: PosService = backend.pos;

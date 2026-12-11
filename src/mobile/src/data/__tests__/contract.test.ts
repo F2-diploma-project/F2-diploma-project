@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { load } from 'js-yaml';
 import { ME_ADMIN, tokenPair } from '../__fixtures__/fakeApi';
 import type { AuthErrorCode } from '../auth';
-import { FIXTURE_LOTS, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
+import type { MenuErrorCode, MenuItemInput, MenuItemPatch } from '../menu';
+import { FIXTURE_CATEGORIES, FIXTURE_LOTS, FIXTURE_MENU, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
 import type { PickupErrorCode } from '../pickup';
 import type { CreateCashierRequest, StaffErrorCode, StaffPatch } from '../staff';
 import type { LotCreate, LotErrorCode, LotPatch } from '../types';
@@ -157,6 +158,21 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(extraKeys(patch, 'UpdateLotRequest')).toEqual([]);
   });
 
+  it('меню: категорії й позиції заглушки мають форму Category і MenuItem, запити — MenuItemInput і MenuItemPatch', () => {
+    for (const cat of FIXTURE_CATEGORIES) expect(mismatches(cat, schemaOf('Category'))).toEqual([]);
+    for (const { photo, source: _source, ...item } of FIXTURE_MENU) {
+      const apiItem = { ...item, photo_url: photoToUrl(photo) };
+      expect(mismatches(apiItem, schemaOf('MenuItem'))).toEqual([]);
+      expect(extraKeys(apiItem, 'MenuItem')).toEqual([]);
+    }
+    const input: Required<MenuItemInput> = { name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: ['gluten'] };
+    expect(mismatches(input, schemaOf('MenuItemInput'))).toEqual([]);
+    expect(extraKeys(input, 'MenuItemInput')).toEqual([]);
+    const patch: Required<MenuItemPatch> = { version: 1, name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: [] };
+    expect(mismatches(patch, schemaOf('MenuItemPatch'))).toEqual([]);
+    expect(extraKeys(patch, 'MenuItemPatch')).toEqual([]);
+  });
+
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
     // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
     const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, RATE_LIMITED: true };
@@ -164,7 +180,9 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     // VALIDATION і NOT_FOUND застосунок визначає за статусом (400/404), а не за кодом, тож їх тут немає.
     const staff: Record<Exclude<StaffErrorCode, 'NETWORK' | 'VALIDATION' | 'NOT_FOUND'>, true> = { LOGIN_TAKEN: true, FORBIDDEN: true };
     const lots: Record<Exclude<LotErrorCode, 'NETWORK' | 'NOT_FOUND' | 'INVALID_STATE' | 'VALIDATION'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true, LOT_HAS_ORDERS: true };
-    const codes = [...Object.keys(pickup), ...Object.keys(auth), ...Object.keys(staff), ...Object.keys(lots)];
+    // READ_ONLY — лише заглушка (позиції з каси); каси на сервері ще немає.
+    const menu: Record<Exclude<MenuErrorCode, 'NETWORK' | 'NOT_FOUND' | 'VALIDATION' | 'READ_ONLY'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true };
+    const codes = [...Object.keys(pickup), ...Object.keys(auth), ...Object.keys(staff), ...Object.keys(lots), ...Object.keys(menu)];
     expect(codes.filter((c) => !API_ERROR_CODES.includes(c))).toEqual([]);
   });
 });

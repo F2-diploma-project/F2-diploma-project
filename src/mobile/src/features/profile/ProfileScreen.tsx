@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
-import type { MenuService, PosStatus } from '../../data/menu';
+import type { PosService, PosStatus } from '../../data/menu';
 import { initials, type Me, type ProfileService, type TodaySummary } from '../../data/profile';
 import { isAnonymized, type StaffService } from '../../data/staff';
 import { size, space, useTheme, type ThemePreference } from '../../theme';
@@ -31,7 +31,7 @@ interface Props {
   variant?: 'cashier' | 'admin';
   login: string;
   service: ProfileService;
-  posService?: Pick<MenuService, 'pos'>;
+  posService?: PosService;
   staffService?: Pick<StaffService, 'list'>;
   onStaff?: () => void;
   onPos?: () => void;

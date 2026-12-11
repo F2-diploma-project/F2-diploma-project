@@ -4,14 +4,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
 import { filterByName } from '../../data/search';
-import type { Category, MenuItem, MenuService, PosStatus } from '../../data/menu';
+import { MenuError, menuLoadError, type Category, type MenuErrorCode, type MenuItem, type MenuService, type PosService, type PosStatus } from '../../data/menu';
 import { space, useTheme } from '../../theme';
 import { MenuItemCard } from './MenuItemCard';
 
-type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; items: MenuItem[]; categories: Category[]; pos: PosStatus };
+type Load = { state: 'loading' } | { state: 'error'; code: MenuErrorCode } | { state: 'ready'; items: MenuItem[]; categories: Category[]; pos: PosStatus };
 
 export interface MenuScreenProps {
   service: MenuService;
+  /** Стан каси — окремо від меню: каса поки лише на заглушці. */
+  posService: PosService;
   onOpenItem: (id: string) => void;
   onAddManual: () => void;
   onConnectPos: () => void;
@@ -20,7 +22,7 @@ export interface MenuScreenProps {
 const ALL = 'all';
 
 /** «Меню» адміністратора: фільтри-категорії закріплені під шапкою, прокручується лише список. */
-export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: MenuScreenProps) {
+export function MenuScreen({ service, posService, onOpenItem, onAddManual, onConnectPos }: MenuScreenProps) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
@@ -33,14 +35,14 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
   useEffect(() => {
     let alive = true;
     // Список беремо цілком (як `GET /menu-items` без фільтра) і фільтруємо на місці — перемикання категорій без очікування.
-    Promise.all([service.list(), service.categories(), service.pos()]).then(
+    Promise.all([service.list(), service.categories(), posService.pos()]).then(
       ([items, categories, pos]) => alive && setLoad({ state: 'ready', items, categories, pos }),
-      () => alive && setLoad({ state: 'error' }),
+      (e: unknown) => alive && setLoad({ state: 'error', code: e instanceof MenuError ? e.code : 'NETWORK' }),
     );
     return () => {
       alive = false;
     };
-  }, [service, reloadKey]);
+  }, [service, posService, reloadKey]);
 
   const visible = useMemo(() => (load.state === 'ready' ? filterByName(load.items.filter((i) => category === ALL || i.category_id === category), query ?? '') : []), [load, category, query]);
 
@@ -55,9 +57,10 @@ export function MenuScreen({ service, onOpenItem, onAddManual, onConnectPos }: M
       </View>
     );
   } else if (load.state === 'error') {
+    const problem = menuLoadError(load.code, 'Не вдалося завантажити меню. Перевірте інтернет і спробуйте ще раз.');
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося завантажити меню. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
+        <EmptyState icon={problem.icon} title={problem.title} text={problem.text} actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
       </View>
     );
   } else if (load.items.length === 0) {

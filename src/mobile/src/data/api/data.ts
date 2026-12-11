@@ -1,7 +1,8 @@
 /**
- * Лоти, видача й персонал поверх клієнта API — ті самі інтерфейси, що й у заглушки (`mockStore.ts`).
+ * Лоти, видача, персонал і меню поверх клієнта API — ті самі інтерфейси, що й у заглушки (`mockStore.ts`).
  * Контракт — `docs/api/openapi.yaml`. Чого в API немає (фото лота, звичайна ціна, одиниця), застосунок не вигадує.
  */
+import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { StaffError, type Staff, type StaffService } from '../staff';
 import { LotError, type AllergenCode, type LotsService, type StaffLot, type VenueLotStatus } from '../types';
@@ -185,5 +186,56 @@ export function createApiStaffService(client: ApiClient): StaffService {
       staffCall(async () => {
         await client.request<unknown>('POST', `${staffPath(id)}/anonymize`);
       }),
+  };
+}
+
+/** `MenuItem` з API. */
+interface ApiMenuItem {
+  id: string;
+  name: string;
+  category_id: string;
+  base_price_minor: number;
+  allergens: AllergenCode[];
+  photo_url: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Каси на сервері ще немає, тож кожна позиція з сервера додана вручну. */
+export function toMenuItem({ photo_url, ...item }: ApiMenuItem): MenuItem {
+  return { ...item, photo: photo_url, source: 'manual' };
+}
+
+function toMenuError(e: unknown): MenuError {
+  if (e instanceof ApiRequestError) {
+    if (e.code === 'VERSION_CONFLICT') return new MenuError('VERSION_CONFLICT');
+    if (e.status === 400) return new MenuError('VALIDATION');
+    if (e.status === 403) return new MenuError('FORBIDDEN');
+    if (e.status === 404) return new MenuError('NOT_FOUND');
+  }
+  return new MenuError('NETWORK');
+}
+
+async function menuCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw toMenuError(e);
+  }
+}
+
+export function createApiMenuService(client: ApiClient): MenuService {
+  const itemPath = (id: string) => `/v1/venue/menu-items/${encodeURIComponent(id)}`;
+  return {
+    categories: () => menuCall(async () => (await client.get<{ items: Category[] }>('/v1/venue/categories')).items),
+    list: (categoryId) =>
+      menuCall(async () => {
+        const query = categoryId ? `?category_id=${encodeURIComponent(categoryId)}` : '';
+        return (await client.get<{ items: ApiMenuItem[] }>(`/v1/venue/menu-items${query}`)).items.map(toMenuItem);
+      }),
+    get: (id) => menuCall(async () => toMenuItem(await client.get<ApiMenuItem>(itemPath(id)))),
+    create: (input) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('POST', '/v1/venue/menu-items', input))),
+    update: (id, patch) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('PATCH', itemPath(id), patch))),
   };
 }

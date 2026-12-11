@@ -1,6 +1,7 @@
 import { createApiClient } from '../api/client';
-import { createApiLotsService, createApiPickupService, createApiStaffService } from '../api/data';
+import { createApiLotsService, createApiMenuService, createApiPickupService, createApiStaffService } from '../api/data';
 import { createFakeApi, json, tokenPair } from '../__fixtures__/fakeApi';
+import { MenuError } from '../menu';
 import { PickupError } from '../pickup';
 import { StaffError } from '../staff';
 import { LotError } from '../types';
@@ -8,6 +9,8 @@ import { LotError } from '../types';
 const BASE = 'http://api.test';
 const LOT_ID = '3f2b8c1e-0000-4000-8000-000000000001';
 const STAFF_ID = '0b8f0a9e-1111-4000-8000-000000000002';
+const ITEM_ID = '5a1c2d3e-2222-4000-8000-000000000003';
+const CATEGORY_ID = '6b2d3e4f-3333-4000-8000-000000000004';
 
 /** Лот так, як його віддає сервер (`VenueLot`). */
 const venueLot = (over: Record<string, unknown> = {}) => ({
@@ -26,6 +29,20 @@ const venueLot = (over: Record<string, unknown> = {}) => ({
   status: 'draft',
   version: 1,
   published_at: null,
+  created_at: '2026-12-11T10:00:00.000Z',
+  updated_at: '2026-12-11T10:00:00.000Z',
+  ...over,
+});
+
+/** Позиція меню так, як її віддає сервер (`MenuItem`). */
+const menuItem = (over: Record<string, unknown> = {}) => ({
+  id: ITEM_ID,
+  name: 'Круасан з мигдалем',
+  category_id: CATEGORY_ID,
+  base_price_minor: 9500,
+  allergens: ['gluten', 'nuts'],
+  photo_url: null,
+  version: 1,
   created_at: '2026-12-11T10:00:00.000Z',
   updated_at: '2026-12-11T10:00:00.000Z',
   ...over,
@@ -62,7 +79,7 @@ async function setup(routes: Parameters<typeof createFakeApi>[0]) {
   const client = createApiClient({ baseUrl: BASE, storage: fake.storage, fetchFn: fake.fetchFn, timeoutMs: 50 });
   await client.login('cashier.olena', 'correct-horse-battery');
   const requests = () => fake.calls.slice(1);
-  return { ...fake, requests, lots: createApiLotsService(client), pickup: createApiPickupService(client), staff: createApiStaffService(client) };
+  return { ...fake, requests, lots: createApiLotsService(client), pickup: createApiPickupService(client), staff: createApiStaffService(client), menu: createApiMenuService(client) };
 }
 
 describe('лоти через бекенд', () => {
@@ -209,5 +226,55 @@ describe('персонал через бекенд', () => {
     const err = await t.staff.create({ display_name: 'Іван', login: 'cashier.ivan', password: 'correct-horse-battery' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(StaffError);
     expect(err).toMatchObject({ code });
+  });
+});
+
+describe('меню через бекенд', () => {
+  it('категорії й позиції; позиція з сервера — додана вручну, фото за адресою', async () => {
+    const t = await setup({
+      'GET /v1/venue/categories': [json(200, { items: [{ id: CATEGORY_ID, name: 'Випічка' }] })],
+      'GET /v1/venue/menu-items': [json(200, { items: [menuItem(), menuItem({ id: 'item-2', photo_url: 'https://example.com/a.jpg' })] })],
+      [`GET /v1/venue/menu-items?category_id=${CATEGORY_ID}`]: [json(200, { items: [] })],
+    });
+    await expect(t.menu.categories()).resolves.toEqual([{ id: CATEGORY_ID, name: 'Випічка' }]);
+    const items = await t.menu.list();
+    expect(items[0]).toEqual({
+      id: ITEM_ID, name: 'Круасан з мигдалем', category_id: CATEGORY_ID, base_price_minor: 9500, allergens: ['gluten', 'nuts'],
+      version: 1, created_at: '2026-12-11T10:00:00.000Z', updated_at: '2026-12-11T10:00:00.000Z', photo: null, source: 'manual',
+    });
+    expect(items[1].photo).toBe('https://example.com/a.jpg');
+    await expect(t.menu.list(CATEGORY_ID)).resolves.toEqual([]);
+  });
+
+  it('нова позиція, відкрити й змінити (з версією)', async () => {
+    const t = await setup({
+      'POST /v1/venue/menu-items': [json(201, menuItem())],
+      [`GET /v1/venue/menu-items/${ITEM_ID}`]: [json(200, menuItem())],
+      [`PATCH /v1/venue/menu-items/${ITEM_ID}`]: [json(200, menuItem({ base_price_minor: 9900, version: 2 }))],
+    });
+    await t.menu.create({ name: 'Круасан з мигдалем', category_id: CATEGORY_ID, base_price_minor: 9500, allergens: ['gluten', 'nuts'] });
+    expect(t.requests()[0]).toMatchObject({ method: 'POST', body: { name: 'Круасан з мигдалем', category_id: CATEGORY_ID, base_price_minor: 9500, allergens: ['gluten', 'nuts'] } });
+    await expect(t.menu.get(ITEM_ID)).resolves.toMatchObject({ id: ITEM_ID, version: 1 });
+    await expect(t.menu.update(ITEM_ID, { version: 1, base_price_minor: 9900 })).resolves.toMatchObject({ base_price_minor: 9900, version: 2 });
+    expect(t.requests()[2]).toMatchObject({ method: 'PATCH', body: { version: 1, base_price_minor: 9900 } });
+  });
+
+  it.each([
+    ['409 VERSION_CONFLICT', json(409, { code: 'VERSION_CONFLICT', message: 'x', details: { expected: 1, actual: 2 } }), 'VERSION_CONFLICT'],
+    ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
+    ['400 — сервер не прийняв дані', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
+    ['403 — немає доступу', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
+    ['немає зв’язку', 'offline' as const, 'NETWORK'],
+    ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' }), 'NETWORK'],
+  ])('помилка зміни позиції: %s', async (_name, reply, code) => {
+    const t = await setup({ [`PATCH /v1/venue/menu-items/${ITEM_ID}`]: [reply] });
+    const err = await t.menu.update(ITEM_ID, { version: 1, name: 'Нова назва' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MenuError);
+    expect(err).toMatchObject({ code });
+  });
+
+  it('помилка завантаження списку — теж MenuError', async () => {
+    const t = await setup({ 'GET /v1/venue/categories': [json(403, { code: 'FORBIDDEN', message: 'x' })] });
+    await expect(t.menu.categories()).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
