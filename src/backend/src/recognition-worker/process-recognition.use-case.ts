@@ -89,8 +89,7 @@ export class ProcessRecognitionUseCase {
 
   /** Marks the job failed with a code that no retry can fix, and stops it before Vision. */
   private async failUnrecoverable(jobId: string, code: 'TENANT_MISMATCH' | 'IMAGE_MISSING' | 'IMAGE_CORRUPT'): Promise<never> {
-    // JobErrorCode in recognition.repository.ts still lists only two codes; the database enum has all of them.
-    await this.fail(jobId, code as JobErrorCode);
+    await this.fail(jobId, code);
     throw new UnrecoverableError(code);
   }
 
