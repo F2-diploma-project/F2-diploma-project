@@ -1,15 +1,20 @@
 /**
  * Звідки беруться вхід і профіль: тестові дані (за замовчуванням) чи справжній бекенд.
  * Перемикач — `EXPO_PUBLIC_DATA_SOURCE=api` і `EXPO_PUBLIC_API_URL` у `src/mobile/.env` (див. `.env.example`).
- * Лоти, видача, меню й аналітика поки лише на заглушці (`mockStore.ts`).
+ * У режимі `api` через сервер ходять вхід, профіль, лоти, видача й персонал.
+ * Меню, каса, Snap & Sell і аналітика поки лише на заглушці (`mockStore.ts`) — на сервері їх ще немає.
  */
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
+import { createApiLotsService, createApiPickupService, createApiStaffService } from './api/data';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
 import { backend } from './mockStore';
+import type { PickupService } from './pickup';
 import type { ProfileService } from './profile';
+import type { StaffService } from './staff';
+import type { LotsService } from './types';
 
 export type DataSource = { kind: 'mock' } | { kind: 'api'; baseUrl: string };
 
@@ -23,12 +28,29 @@ export function resolveDataSource(source: string | undefined, apiUrl: string | u
 // Expo підставляє EXPO_PUBLIC_* під час збирання — звертатися лише так, повним іменем.
 export const dataSource = resolveDataSource(process.env.EXPO_PUBLIC_DATA_SOURCE, process.env.EXPO_PUBLIC_API_URL);
 
-function build(): { auth: AuthService; profile: ProfileService } {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile };
+interface Services {
+  auth: AuthService;
+  profile: ProfileService;
+  lots: LotsService;
+  pickup: PickupService;
+  staff: StaffService;
+}
+
+function build(): Services {
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
-  return { auth: createApiAuthService(client, secureStorage), profile: createApiProfileService(client) };
+  return {
+    auth: createApiAuthService(client, secureStorage),
+    profile: createApiProfileService(client),
+    lots: createApiLotsService(client),
+    pickup: createApiPickupService(client),
+    staff: createApiStaffService(client),
+  };
 }
 
 const services = build();
 export const authService = services.auth;
 export const profileService = services.profile;
+export const lotsService = services.lots;
+export const pickupService = services.pickup;
+export const staffService = services.staff;

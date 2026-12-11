@@ -1,0 +1,203 @@
+import { createApiClient } from '../api/client';
+import { createApiLotsService, createApiPickupService, createApiStaffService } from '../api/data';
+import { createFakeApi, json, tokenPair } from '../__fixtures__/fakeApi';
+import { PickupError } from '../pickup';
+import { StaffError } from '../staff';
+import { LotError } from '../types';
+
+const BASE = 'http://api.test';
+const LOT_ID = '3f2b8c1e-0000-4000-8000-000000000001';
+const STAFF_ID = '0b8f0a9e-1111-4000-8000-000000000002';
+
+/** Лот так, як його віддає сервер (`VenueLot`). */
+const venueLot = (over: Record<string, unknown> = {}) => ({
+  id: LOT_ID,
+  menu_item_id: null,
+  name: 'Круасан з маслом',
+  description: null,
+  base_price_minor: 4500,
+  currency: 'UAH',
+  quantity: 5,
+  pickup_from: '2026-12-11T17:00:00.000Z',
+  pickup_to: '2026-12-11T19:00:00.000Z',
+  allergens: ['gluten', 'milk'],
+  is_bundle: false,
+  bundle_items: [],
+  status: 'draft',
+  version: 1,
+  published_at: null,
+  created_at: '2026-12-11T10:00:00.000Z',
+  updated_at: '2026-12-11T10:00:00.000Z',
+  ...over,
+});
+
+const staff = (over: Record<string, unknown> = {}) => ({
+  id: STAFF_ID,
+  login: 'cashier.ivan',
+  display_name: 'Іван Петренко',
+  role: 'cashier',
+  is_active: true,
+  created_at: '2026-12-11T10:00:00.000Z',
+  ...over,
+});
+
+const preview = (over: Record<string, unknown> = {}) => ({
+  order_id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  confirmation_code: 'K7Q-4M2',
+  lot_name: 'Сет «Круасан + кава»',
+  photo_url: null,
+  quantity: 2,
+  unit_price_minor: 6900,
+  total_minor: 13800,
+  currency: 'UAH',
+  pickup_from: '2026-12-11T17:00:00.000Z',
+  pickup_to: '2026-12-11T19:00:00.000Z',
+  status: 'awaiting_pickup',
+  redeemed_at: null,
+  ...over,
+});
+
+async function setup(routes: Parameters<typeof createFakeApi>[0]) {
+  const fake = createFakeApi({ 'POST /v1/auth/login': [json(200, tokenPair(1))], ...routes });
+  const client = createApiClient({ baseUrl: BASE, storage: fake.storage, fetchFn: fake.fetchFn, timeoutMs: 50 });
+  await client.login('cashier.olena', 'correct-horse-battery');
+  const requests = () => fake.calls.slice(1);
+  return { ...fake, requests, lots: createApiLotsService(client), pickup: createApiPickupService(client), staff: createApiStaffService(client) };
+}
+
+describe('лоти через бекенд', () => {
+  it('список вкладки збирає всі сторінки й переводить лот у вигляд застосунку', async () => {
+    const t = await setup({
+      'GET /v1/venue/lots?status=active&limit=100': [json(200, { items: [venueLot({ status: 'active' })], next_cursor: 'c 2' })],
+      'GET /v1/venue/lots?status=active&limit=100&cursor=c%202': [json(200, { items: [venueLot({ id: 'lot-2', status: 'active', is_bundle: true, bundle_items: [{ name: 'Кава', quantity: 1 }, { name: 'Круасан', quantity: 1 }] })], next_cursor: null })],
+    });
+    const list = await t.lots.list('active');
+    expect(list).toHaveLength(2);
+    expect(list[0]).toEqual({
+      id: LOT_ID, name: 'Круасан з маслом', base_price_minor: 4500, regular_price_minor: null, quantity: 5, unit: 'pcs',
+      pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z', status: 'active', is_bundle: false,
+      allergens: ['gluten', 'milk'], version: 1, photo: null,
+    });
+    expect(list[1]).toMatchObject({ unit: 'sets', is_bundle: true, bundle_items: [{ name: 'Кава', quantity: 1 }, { name: 'Круасан', quantity: 1 }] });
+    expect(t.requests()[0].headers.Authorization).toBe('Bearer access-1');
+  });
+
+  it('лічильники вкладок — з повного переліку лотів', async () => {
+    const t = await setup({
+      'GET /v1/venue/lots?limit=100': [json(200, { items: [venueLot({ status: 'active' }), venueLot({ status: 'draft' }), venueLot({ status: 'draft' }), venueLot({ status: 'withdrawn' })], next_cursor: null })],
+    });
+    await expect(t.lots.counts()).resolves.toEqual({ draft: 2, active: 1, sold_out: 0, withdrawn: 1 });
+  });
+
+  it('нова чернетка: лише поля контракту (без фото й звичайної ціни)', async () => {
+    const t = await setup({ 'POST /v1/venue/lots': [json(201, venueLot())] });
+    const lot = await t.lots.create({
+      name: 'Круасан з маслом', base_price_minor: 4500, regular_price_minor: 9000, quantity: 5, photo: 'file://x.jpg',
+      pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z', allergens: ['gluten'],
+    });
+    expect(lot.id).toBe(LOT_ID);
+    expect(t.requests()[0]).toMatchObject({
+      method: 'POST',
+      body: { name: 'Круасан з маслом', base_price_minor: 4500, quantity: 5, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z', allergens: ['gluten'] },
+    });
+    expect(t.requests()[0].body).not.toHaveProperty('photo');
+    expect(t.requests()[0].body).not.toHaveProperty('regular_price_minor');
+  });
+
+  it('відкрити, змінити (з версією) й опублікувати', async () => {
+    const t = await setup({
+      [`GET /v1/venue/lots/${LOT_ID}`]: [json(200, venueLot())],
+      [`PATCH /v1/venue/lots/${LOT_ID}`]: [json(200, venueLot({ quantity: 3, version: 2 }))],
+      [`POST /v1/venue/lots/${LOT_ID}/publish`]: [json(200, venueLot({ status: 'active', version: 3 }))],
+    });
+    await expect(t.lots.get(LOT_ID)).resolves.toMatchObject({ id: LOT_ID, version: 1 });
+    await expect(t.lots.update(LOT_ID, { version: 1, quantity: 3 })).resolves.toMatchObject({ quantity: 3, version: 2 });
+    expect(t.requests()[1]).toMatchObject({ method: 'PATCH', body: { version: 1, quantity: 3 } });
+    await expect(t.lots.publish(LOT_ID)).resolves.toMatchObject({ status: 'active' });
+  });
+
+  it('«Скасувати» після публікації знімає лот з продажу (withdraw)', async () => {
+    const t = await setup({ [`POST /v1/venue/lots/${LOT_ID}/withdraw`]: [json(200, venueLot({ status: 'withdrawn' }))] });
+    await t.lots.unpublish(LOT_ID);
+    expect(t.requests()[0]).toMatchObject({ method: 'POST', url: `${BASE}/v1/venue/lots/${LOT_ID}/withdraw` });
+  });
+
+  it.each([
+    ['409 VERSION_CONFLICT', json(409, { code: 'VERSION_CONFLICT', message: 'x', details: { expected: 1, actual: 2 } }), 'VERSION_CONFLICT'],
+    ['409 INVALID_STATE_TRANSITION', json(409, { code: 'INVALID_STATE_TRANSITION', message: 'x' }), 'INVALID_STATE'],
+    ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
+    ['немає зв’язку', 'offline' as const, 'NETWORK'],
+    ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' }), 'NETWORK'],
+  ])('помилка зміни: %s', async (_name, reply, code) => {
+    const t = await setup({ [`PATCH /v1/venue/lots/${LOT_ID}`]: [reply] });
+    const err = await t.lots.update(LOT_ID, { version: 1, name: 'Новa назва' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LotError);
+    expect(err).toMatchObject({ code });
+  });
+});
+
+describe('видача через бекенд', () => {
+  it('перегляд за кодом: photo_url → photo', async () => {
+    const t = await setup({ 'POST /v1/venue/redemptions/lookup': [json(200, preview({ photo_url: 'https://x/p.jpg' }))] });
+    const order = await t.pickup.lookup({ confirmation_code: 'K7Q-4M2' });
+    expect(order).toMatchObject({ confirmation_code: 'K7Q-4M2', photo: 'https://x/p.jpg', total_minor: 13800 });
+    expect(order).not.toHaveProperty('photo_url');
+    expect(t.requests()[0].body).toEqual({ confirmation_code: 'K7Q-4M2' });
+  });
+
+  it('видача за QR; пізня — з allow_late', async () => {
+    const done = { order_id: 'o1', confirmation_code: 'K7Q-4M2', lot_name: 'Сет', quantity: 2, redeemed_at: '2026-12-11T18:00:00.000Z', late: false };
+    const t = await setup({ 'POST /v1/venue/redemptions': [json(200, done)] });
+    await expect(t.pickup.redeem({ token: 'a'.repeat(43) })).resolves.toEqual(done);
+    expect(t.requests()[0].body).toEqual({ token: 'a'.repeat(43) });
+    await t.pickup.redeem({ confirmation_code: 'K7Q-4M2' }, { allowLate: true });
+    expect(t.requests()[1].body).toEqual({ confirmation_code: 'K7Q-4M2', allow_late: true });
+  });
+
+  it.each([
+    ['404', json(404, { code: 'TOKEN_NOT_FOUND', message: 'x' }), { code: 'TOKEN_NOT_FOUND', redeemedAt: null }],
+    ['409', json(409, { code: 'TOKEN_ALREADY_USED', message: 'x', details: { redeemed_at: '2026-12-11T17:41:07.000Z' } }), { code: 'TOKEN_ALREADY_USED', redeemedAt: '2026-12-11T17:41:07.000Z' }],
+    ['410', json(410, { code: 'TOKEN_EXPIRED', message: 'x' }), { code: 'TOKEN_EXPIRED' }],
+    ['429', json(429, { code: 'RATE_LIMITED', message: 'x' }), { code: 'RATE_LIMITED' }],
+    ['429 без коду', json(429), { code: 'RATE_LIMITED' }],
+    ['немає зв’язку', 'offline' as const, { code: 'NETWORK' }],
+    ['503', json(503, { code: 'SERVICE_UNAVAILABLE', message: 'x' }), { code: 'NETWORK' }],
+  ])('помилка видачі: %s', async (_name, reply, expected) => {
+    const t = await setup({ 'POST /v1/venue/redemptions': [reply] });
+    const err = await t.pickup.redeem({ confirmation_code: 'K7Q-4M2' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PickupError);
+    expect(err).toMatchObject(expected);
+  });
+});
+
+describe('персонал через бекенд', () => {
+  it('перелік (з фільтром і без), новий касир, зміна, знеособлення', async () => {
+    const t = await setup({
+      'GET /v1/venue/staff': [json(200, { items: [staff()] })],
+      'GET /v1/venue/staff?is_active=true': [json(200, { items: [staff()] })],
+      'POST /v1/venue/staff': [json(201, staff())],
+      [`PATCH /v1/venue/staff/${STAFF_ID}`]: [json(200, staff({ is_active: false }))],
+      [`POST /v1/venue/staff/${STAFF_ID}/anonymize`]: [json(204)],
+    });
+    await expect(t.staff.list()).resolves.toEqual([staff()]);
+    await expect(t.staff.list({ is_active: true })).resolves.toHaveLength(1);
+    const input = { display_name: 'Іван Петренко', login: 'cashier.ivan', password: 'correct-horse-battery' };
+    await expect(t.staff.create(input)).resolves.toEqual(staff());
+    expect(t.requests()[2].body).toEqual(input);
+    await expect(t.staff.update(STAFF_ID, { is_active: false })).resolves.toMatchObject({ is_active: false });
+    expect(t.requests()[3]).toMatchObject({ method: 'PATCH', body: { is_active: false } });
+    await expect(t.staff.anonymize(STAFF_ID)).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['409 LOGIN_TAKEN', json(409, { code: 'LOGIN_TAKEN', message: 'x' }), 'LOGIN_TAKEN'],
+    ['400', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
+    ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
+    ['немає зв’язку', 'offline' as const, 'NETWORK'],
+  ])('помилка створення: %s', async (_name, reply, code) => {
+    const t = await setup({ 'POST /v1/venue/staff': [reply] });
+    const err = await t.staff.create({ display_name: 'Іван', login: 'cashier.ivan', password: 'correct-horse-battery' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StaffError);
+    expect(err).toMatchObject({ code });
+  });
+});

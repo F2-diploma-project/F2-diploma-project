@@ -1,0 +1,185 @@
+/**
+ * Лоти, видача й персонал поверх клієнта API — ті самі інтерфейси, що й у заглушки (`mockStore.ts`).
+ * Контракт — `docs/api/openapi.yaml`. Чого в API немає (фото лота, звичайна ціна, одиниця), застосунок не вигадує.
+ */
+import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
+import { StaffError, type Staff, type StaffService } from '../staff';
+import { LotError, type AllergenCode, type LotsService, type StaffLot, type VenueLotStatus } from '../types';
+import { ApiRequestError, type ApiClient } from './client';
+
+/** `VenueLot` з API (лише поля, які потрібні застосунку). */
+interface VenueLot {
+  id: string;
+  name: string;
+  base_price_minor: number;
+  quantity: number;
+  pickup_from: string;
+  pickup_to: string;
+  allergens: AllergenCode[];
+  is_bundle: boolean;
+  bundle_items: { name: string; quantity: number }[];
+  status: VenueLotStatus;
+  version: number;
+}
+
+interface VenueLotsPage {
+  items: VenueLot[];
+  next_cursor: string | null;
+}
+
+/** Найбільша сторінка, яку дозволяє API. */
+const PAGE_LIMIT = 100;
+
+/** У `VenueLot` немає звичайної ціни, одиниці й фото: без знижки, «шт.»/«набір», без фото. */
+export function toStaffLot(v: VenueLot): StaffLot {
+  return {
+    id: v.id,
+    name: v.name,
+    base_price_minor: v.base_price_minor,
+    regular_price_minor: null,
+    quantity: v.quantity,
+    unit: v.is_bundle ? 'sets' : 'pcs',
+    pickup_from: v.pickup_from,
+    pickup_to: v.pickup_to,
+    status: v.status,
+    is_bundle: v.is_bundle,
+    ...(v.is_bundle ? { bundle_items: v.bundle_items } : {}),
+    allergens: v.allergens,
+    version: v.version,
+    photo: null,
+  };
+}
+
+function toLotError(e: unknown): LotError {
+  if (e instanceof ApiRequestError) {
+    if (e.code === 'VERSION_CONFLICT') return new LotError('VERSION_CONFLICT');
+    if (e.code === 'INVALID_STATE_TRANSITION') return new LotError('INVALID_STATE');
+    if (e.status === 404) return new LotError('NOT_FOUND');
+  }
+  return new LotError('NETWORK');
+}
+
+async function lotCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw toLotError(e);
+  }
+}
+
+export function createApiLotsService(client: ApiClient): LotsService {
+  const all = async (status?: VenueLotStatus): Promise<StaffLot[]> => {
+    const items: StaffLot[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = [status && `status=${status}`, `limit=${PAGE_LIMIT}`, cursor && `cursor=${encodeURIComponent(cursor)}`].filter(Boolean).join('&');
+      const page: VenueLotsPage = await client.get<VenueLotsPage>(`/v1/venue/lots?${query}`);
+      items.push(...page.items.map(toStaffLot));
+      cursor = page.next_cursor;
+    } while (cursor);
+    return items;
+  };
+  const lotPath = (id: string) => `/v1/venue/lots/${encodeURIComponent(id)}`;
+
+  return {
+    list: (status) => lotCall(() => all(status)),
+    counts: () =>
+      lotCall(async () => {
+        const c: Record<VenueLotStatus, number> = { draft: 0, active: 0, sold_out: 0, withdrawn: 0 };
+        for (const l of await all()) c[l.status] += 1;
+        return c;
+      }),
+    get: (id) => lotCall(async () => toStaffLot(await client.get<VenueLot>(lotPath(id)))),
+    create: (input) =>
+      lotCall(async () => {
+        const body = {
+          name: input.name,
+          base_price_minor: input.base_price_minor,
+          quantity: input.quantity,
+          // `pickup_from` в API обов'язковий; якщо екран його не задав — видача від цієї хвилини.
+          pickup_from: input.pickup_from ?? new Date().toISOString(),
+          pickup_to: input.pickup_to,
+          ...(input.allergens ? { allergens: input.allergens } : {}),
+          ...(input.bundle_items ? { bundle_items: input.bundle_items } : {}),
+        };
+        return toStaffLot(await client.request<VenueLot>('POST', '/v1/venue/lots', body));
+      }),
+    update: (id, patch) => lotCall(async () => toStaffLot(await client.request<VenueLot>('PATCH', lotPath(id), patch))),
+    publish: (id) => lotCall(async () => toStaffLot(await client.request<VenueLot>('POST', `${lotPath(id)}/publish`))),
+    // У API немає «повернути в чернетки»: «Скасувати» після публікації знімає лот з продажу.
+    unpublish: (id) =>
+      lotCall(async () => {
+        await client.request<VenueLot>('POST', `${lotPath(id)}/withdraw`);
+      }),
+  };
+}
+
+type PickupCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED';
+const PICKUP_CODES: readonly string[] = ['TOKEN_NOT_FOUND', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED'] satisfies PickupCode[];
+
+function toPickupError(e: unknown): PickupError {
+  if (e instanceof ApiRequestError) {
+    if (PICKUP_CODES.includes(e.code)) {
+      const at = e.details?.redeemed_at;
+      return new PickupError(e.code as PickupCode, typeof at === 'string' ? at : null);
+    }
+    if (e.status === 429) return new PickupError('RATE_LIMITED');
+  }
+  return new PickupError('NETWORK');
+}
+
+async function pickupCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw toPickupError(e);
+  }
+}
+
+const refBody = (ref: PickupRef) => ('token' in ref ? { token: ref.token } : { confirmation_code: ref.confirmation_code });
+
+export function createApiPickupService(client: ApiClient): PickupService {
+  return {
+    lookup: (ref) =>
+      pickupCall(async () => {
+        const { photo_url, ...rest } = await client.request<Omit<OrderPreview, 'photo'> & { photo_url: string | null }>('POST', '/v1/venue/redemptions/lookup', refBody(ref));
+        return { ...rest, photo: photo_url };
+      }),
+    redeem: (ref, { allowLate = false } = {}) =>
+      pickupCall(() => client.request<Redemption>('POST', '/v1/venue/redemptions', { ...refBody(ref), ...(allowLate ? { allow_late: true } : {}) })),
+  };
+}
+
+function toStaffError(e: unknown): StaffError {
+  if (e instanceof ApiRequestError) {
+    if (e.code === 'LOGIN_TAKEN') return new StaffError('LOGIN_TAKEN');
+    if (e.status === 400) return new StaffError('VALIDATION');
+    if (e.status === 404) return new StaffError('NOT_FOUND');
+  }
+  return new StaffError('NETWORK');
+}
+
+async function staffCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw toStaffError(e);
+  }
+}
+
+export function createApiStaffService(client: ApiClient): StaffService {
+  const staffPath = (id: string) => `/v1/venue/staff/${encodeURIComponent(id)}`;
+  return {
+    list: (filter) =>
+      staffCall(async () => {
+        const query = filter?.is_active === undefined ? '' : `?is_active=${filter.is_active}`;
+        return (await client.get<{ items: Staff[] }>(`/v1/venue/staff${query}`)).items;
+      }),
+    create: (input) => staffCall(() => client.request<Staff>('POST', '/v1/venue/staff', input)),
+    update: (id, patch) => staffCall(() => client.request<Staff>('PATCH', staffPath(id), patch)),
+    anonymize: (id) =>
+      staffCall(async () => {
+        await client.request<unknown>('POST', `${staffPath(id)}/anonymize`);
+      }),
+  };
+}

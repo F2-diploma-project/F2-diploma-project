@@ -2,6 +2,13 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-11
+
+### Connect lots, pickup and staff screens to the real server — 09:07 UTC
+
+**Summary:** In server mode the app now works with real lots, order pickup and staff accounts instead of demo data.
+**Details:** Lots (list, create draft, edit, publish, withdraw), pickup by QR or code (with used, expired, not found and too-many-attempts errors) and staff (list, add, change, anonymise) now use the backend API. Snap & Sell shows an honest "not available yet" screen with a manual draft option. Menu, analytics and POS stay on demo data. Demo mode is unchanged.
+
 ## 2026-12-10
 
 ### Fix missing gap between button icon and label — 17:25 UTC

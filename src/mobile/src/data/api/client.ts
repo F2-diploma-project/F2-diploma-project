@@ -4,6 +4,8 @@
  */
 import type { KeyValueStorage } from './storage';
 
+export type Method = 'GET' | 'POST' | 'PATCH';
+
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 export const REFRESH_TOKEN_KEY = 'f2.refresh_token';
@@ -40,6 +42,8 @@ export interface ApiClientOptions {
 export interface ApiClient {
   login(login: string, password: string): Promise<void>;
   get<T>(path: string): Promise<T>;
+  /** Запит із ключем (POST, PATCH) — з тим самим тихим оновленням, що й `get`. */
+  request<T>(method: Method, path: string, body?: unknown): Promise<T>;
   /** Чи є збережений вхід (без звернення до сервера). */
   hasSession(): Promise<boolean>;
   /** Стирає ключі з телефона. */
@@ -60,7 +64,7 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
   let refreshing: Promise<void> | null = null;
   const listeners = new Set<() => void>();
 
-  async function send(method: 'GET' | 'POST', path: string, body?: unknown, accessToken?: string, timeout = timeoutMs): Promise<unknown> {
+  async function send(method: Method, path: string, body?: unknown, accessToken?: string, timeout = timeoutMs): Promise<unknown> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     const headers: Record<string, string> = { Accept: 'application/json' };
@@ -123,26 +127,32 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     return access.token;
   }
 
+  async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+    try {
+      return (await send(method, path, body, await validAccessToken())) as T;
+    } catch (e) {
+      if (!(e instanceof ApiRequestError) || e.code !== 'UNAUTHORIZED') throw e;
+    }
+    // Короткий ключ відхилено (напр. годинник телефона спішить) — одна спроба з новим.
+    access = null;
+    try {
+      return (await send(method, path, body, await validAccessToken())) as T;
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.code === 'UNAUTHORIZED') return expire();
+      throw e;
+    }
+  }
+
   return {
     async login(login, password) {
       await accept(await send('POST', '/v1/auth/login', { login, password }));
     },
 
-    async get<T>(path: string): Promise<T> {
-      try {
-        return (await send('GET', path, undefined, await validAccessToken())) as T;
-      } catch (e) {
-        if (!(e instanceof ApiRequestError) || e.code !== 'UNAUTHORIZED') throw e;
-      }
-      // Короткий ключ відхилено (напр. годинник телефона спішить) — одна спроба з новим.
-      access = null;
-      try {
-        return (await send('GET', path, undefined, await validAccessToken())) as T;
-      } catch (e) {
-        if (e instanceof ApiRequestError && e.code === 'UNAUTHORIZED') return expire();
-        throw e;
-      }
+    get<T>(path: string): Promise<T> {
+      return request<T>('GET', path);
     },
+
+    request,
 
     async hasSession() {
       return (await storage.getItem(REFRESH_TOKEN_KEY)) !== null;
