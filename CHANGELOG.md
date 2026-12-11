@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-11
 
+### Add the venue menu on the server — 09:55 UTC
+
+**Summary:** The menu (categories and dishes) is now stored on the server, and the app shows and edits the real menu when it works with the server.
+**Details:** New server sections for menu categories and dishes: list, add, edit, delete. Only the administrator can change them; a cashier can only read them; each venue sees only its own menu. Edits made at the same time by two people are caught instead of being lost. The test venue gets a demo menu of 8 dishes. In server mode the app reads and saves the menu through the server and honestly shows the cash register as not connected.
+
 ### Apply server library updates and stop incompatible update suggestions — 09:34 UTC
 
 **Summary:** Three server library updates are applied, and the update bot no longer suggests versions the app's toolkit cannot use.
