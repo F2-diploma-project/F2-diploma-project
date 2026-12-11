@@ -38,6 +38,12 @@ jobs:
     env:
       DATABASE_URL: postgres://b2b:b2b@localhost:5432/b2b
       REDIS_URL: redis://localhost:6379
+      # MinIO runs from docker-compose (a service container cannot pass the `server` command).
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: b2b-test
+      S3_ACCESS_KEY_ID: b2b-minio
+      S3_SECRET_ACCESS_KEY: b2b-minio-secret
     defaults:
       run:
         working-directory: src/backend
@@ -53,6 +59,9 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
+      - name: Start MinIO
+        working-directory: .
+        run: docker compose up -d --wait minio
       # --coverage also enforces coverageThreshold from package.json.
       - run: npm test -- --coverage
       - run: npm run build

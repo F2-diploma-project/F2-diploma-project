@@ -2,13 +2,32 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const TEST_DB_SCHEMA = 'b2b_test';
-const TEST_REDIS_DB = 15;
+const BASE_REDIS_DB = 15;
 
 /**
- * Points the app at an isolated test schema and Redis database.
+ * TEST_ISOLATION=n (1-9) lets several test runs share one PostgreSQL, Redis and MinIO:
+ * run n gets schema b2b_test_n, Redis database 15-n and bucket b2b-test-n.
+ * It must come from the shell, not from .env, because the schema name is fixed when this module is imported.
+ */
+function readIsolation(): number | undefined {
+  const value = process.env.TEST_ISOLATION;
+  if (value === undefined || value === '') return undefined;
+  if (!/^[1-9]$/.test(value)) throw new Error('TEST_ISOLATION must be a digit from 1 to 9');
+  return Number(value);
+}
+
+const isolation = readIsolation();
+const suffix = (separator: string): string => (isolation === undefined ? '' : `${separator}${String(isolation)}`);
+
+export const TEST_DB_SCHEMA = `b2b_test${suffix('_')}`;
+export const TEST_S3_BUCKET = `b2b-test${suffix('-')}`;
+const TEST_REDIS_DB = BASE_REDIS_DB - (isolation ?? 0);
+
+/**
+ * Points the app at an isolated test schema, Redis database and storage bucket.
  * Values come from the environment (CI) or src/backend/.env (local), with docker-compose defaults.
  * JWT keys and the QR token secret are always fresh test values, so local runs behave exactly like CI (which has no keys).
+ * Tests never call a real Vision API: the provider is forced to the fake one and the Gemini key is removed.
  * This runs before any app module is imported, because the config is validated on import.
  */
 export function loadTestEnv(): void {
@@ -20,6 +39,15 @@ export function loadTestEnv(): void {
   redisUrl.pathname = `/${String(TEST_REDIS_DB)}`;
   process.env.REDIS_URL = redisUrl.toString();
   process.env.DB_SCHEMA = TEST_DB_SCHEMA;
+
+  process.env.S3_ENDPOINT ??= 'http://localhost:9000';
+  process.env.S3_REGION ??= 'us-east-1';
+  process.env.S3_ACCESS_KEY_ID ??= 'b2b-minio';
+  process.env.S3_SECRET_ACCESS_KEY ??= 'b2b-minio-secret';
+  process.env.S3_BUCKET = TEST_S3_BUCKET;
+
+  process.env.VISION_PROVIDER = 'fake';
+  delete process.env.GEMINI_API_KEY;
 
   const { privateKey, publicKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
