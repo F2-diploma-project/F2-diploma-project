@@ -4,7 +4,7 @@ import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, LotCard, TextField, TopBar } from '../../components/ui';
-import { formatDiscount, formatPrice, imageSource, plural } from '../../data/format';
+import { formatDiscount, formatPrice, imageSource, plural, toMinor } from '../../data/format';
 import { cropLayout, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
 import type { LotsService, StaffLot } from '../../data/types';
 import { radius, size, space, useTheme } from '../../theme';
@@ -40,6 +40,9 @@ function PhotoCrop({ photo, box, size }: { photo: string | number; box: PhotoBox
   );
 }
 
+// Текст помилки збереження — чекає погодження Марії (2026-12-11).
+const SAVE_ERROR = 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.';
+
 /** Позиція з низькою впевненістю: стан «Не впевнені · N %», фрагмент фото, поля назви й кількості, «Додати до чернеток» / «Це не те». */
 function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: string | number | null; onDecide: (decision: 'accept' | 'reject', fix: { name: string; quantity: number; base_price_minor?: number }) => Promise<void> }) {
   const t = useTheme();
@@ -51,15 +54,15 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   const quantity = Number.parseInt(qty, 10);
   // Ціну питаємо лише для позиції поза меню (menu_item_id === null): у позиції з меню вона вже відома.
   const needsPrice = item.menu_item_id === null;
-  const hryvnia = Number(price.trim().replace(',', '.'));
-  const priceValid = !needsPrice || (price.trim() !== '' && Number.isFinite(hryvnia) && hryvnia > 0);
+  const priceMinor = toMinor(price);
+  const priceValid = !needsPrice || (priceMinor !== null && priceMinor >= 1);
   // Підказку показуємо лише після введення: на порожньому полі на старті її немає (рішення Марії, 2026-12-11).
   const priceError = needsPrice && price.trim() !== '' && !priceValid ? 'Вкажіть ціну більше 0' : undefined;
   const valid = name.trim().length > 0 && Number.isInteger(quantity) && quantity >= 1 && priceValid;
   const decide = async (d: 'accept' | 'reject') => {
     setBusy(true);
     try {
-      await onDecide(d, needsPrice ? { name: name.trim(), quantity, base_price_minor: Math.round(hryvnia * 100) } : { name: name.trim(), quantity });
+      await onDecide(d, needsPrice ? { name: name.trim(), quantity, base_price_minor: priceMinor as number } : { name: name.trim(), quantity });
     } finally {
       setBusy(false);
     }
@@ -83,14 +86,14 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
         {needsPrice ? <TextField testID="review-price" label="Ціна, ₴" value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={priceError} /> : null}
       </View>
       <View style={{ gap: t.space.xs }}>
-        <AppButton size="medium" icon="add" label="Додати до чернеток" disabled={!valid || busy} onPress={() => decide('accept')} />
+        <AppButton size="medium" icon="add" label="Додати до чернеток" loading={busy} disabled={!valid || busy} onPress={() => decide('accept')} />
         <AppButton variant="text" size="medium" label="Це не те" disabled={busy} onPress={() => decide('reject')} />
       </View>
     </View>
   );
 }
 
-function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; onAdd: () => void; onDismiss: () => void }) {
+function BundleCard({ bundle, busy, onAdd, onDismiss }: { bundle: BundleSuggestion; busy: boolean; onAdd: () => void; onDismiss: () => void }) {
   const t = useTheme();
   const c = t.colors;
   return (
@@ -124,7 +127,7 @@ function BundleCard({ bundle, onAdd, onDismiss }: { bundle: BundleSuggestion; on
           </View>
         </View>
       </View>
-      <AppButton size="medium" icon="add" label="Додати набір до чернеток" onPress={onAdd} />
+      <AppButton size="medium" icon="add" label="Додати набір до чернеток" loading={busy} disabled={busy} onPress={onAdd} />
     </View>
   );
 }
@@ -147,6 +150,7 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
   const [bundleAdded, setBundleAdded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bundleBusy, setBundleBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmExit, setConfirmExit] = useState(false);
@@ -183,16 +187,29 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
   const pending = (items ?? []).filter((i) => i.review_status === 'pending_review');
 
   const decide = async (item: RecognitionItem, decision: 'accept' | 'reject', fix: { name: string; quantity: number }) => {
-    const next = await recognition.review(jobId, item.id, decision, decision === 'accept' ? fix : undefined);
-    if (next.lot_id) await loadDraft(next.lot_id);
-    setItems((list) => (list ?? []).map((i) => (i.id === item.id ? next : i)));
+    setError(null);
+    try {
+      const next = await recognition.review(jobId, item.id, decision, decision === 'accept' ? fix : undefined);
+      if (next.lot_id) await loadDraft(next.lot_id);
+      setItems((list) => (list ?? []).map((i) => (i.id === item.id ? next : i)));
+    } catch {
+      setError(SAVE_ERROR);
+    }
   };
 
   const addBundle = async () => {
-    if (!bundle) return;
-    await lots.create({ name: bundle.name, base_price_minor: bundle.price_minor, regular_price_minor: bundle.regular_price_minor, quantity: bundle.quantity, pickup_to: Object.values(drafts)[0]?.pickup_to ?? new Date().toISOString(), bundle_items: bundle.items, photo: BUNDLE_PHOTOS[0] });
-    setBundle(null);
-    setBundleAdded(true);
+    if (!bundle || bundleBusy) return;
+    setBundleBusy(true);
+    setError(null);
+    try {
+      await lots.create({ name: bundle.name, base_price_minor: bundle.price_minor, regular_price_minor: bundle.regular_price_minor, quantity: bundle.quantity, pickup_to: Object.values(drafts)[0]?.pickup_to ?? new Date().toISOString(), bundle_items: bundle.items, photo: BUNDLE_PHOTOS[0] });
+      setBundle(null);
+      setBundleAdded(true);
+    } catch {
+      setError(SAVE_ERROR);
+    } finally {
+      setBundleBusy(false);
+    }
   };
 
   const publishAll = async () => {
@@ -240,7 +257,7 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
             <ReviewCard key={i.id} item={i} photo={recognition.photoOf(jobId)} onDecide={(d, fix) => decide(i, d, fix)} />
           ))}
           {/* Пропозиція набору — під невпевненими, над готовими чернетками (рішення Марії, 2026-12-10). */}
-          {bundle ? <BundleCard bundle={bundle} onAdd={addBundle} onDismiss={() => setBundle(null)} /> : null}
+          {bundle ? <BundleCard bundle={bundle} busy={bundleBusy} onAdd={addBundle} onDismiss={() => setBundle(null)} /> : null}
           {accepted.map((i) => {
             const lot = drafts[i.lot_id as string];
             return lot ? <LotCard key={i.id} lot={lot} onPress={() => onOpenLot(lot.id)} /> : null;

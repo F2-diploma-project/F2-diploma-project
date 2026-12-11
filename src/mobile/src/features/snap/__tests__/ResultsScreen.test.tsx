@@ -8,6 +8,8 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule
 // Імітація ImageLoader у jest-expo застаріла для RN 0.88 — розмір фото підставляємо самі.
 jest.spyOn(Image, 'getSize').mockImplementation((() => Promise.resolve({ width: 1000, height: 800 })) as unknown as typeof Image.getSize);
 
+const REVIEW_ERROR = 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.';
+
 const setup = async () => {
   const backend = createMockBackend({ delayMs: 0, processingPolls: 0 });
   const { job_id } = await backend.recognition.createJob({ uri: 'file:///shot.jpg', mimeType: 'image/jpeg', fileSize: 1 });
@@ -103,6 +105,37 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
     expect(within(card).getByText('Вкажіть ціну більше 0')).toBeOnTheScreen();
     await user.press(add);
     expect(review).not.toHaveBeenCalled();
+  });
+
+  it('«0,004» чи «1e3» — копійок менше 1 або не число: кнопка вимкнена, є підказка', async () => {
+    const { user } = await setup();
+    const card = screen.getByTestId('review-card');
+    const field = within(card).getByLabelText('Ціна, ₴');
+    const add = within(card).getByRole('button', { name: 'Додати до чернеток' });
+    await user.type(field, '0,004');
+    expect(add).toBeDisabled();
+    expect(within(card).getByText('Вкажіть ціну більше 0')).toBeOnTheScreen();
+    await user.clear(field);
+    await user.type(field, '1e3');
+    expect(add).toBeDisabled();
+  });
+
+  it('збій review — банер помилки, кнопка знову активна, позиція лишається', async () => {
+    const { user, backend } = await setup();
+    jest.spyOn(backend.recognition, 'review').mockRejectedValueOnce(new Error('offline'));
+    const card = screen.getByTestId('review-card');
+    await user.type(within(card).getByLabelText('Ціна, ₴'), '99');
+    await user.press(within(card).getByRole('button', { name: 'Додати до чернеток' }));
+    expect(await screen.findByText(REVIEW_ERROR)).toBeOnTheScreen();
+    expect(within(screen.getByTestId('review-card')).getByRole('button', { name: 'Додати до чернеток' })).toBeEnabled();
+  });
+
+  it('збій додавання набору — банер помилки, пропозиція лишається', async () => {
+    const { user, backend } = await setup();
+    jest.spyOn(backend.lots, 'create').mockRejectedValueOnce(new Error('offline'));
+    await user.press(screen.getByRole('button', { name: 'Додати набір до чернеток' }));
+    expect(await screen.findByText(REVIEW_ERROR)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Додати набір до чернеток' })).toBeOnTheScreen();
   });
 
   it('«99» → base_price_minor: 9900', async () => {
