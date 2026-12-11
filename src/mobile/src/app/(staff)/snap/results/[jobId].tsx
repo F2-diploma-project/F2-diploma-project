@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { backend } from '../../../../data/mockStore';
+import { lotsService, recognitionService } from '../../../../data/services';
 import { ResultsScreen } from '../../../../features/snap/ResultsScreen';
 
 export default function SnapResults() {
@@ -8,8 +8,8 @@ export default function SnapResults() {
   return (
     <ResultsScreen
       jobId={jobId}
-      recognition={backend.recognition}
-      lots={backend.lots}
+      recognition={recognitionService}
+      lots={lotsService}
       onOpenLot={(id) => router.push(`/lot/${id}`)}
       onSaved={() => router.dismissTo('/lots?tab=draft')}
       onPublished={(n) => router.dismissTo(`/lots?count=${n}`)}

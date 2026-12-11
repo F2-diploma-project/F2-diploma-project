@@ -2,13 +2,14 @@
  * Звідки беруться вхід і профіль: тестові дані (за замовчуванням) чи справжній бекенд.
  * Перемикач — `EXPO_PUBLIC_DATA_SOURCE=api` і `EXPO_PUBLIC_API_URL` у `src/mobile/.env` (див. `.env.example`).
  * У режимі `api` через сервер ходять вхід, профіль, лоти, видача, персонал і меню (категорії й позиції).
- * Каса (підключення й імпорт меню), Snap & Sell і аналітика поки лише на заглушці (`mockStore.ts`) — на сервері
+ * Snap & Sell (розпізнавання фото вітрини) теж іде через сервер. Каса (підключення й імпорт меню) і аналітика поки лише на заглушці (`mockStore.ts`) — на сервері
  * їх ще немає. Стан каси — окремий сервіс `posService`: у режимі `api` він чесно каже «каса не підключена»,
  * бо позиції з сервера додані вручну, а не імпортовані з каси.
  */
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
 import { createApiLotsService, createApiMenuService, createApiPickupService, createApiStaffService } from './api/data';
+import { createApiRecognitionService } from './api/recognition';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
@@ -16,6 +17,7 @@ import type { MenuService, PosService } from './menu';
 import { backend } from './mockStore';
 import type { PickupService } from './pickup';
 import type { ProfileService } from './profile';
+import type { RecognitionService } from './recognition';
 import type { StaffService } from './staff';
 import type { LotsService } from './types';
 
@@ -38,10 +40,11 @@ interface Services {
   pickup: PickupService;
   staff: StaffService;
   menu: MenuService;
+  recognition: RecognitionService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff, menu: backend.menu };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff, menu: backend.menu, recognition: backend.recognition };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -50,6 +53,7 @@ function build(): Services {
     pickup: createApiPickupService(client),
     staff: createApiStaffService(client),
     menu: createApiMenuService(client),
+    recognition: createApiRecognitionService(client),
   };
 }
 
@@ -60,6 +64,7 @@ export const lotsService = services.lots;
 export const pickupService = services.pickup;
 export const staffService = services.staff;
 export const menuService = services.menu;
+export const recognitionService = services.recognition;
 /** Стан каси: на тестових даних — заглушка з Poster; з бекендом — «не підключено» (каси на сервері ще немає). */
 export function posServiceFor(source: DataSource): PosService {
   if (source.kind === 'mock') return backend.pos;
