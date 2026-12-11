@@ -1,4 +1,5 @@
 # Weekly dependency update PRs; each one must pass the same CI checks before merge.
+# Minor and patch updates are grouped into one PR per folder, so main needs fewer syncs.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,12 +7,34 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /src/mobile
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Expo SDK pins these versions; update them only with `npx expo install --fix` or an SDK upgrade.
+    ignore:
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "jest-expo"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "@types/react"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native-async-storage/*"
+      - dependency-name: "@react-native/*"
+    groups:
+      mobile-minor-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
