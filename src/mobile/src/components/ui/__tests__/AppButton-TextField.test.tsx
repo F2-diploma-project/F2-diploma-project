@@ -32,6 +32,20 @@ describe('AppButton', () => {
     const icon = screen.getByTestId('icon-add', { includeHiddenElements: true });
     expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ width: 20, height: 20 });
   });
+  // Paper зсуває іконку на 16 до підпису (у Text — на 8), тож проміжок іконка → підпис = лівий відступ підпису мінус цей зсув; за M3 — 8.
+  it.each([
+    ['filled', 24],
+    ['outlined', 24],
+    ['tonal', 24],
+    ['text', 16],
+  ] as const)('%s з іконкою: між іконкою й підписом 8', async (variant, marginLeft) => {
+    await wrap(<AppButton variant={variant} label="Ввести код вручну" icon="keyboard" onPress={() => {}} />);
+    expect(StyleSheet.flatten(screen.getByText('Ввести код вручну').props.style)).toMatchObject({ marginLeft, marginRight: 16 });
+  });
+  it('без іконки — відступи підпису 16 з обох боків', async () => {
+    await wrap(<AppButton label="Зберегти" onPress={() => {}} />);
+    expect(StyleSheet.flatten(screen.getByText('Зберегти').props.style)).toMatchObject({ marginLeft: 16, marginRight: 16 });
+  });
   it('Outlined має обведення кольору outline', async () => {
     await wrap(<AppButton testID="o" variant="outlined" label="Скасувати" onPress={() => {}} />);
     expect(screen.getByTestId('o-container')).toHaveStyle({ borderColor: colors.light.outline });
