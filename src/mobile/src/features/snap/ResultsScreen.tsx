@@ -53,6 +53,8 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   const needsPrice = item.menu_item_id === null;
   const hryvnia = Number(price.trim().replace(',', '.'));
   const priceValid = !needsPrice || (price.trim() !== '' && Number.isFinite(hryvnia) && hryvnia > 0);
+  // Підказку показуємо лише після введення: на порожньому полі на старті її немає (рішення Марії, 2026-12-11).
+  const priceError = needsPrice && price.trim() !== '' && !priceValid ? 'Вкажіть ціну більше 0' : undefined;
   const valid = name.trim().length > 0 && Number.isInteger(quantity) && quantity >= 1 && priceValid;
   const decide = async (d: 'accept' | 'reject') => {
     setBusy(true);
@@ -78,7 +80,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
       <View style={{ gap: t.space.sm }}>
         <TextField testID="review-name" label="Назва" value={name} onChangeText={setName} />
         <TextField testID="review-quantity" label="Кількість" value={qty} onChangeText={setQty} keyboardType="number-pad" />
-        {needsPrice ? <TextField testID="review-price" label="Ціна, ₴" value={price} onChangeText={setPrice} keyboardType="decimal-pad" /> : null}
+        {needsPrice ? <TextField testID="review-price" label="Ціна, ₴" value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={priceError} /> : null}
       </View>
       <View style={{ gap: t.space.xs }}>
         <AppButton size="medium" icon="add" label="Додати до чернеток" disabled={!valid || busy} onPress={() => decide('accept')} />

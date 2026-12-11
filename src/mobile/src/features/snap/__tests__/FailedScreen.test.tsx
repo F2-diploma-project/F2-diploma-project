@@ -22,12 +22,13 @@ describe('Не вдалося розпізнати', () => {
     expect(screen.getByText(/Не вдалося розпізнати фото/)).toBeOnTheScreen();
   });
 
-  it('DAILY_LIMIT_REACHED: текст про ліміт і «Створити вручну»', async () => {
+  it('DAILY_LIMIT_REACHED: текст про ліміт і одна кнопка «Додати лот вручну» (рішення Марії, 2026-12-11)', async () => {
     const onManual = jest.fn();
     const user = userEvent.setup();
     await render(<ThemeProvider><FailedScreen code="DAILY_LIMIT_REACHED" onRetry={jest.fn()} onManual={onManual} onClose={jest.fn()} /></ThemeProvider>);
     expect(screen.getByText('Ліміт розпізнавань на сьогодні вичерпано, створіть чернетку вручну')).toBeOnTheScreen();
-    await user.press(screen.getByRole('button', { name: 'Створити вручну' }));
+    expect(screen.queryByRole('button', { name: 'Сфотографувати ще раз' })).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Додати лот вручну' }));
     expect(onManual).toHaveBeenCalledTimes(1);
   });
 

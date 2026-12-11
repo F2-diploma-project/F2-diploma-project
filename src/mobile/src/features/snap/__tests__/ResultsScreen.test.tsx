@@ -97,8 +97,10 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
     const card = screen.getByTestId('review-card');
     const add = within(card).getByRole('button', { name: 'Додати до чернеток' });
     expect(add).toBeDisabled();
+    expect(within(card).queryByText('Вкажіть ціну більше 0')).toBeNull();
     await user.type(within(card).getByLabelText('Ціна, ₴'), '0');
     expect(add).toBeDisabled();
+    expect(within(card).getByText('Вкажіть ціну більше 0')).toBeOnTheScreen();
     await user.press(add);
     expect(review).not.toHaveBeenCalled();
   });

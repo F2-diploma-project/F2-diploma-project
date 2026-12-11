@@ -32,7 +32,7 @@ export function FailedScreen({ code, onRetry, onManual, onClose }: { code: strin
           actions={
             <>
               {code === 'DAILY_LIMIT_REACHED' ? (
-                <AppButton icon="add" label="Створити вручну" onPress={onManual} />
+                <AppButton icon="add" label="Додати лот вручну" onPress={onManual} />
               ) : (
                 <>
                   <AppButton icon="photo_camera" label="Сфотографувати ще раз" onPress={onRetry} />
