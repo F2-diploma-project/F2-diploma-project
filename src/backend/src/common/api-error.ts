@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
   | 'INVALID_IMAGE'
+  | 'IMAGE_TOO_LARGE'
   | 'INTERNAL_ERROR';
 
 export interface ErrorBody {
@@ -75,6 +76,14 @@ export class ApiError extends HttpException {
     return new ApiError(HttpStatus.BAD_REQUEST, {
       code: 'INVALID_IMAGE',
       message: 'Only JPEG and PNG images are accepted.',
+    });
+  }
+
+  static imageTooLarge(maxBytes: number): ApiError {
+    return new ApiError(HttpStatus.PAYLOAD_TOO_LARGE, {
+      code: 'IMAGE_TOO_LARGE',
+      message: 'Image exceeds the size limit.',
+      details: { max_bytes: maxBytes },
     });
   }
 

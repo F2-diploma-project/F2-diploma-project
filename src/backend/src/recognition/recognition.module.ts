@@ -1,5 +1,6 @@
 import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ThrottlingStorageModule } from '../throttling/throttling-storage.module';
 import { Env } from '../config/env';
 import { DatabaseModule } from '../database/database.module';
 import type { ImageStoragePort } from './image-storage.port';
@@ -10,7 +11,7 @@ import { S3ImageStorage } from './s3-image-storage';
 import { VenueRecognitionController } from './venue-recognition.controller';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, ThrottlingStorageModule],
   controllers: [VenueRecognitionController],
   providers: [
     RecognitionService,
