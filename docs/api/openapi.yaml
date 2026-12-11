@@ -2522,6 +2522,7 @@ components:
         menu_item_id:
           type: [string, 'null']
           format: uuid
+          description: 'Позиція меню свого закладу (інакше `404`). Ціна лота — не більша за ціну позиції (інакше `400 VALIDATION_ERROR`, поле `base_price_minor`); так само під час зміни ціни лота.'
         name:
           type: string
           minLength: 1
