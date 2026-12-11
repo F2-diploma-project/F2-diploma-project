@@ -74,6 +74,12 @@ describe('Access policy (deny by default)', () => {
       'POST /v1/venue/staff',
       'PATCH /v1/venue/staff/:staffId',
       'POST /v1/venue/staff/:staffId/anonymize',
+      'POST /v1/venue/categories',
+      'PATCH /v1/venue/categories/:categoryId',
+      'DELETE /v1/venue/categories/:categoryId',
+      'POST /v1/venue/menu-items',
+      'PATCH /v1/venue/menu-items/:menuItemId',
+      'DELETE /v1/venue/menu-items/:menuItemId',
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin'] });
     }
@@ -86,6 +92,9 @@ describe('Access policy (deny by default)', () => {
       'PATCH /v1/venue/lots/:lotId',
       'POST /v1/venue/lots/:lotId/publish',
       'POST /v1/venue/lots/:lotId/withdraw',
+      'GET /v1/venue/categories',
+      'GET /v1/venue/menu-items',
+      'GET /v1/venue/menu-items/:menuItemId',
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin', 'cashier'] });
     }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
+import { CatalogModule } from './catalog/catalog.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { LotsModule } from './lots/lots.module';
@@ -14,6 +15,7 @@ import { StaffModule } from './staff/staff.module';
     HealthModule,
     AuthModule,
     StaffModule,
+    CatalogModule,
     LotsModule,
     OrdersModule,
     RedemptionModule,

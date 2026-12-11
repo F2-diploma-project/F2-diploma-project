@@ -11,6 +11,8 @@ export type ErrorCode =
   | 'INVALID_REFRESH_TOKEN'
   | 'LOGIN_TAKEN'
   | 'VERSION_CONFLICT'
+  | 'CATEGORY_NAME_TAKEN'
+  | 'CATEGORY_NOT_EMPTY'
   | 'INVALID_STATE_TRANSITION'
   | 'LOT_HAS_ORDERS'
   | 'LOT_NOT_FOUND'
@@ -102,10 +104,10 @@ export class ApiError extends HttpException {
     });
   }
 
-  static versionConflict(expected: number, actual: number): ApiError {
+  static versionConflict(expected: number, actual: number, resource = 'Lot'): ApiError {
     return new ApiError(HttpStatus.CONFLICT, {
       code: 'VERSION_CONFLICT',
-      message: 'Lot was modified by another request.',
+      message: `${resource} was modified by another request.`,
       details: { expected, actual },
     });
   }
@@ -119,6 +121,21 @@ export class ApiError extends HttpException {
           ? `Lot in status ${current} cannot be modified.`
           : `Transition from status ${current} to ${to} is not allowed.`,
       details: { current },
+    });
+  }
+
+  static categoryNameTaken(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'CATEGORY_NAME_TAKEN',
+      message: 'Category name is already in use.',
+    });
+  }
+
+  static categoryNotEmpty(menuItemsCount: number): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'CATEGORY_NOT_EMPTY',
+      message: 'Category contains menu items.',
+      details: { menu_items_count: menuItemsCount },
     });
   }
 
