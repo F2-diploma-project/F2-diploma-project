@@ -58,7 +58,7 @@ export class RecognitionConsumer implements OnApplicationBootstrap, OnApplicatio
   /** Runs one attempt. A failure is either retried by BullMQ or ends the job with an error code. */
   private async process(job: Job<RecognitionJobData>): Promise<void> {
     try {
-      await this.useCase.run(job.data.jobId);
+      await this.useCase.run(job.data.jobId, { venueId: job.data.venueId });
     } catch (error) {
       const decision = classifyFailure(error, { attemptsMade: job.attemptsMade, attempts: job.opts.attempts ?? RECOGNITION_ATTEMPTS });
       if (decision.retry) throw error;

@@ -14,6 +14,8 @@ const ENQUEUE_TIMEOUT_MS = 2000;
 
 export interface RecognitionJobData {
   jobId: string;
+  /** The job's venue as the API saw it; the worker's tenant guard compares it with the stored job (2.3.3.1). */
+  venueId?: string;
 }
 
 /**
@@ -43,7 +45,7 @@ export class RecognitionQueue {
   }
 
   /** Puts the job into the queue; the BullMQ job id is the recognition job id, so a repeat is ignored. */
-  async enqueue(jobId: string): Promise<void> {
+  async enqueue(jobId: string, venueId?: string): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -51,7 +53,7 @@ export class RecognitionQueue {
       }, ENQUEUE_TIMEOUT_MS);
     });
     try {
-      await Promise.race([this.queue.add('recognize', { jobId }, {
+      await Promise.race([this.queue.add('recognize', venueId === undefined ? { jobId } : { jobId, venueId }, {
           jobId,
           removeOnComplete: true,
           attempts: RECOGNITION_ATTEMPTS,

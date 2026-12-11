@@ -61,7 +61,7 @@ export class RecognitionService {
     }
     await this.limiter.increment(photosKey(userId), PHOTOS_WINDOW_MS, PHOTOS_LIMIT);
     try {
-      await this.queue.enqueue(jobId);
+      await this.queue.enqueue(jobId, venueId);
     } catch (error) {
       // The job stays 'queued'; maintenance re-queues stale queued jobs by enqueued_at.
       this.logger.error(JSON.stringify({ event: 'recognition.enqueue_failed', job_id: jobId, error: describeError(error) }));

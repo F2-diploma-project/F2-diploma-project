@@ -93,6 +93,17 @@ describe('Recognition Worker guards: tenant, missing photo, photo preparation', 
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('a queue message naming another venue -> TENANT_MISMATCH, no Vision', async () => {
+    const otherVenue = await t.createVenue();
+    const id = await seed({ body: null });
+    const get = jest.spyOn(storage, 'get');
+
+    await expect(useCase.run(id, { venueId: otherVenue })).rejects.toMatchObject({ name: 'UnrecoverableError', message: 'TENANT_MISMATCH' });
+    expect(await job(id)).toEqual({ status: 'failed', error_code: 'TENANT_MISMATCH' });
+    expect(get).not.toHaveBeenCalled();
+    expect(fake.calls).toHaveLength(0);
+  });
+
   it('a photo key of another job prefix -> TENANT_MISMATCH', async () => {
     const other = await newId();
     const id = await seed({ body: null, imageKey: `venues/${venueId}/jobs/${other}.jpg` });

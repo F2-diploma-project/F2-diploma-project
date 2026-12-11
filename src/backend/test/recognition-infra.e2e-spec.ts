@@ -147,6 +147,14 @@ describe('Recognition infrastructure (MinIO, queue, repository)', () => {
       expect(job?.data).toEqual({ jobId });
     });
 
+    it('carries the venue id in the message for the worker tenant check', async () => {
+      const jobId = randomUUID();
+      const venueId = randomUUID();
+      await queue.enqueue(jobId, venueId);
+      const job = await queue.queues.main.getJob(jobId);
+      expect(job?.data).toEqual({ jobId, venueId });
+    });
+
     it('has a separate dead-letter queue', () => {
       expect(queue.queues.main.name).toBe('recognition');
       expect(queue.queues.deadLetters.name).toBe('recognition-dlq');
