@@ -4,6 +4,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-11
 
+### Add Postman checks for the marketplace contract — 14:52 UTC
+
+**Summary:** One click now checks that the customer-side system can talk to ours exactly as agreed.
+**Details:** Adds a Postman collection for the five calls between the B2B and B2C systems: successful scenarios and the main errors, each answer compared with the contract, plus a Ukrainian instruction. Run locally: 44 requests, 126 checks, all passed. Known gap: a lot's category is always empty.
+**Technical details:** Test assets only; no application code, database or deployment changes.
+
 ### Link lots to menu items — 14:33 UTC
 
 **Summary:** A lot can now be made from a dish in the menu, and its price can never be higher than the dish's regular price.
