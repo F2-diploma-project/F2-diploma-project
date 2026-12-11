@@ -116,10 +116,17 @@ describe('лоти через бекенд', () => {
     await expect(t.lots.publish(LOT_ID)).resolves.toMatchObject({ status: 'active' });
   });
 
-  it('«Скасувати» після публікації знімає лот з продажу (withdraw)', async () => {
-    const t = await setup({ [`POST /v1/venue/lots/${LOT_ID}/withdraw`]: [json(200, venueLot({ status: 'withdrawn' }))] });
+  it('«Скасувати» після публікації повертає лот у чернетки (unpublish)', async () => {
+    const t = await setup({ [`POST /v1/venue/lots/${LOT_ID}/unpublish`]: [json(200, venueLot({ status: 'draft' }))] });
     await t.lots.unpublish(LOT_ID);
-    expect(t.requests()[0]).toMatchObject({ method: 'POST', url: `${BASE}/v1/venue/lots/${LOT_ID}/withdraw` });
+    expect(t.requests()[0]).toMatchObject({ method: 'POST', url: `${BASE}/v1/venue/lots/${LOT_ID}/unpublish` });
+  });
+
+  it('лот уже купують — окрема помилка LOT_HAS_ORDERS', async () => {
+    const t = await setup({ [`POST /v1/venue/lots/${LOT_ID}/unpublish`]: [json(409, { code: 'LOT_HAS_ORDERS', message: 'x' })] });
+    const err = await t.lots.unpublish(LOT_ID).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LotError);
+    expect(err).toMatchObject({ code: 'LOT_HAS_ORDERS' });
   });
 
   it.each([

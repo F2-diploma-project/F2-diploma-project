@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { filterByName } from '../../data/search';
-import type { LotsService, StaffLot, VenueLotStatus } from '../../data/types';
+import { LotError, type LotsService, type StaffLot, type VenueLotStatus } from '../../data/types';
 import { useTheme } from '../../theme';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, LotCard, ScreenHeader, SegmentTabs, Toast } from '../../components/ui';
@@ -38,6 +38,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
   const [counts, setCounts] = useState<Record<VenueLotStatus, number> | null>(null);
   const [toastFor, setToastFor] = useState<string | undefined>(publishedLotId);
   const [bulkToast, setBulkToast] = useState(Boolean(publishedCount));
+  const [undoProblem, setUndoProblem] = useState<string | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
   // null — пошук закритий; рядок — пошук відкритий (може бути порожнім).
@@ -73,19 +74,26 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
   };
 
   useEffect(() => {
-    if (!toastFor && !bulkToast) return;
+    if (!toastFor && !bulkToast && !undoProblem) return;
     const timer = setTimeout(() => {
       setToastFor(undefined);
       setBulkToast(false);
+      setUndoProblem(null);
     }, 5000);
     return () => clearTimeout(timer);
-  }, [toastFor, bulkToast]);
+  }, [toastFor, bulkToast, undoProblem]);
 
   const undo = async () => {
     if (!toastFor) return;
     const id = toastFor;
     setToastFor(undefined);
-    await service.unpublish(id);
+    try {
+      await service.unpublish(id);
+    } catch (e) {
+      setUndoProblem(e instanceof LotError && e.code === 'LOT_HAS_ORDERS'
+        ? 'Лот уже купують — його можна лише зняти з продажу'
+        : 'Не вдалося скасувати. Перевірте звʼязок і спробуйте ще раз.');
+    }
     reload();
   };
 
@@ -152,6 +160,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
       <View testID="lots-footer" pointerEvents="box-none" style={[styles.footer, { bottom: bottomInset, paddingHorizontal: t.space.lg, gap: t.space.sm }]}>
         {toastFor ? <Toast text="Лот опубліковано" actionLabel="Скасувати" onAction={undo} /> : null}
         {bulkToast && publishedCount ? <Toast text={`Опубліковано лотів: ${publishedCount}`} /> : null}
+        {undoProblem ? <Toast icon="info" text={undoProblem} /> : null}
       </View>
     </SafeAreaView>
   );

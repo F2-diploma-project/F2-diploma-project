@@ -167,6 +167,9 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async unpublish(id) {
       await wait();
       const lot = find(id);
+      if (lot.status !== 'active') throw new LotError('INVALID_STATE');
+      // Як на сервері: лот, на який уже є замовлення, можна лише зняти з продажу.
+      if (Object.values(FIXTURE_ORDERS).some((o) => o.lot_name === lot.name)) throw new LotError('LOT_HAS_ORDERS');
       save({ ...lot, status: 'draft', version: lot.version + 1 });
     },
   };

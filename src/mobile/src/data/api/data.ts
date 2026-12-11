@@ -54,6 +54,7 @@ function toLotError(e: unknown): LotError {
   if (e instanceof ApiRequestError) {
     if (e.code === 'VERSION_CONFLICT') return new LotError('VERSION_CONFLICT');
     if (e.code === 'INVALID_STATE_TRANSITION') return new LotError('INVALID_STATE');
+    if (e.code === 'LOT_HAS_ORDERS') return new LotError('LOT_HAS_ORDERS');
     if (e.status === 400) return new LotError('VALIDATION');
     if (e.status === 403) return new LotError('FORBIDDEN');
     if (e.status === 404) return new LotError('NOT_FOUND');
@@ -108,10 +109,10 @@ export function createApiLotsService(client: ApiClient): LotsService {
       }),
     update: (id, patch) => lotCall(async () => toStaffLot(await client.request<VenueLot>('PATCH', lotPath(id), patch))),
     publish: (id) => lotCall(async () => toStaffLot(await client.request<VenueLot>('POST', `${lotPath(id)}/publish`))),
-    // У API немає «повернути в чернетки»: «Скасувати» після публікації знімає лот з продажу.
+    // «Скасувати» після публікації: назад у чернетки, поки лот ніхто не купив (інакше LOT_HAS_ORDERS).
     unpublish: (id) =>
       lotCall(async () => {
-        await client.request<VenueLot>('POST', `${lotPath(id)}/withdraw`);
+        await client.request<VenueLot>('POST', `${lotPath(id)}/unpublish`);
       }),
   };
 }
