@@ -8,12 +8,16 @@ import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
 import { draftPrice, pickupWindow } from './domain/draft-defaults';
 import type { DraftLotWriter } from './draft-lot-writer.port';
+import { type BundleSuggestion, suggestBundle } from './domain/bundle-suggester';
 import type { ReviewRequest } from './recognition.dto';
 import { DRAFT_LOT_WRITER, IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
 import { type ImageStoragePort, imageKey } from './image-storage.port';
 import { detectImageType } from './image-signature';
 import type { RecognitionQueue } from './recognition.queue';
 import { RecognitionItemRecord, RecognitionJobRecord, recognitionRepository } from './recognition.repository';
+
+/** The job as read by GET: the stored record plus the set computed on the fly (never stored). */
+export type RecognitionJobView = RecognitionJobRecord & { bundleSuggestion: BundleSuggestion | null };
 
 /** FR-13b: 10 photos a minute per employee; only accepted uploads count. */
 const PHOTOS_LIMIT = 10;
@@ -71,13 +75,18 @@ export class RecognitionService {
     return jobId;
   }
 
-  async getJob(venueId: string, jobId: string): Promise<RecognitionJobRecord> {
+  async getJob(venueId: string, jobId: string): Promise<RecognitionJobView> {
     const job = await recognitionRepository.findInVenue(this.pool, venueId, jobId);
     if (!job) {
       this.logger.warn(JSON.stringify({ event: 'recognition.job_not_found', job_id: jobId }));
       throw ApiError.notFound();
     }
-    return job;
+    // Read-only: the set is computed on every GET and never saved (FR-16a).
+    const [components, pairs] = await Promise.all([
+      recognitionRepository.autoAcceptedComponents(this.pool, job.id),
+      recognitionRepository.categoryPairs(this.pool, venueId),
+    ]);
+    return { ...job, bundleSuggestion: suggestBundle(components, pairs) };
   }
 
   /**

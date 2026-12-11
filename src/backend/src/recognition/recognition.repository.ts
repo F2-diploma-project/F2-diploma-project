@@ -1,11 +1,20 @@
 import { Pool, PoolClient } from 'pg';
 
+import type { BundleComponent, CategoryPair } from './domain/bundle-suggester';
+
 type Db = Pool | PoolClient;
 
 export const JOB_STATUSES = ['queued', 'processing', 'completed', 'failed', 'needs_review'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
-/** The error codes this slice writes; the rest of the enum belongs to the retry slice. */
-export type JobErrorCode = 'SCHEMA_INVALID' | 'EMPTY_RESULT';
+export type JobErrorCode =
+  | 'TENANT_MISMATCH'
+  | 'IMAGE_MISSING'
+  | 'IMAGE_CORRUPT'
+  | 'VISION_REJECTED'
+  | 'SCHEMA_INVALID'
+  | 'EMPTY_RESULT'
+  | 'RETRIES_EXHAUSTED'
+  | 'DAILY_LIMIT_REACHED';
 export const ITEM_REVIEW_STATUSES = ['auto_accepted', 'pending_review', 'accepted', 'rejected'] as const;
 export type ItemReviewStatus = (typeof ITEM_REVIEW_STATUSES)[number];
 
@@ -269,6 +278,32 @@ export const recognitionRepository = {
        WHERE id = $1`,
       [jobId, errorCode],
     );
+  },
+
+  /** Auto-accepted items with the menu data a set is built from (menu item name, price, category). */
+  async autoAcceptedComponents(db: Db, jobId: string): Promise<BundleComponent[]> {
+    const result = await db.query<{ name: string; category_id: string; quantity: number; base_price_minor: number }>(
+      `SELECT m.name, m.category_id, i.quantity, m.base_price_minor
+       FROM recognition_items i JOIN menu_items m ON m.id = i.menu_item_id AND m.venue_id = i.venue_id
+       WHERE i.job_id = $1 AND i.review_status = 'auto_accepted' AND m.category_id IS NOT NULL
+       ORDER BY i.position`,
+      [jobId],
+    );
+    return result.rows.map((row) => ({
+      name: row.name,
+      categoryId: row.category_id,
+      quantity: row.quantity,
+      menuPriceMinor: row.base_price_minor,
+    }));
+  },
+
+  /** The venue's category pairs, stored ordered (a < b). */
+  async categoryPairs(db: Db, venueId: string): Promise<CategoryPair[]> {
+    const result = await db.query<{ category_a_id: string; category_b_id: string }>(
+      'SELECT category_a_id, category_b_id FROM category_pairs WHERE venue_id = $1',
+      [venueId],
+    );
+    return result.rows.map((row) => ({ categoryAId: row.category_a_id, categoryBId: row.category_b_id }));
   },
 
   /** The venue's time zone (an IANA name), which decides the pickup window. */

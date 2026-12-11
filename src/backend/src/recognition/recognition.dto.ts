@@ -1,4 +1,5 @@
 import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import type { BundleSuggestion } from './domain/bundle-suggester';
 import type { ItemBox, RecognitionItemRecord, RecognitionJobRecord } from './recognition.repository';
 
 export interface RecognitionJobAcceptedResponse {
@@ -26,6 +27,7 @@ export interface RecognitionJobResponse {
   items: RecognitionItemResponse[];
   created_at: string;
   finished_at: string | null;
+  bundle_suggestion: BundleSuggestion | null;
 }
 
 export function toItemResponse(item: RecognitionItemRecord): RecognitionItemResponse {
@@ -42,7 +44,7 @@ export function toItemResponse(item: RecognitionItemRecord): RecognitionItemResp
   };
 }
 
-export function toJobResponse(job: RecognitionJobRecord): RecognitionJobResponse {
+export function toJobResponse(job: RecognitionJobRecord & { bundleSuggestion?: BundleSuggestion | null }): RecognitionJobResponse {
   return {
     id: job.id,
     status: job.status,
@@ -51,6 +53,7 @@ export function toJobResponse(job: RecognitionJobRecord): RecognitionJobResponse
     items: job.items.map(toItemResponse),
     created_at: job.createdAt.toISOString(),
     finished_at: job.finishedAt?.toISOString() ?? null,
+    bundle_suggestion: job.bundleSuggestion ?? null,
   };
 }
 
