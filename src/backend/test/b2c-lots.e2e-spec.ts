@@ -208,6 +208,27 @@ describe('B2C lots (feed for the marketplace)', () => {
       expect(page.next_cursor).toBeNull();
     });
 
+    it('takes the category from the menu item the lot was made from', async () => {
+      await t.createStaff({ venueId, login: 'admin.maria', role: 'admin' });
+      const admin: [string, string] = ['Authorization', `Bearer ${(await t.login('admin.maria')).access_token}`];
+      const category = await t.http().post('/v1/venue/categories').set(...admin).send({ name: 'Випічка' }).expect(201);
+      const item = await t
+        .http()
+        .post('/v1/venue/menu-items')
+        .set(...admin)
+        .send({ name: 'Круасан з маслом', category_id: (category.body as { id: string }).id, base_price_minor: 9000 })
+        .expect(201);
+      const linked = await active({ menu_item_id: (item.body as { id: string }).id });
+      const unlinked = await active({ name: 'Багет' });
+
+      const page = await feed();
+
+      expect(page.items.find((lot) => lot.id === linked)?.category).toBe('Випічка');
+      expect(page.items.find((lot) => lot.id === unlinked)?.category).toBeNull();
+      const one = await t.http().get(`/v1/lots/${linked}`).set(...withKey()).expect(200);
+      expect((one.body as { category: string | null }).category).toBe('Випічка');
+    });
+
     it('never shows drafts', async () => {
       await draft();
 
