@@ -19,6 +19,7 @@
     "apikey:create": "node --env-file-if-exists=.env dist/cli/api-key.js create",
     "apikey:list": "node --env-file-if-exists=.env dist/cli/api-key.js list",
     "apikey:revoke": "node --env-file-if-exists=.env dist/cli/api-key.js revoke",
+    "storage:setup": "node --env-file-if-exists=.env dist/cli/storage-setup.js",
     "keys:generate": "node dist/cli/generate-jwt-keys.js"
   },
   "dependencies": {

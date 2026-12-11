@@ -1,0 +1,164 @@
+import { Pool, PoolClient } from 'pg';
+
+type Db = Pool | PoolClient;
+
+export const JOB_STATUSES = ['queued', 'processing', 'completed', 'failed', 'needs_review'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export const ITEM_REVIEW_STATUSES = ['auto_accepted', 'pending_review', 'accepted', 'rejected'] as const;
+export type ItemReviewStatus = (typeof ITEM_REVIEW_STATUSES)[number];
+
+export interface ItemBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface RecognitionItemRecord {
+  id: string;
+  jobId: string;
+  venueId: string;
+  position: number;
+  name: string;
+  quantity: number;
+  confidence: number;
+  reviewStatus: ItemReviewStatus;
+  box: ItemBox | null;
+  menuItemId: string | null;
+  lotId: string | null;
+}
+
+export interface RecognitionJobRecord {
+  id: string;
+  venueId: string;
+  createdBy: string;
+  imageKey: string;
+  status: JobStatus;
+  errorCode: string | null;
+  attempts: number;
+  createdAt: Date;
+  enqueuedAt: Date;
+  updatedAt: Date;
+  finishedAt: Date | null;
+  imageDeletedAt: Date | null;
+  items: RecognitionItemRecord[];
+}
+
+export interface NewJob {
+  id: string;
+  venueId: string;
+  createdBy: string;
+  imageKey: string;
+}
+
+interface JobRow {
+  id: string;
+  venue_id: string;
+  created_by: string;
+  image_key: string;
+  status: JobStatus;
+  error_code: string | null;
+  attempts: number;
+  created_at: Date;
+  enqueued_at: Date;
+  updated_at: Date;
+  finished_at: Date | null;
+  image_deleted_at: Date | null;
+}
+
+interface ItemRow {
+  id: string;
+  job_id: string;
+  venue_id: string;
+  position: number;
+  name: string;
+  quantity: number;
+  confidence: string;
+  review_status: ItemReviewStatus;
+  box: ItemBox | null;
+  menu_item_id: string | null;
+  lot_id: string | null;
+}
+
+const JOB_COLUMNS = `id, venue_id, created_by, image_key, status, error_code, attempts,
+  created_at, enqueued_at, updated_at, finished_at, image_deleted_at`;
+
+function toItem(row: ItemRow): RecognitionItemRecord {
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    venueId: row.venue_id,
+    position: row.position,
+    name: row.name,
+    quantity: row.quantity,
+    // numeric(4,3) arrives as a string.
+    confidence: Number(row.confidence),
+    reviewStatus: row.review_status,
+    box: row.box,
+    menuItemId: row.menu_item_id,
+    lotId: row.lot_id,
+  };
+}
+
+function toJob(row: JobRow, items: RecognitionItemRecord[]): RecognitionJobRecord {
+  return {
+    id: row.id,
+    venueId: row.venue_id,
+    createdBy: row.created_by,
+    imageKey: row.image_key,
+    status: row.status,
+    errorCode: row.error_code,
+    attempts: row.attempts,
+    createdAt: row.created_at,
+    enqueuedAt: row.enqueued_at,
+    updatedAt: row.updated_at,
+    finishedAt: row.finished_at,
+    imageDeletedAt: row.image_deleted_at,
+    items,
+  };
+}
+
+async function loadItems(db: Db, jobId: string): Promise<RecognitionItemRecord[]> {
+  const result = await db.query<ItemRow>(
+    `SELECT id, job_id, venue_id, position, name, quantity, confidence, review_status, box, menu_item_id, lot_id
+     FROM recognition_items WHERE job_id = $1 ORDER BY position`,
+    [jobId],
+  );
+  return result.rows.map(toItem);
+}
+
+async function load(db: Db, sql: string, params: unknown[]): Promise<RecognitionJobRecord | null> {
+  const result = await db.query<JobRow>(sql, params);
+  const row = result.rows[0];
+  if (!row) return null;
+  return toJob(row, await loadItems(db, row.id));
+}
+
+/** SQL of the `recognition` module (recognition_jobs and recognition_items). */
+export const recognitionRepository = {
+  /** Allocated before the photo is stored, because the storage key contains the job id. */
+  async newJobId(db: Db): Promise<string> {
+    const result = await db.query<{ id: string }>('SELECT uuidv7() AS id');
+    const row = result.rows[0];
+    if (!row) throw new Error('Job id was not generated');
+    return row.id;
+  },
+
+  async insertQueued(db: Db, job: NewJob): Promise<void> {
+    await db.query(
+      `INSERT INTO recognition_jobs (id, venue_id, created_by, image_key, status)
+       VALUES ($1, $2, $3, $4, 'queued')`,
+      [job.id, job.venueId, job.createdBy, job.imageKey],
+    );
+  },
+
+  /** A job of this venue with its items; null for a missing job and for a job of another venue alike. */
+  findInVenue(db: Db, venueId: string, jobId: string): Promise<RecognitionJobRecord | null> {
+    return load(db, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1 AND venue_id = $2`, [jobId, venueId]);
+  },
+
+  /** For the Worker, which has no venue yet: it checks the venue against the image key itself. */
+  findById(db: Db, jobId: string): Promise<RecognitionJobRecord | null> {
+    return load(db, `SELECT ${JOB_COLUMNS} FROM recognition_jobs WHERE id = $1`, [jobId]);
+  },
+};

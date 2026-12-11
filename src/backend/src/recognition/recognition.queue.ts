@@ -1,0 +1,63 @@
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+
+export const RECOGNITION_QUEUE_NAME = 'recognition';
+export const RECOGNITION_DLQ_NAME = 'recognition-dlq';
+
+const CONNECTION_TIMEOUT_MS = 1000;
+/** Queue.add waits for the first connection without a limit, so enqueue gets its own. */
+const ENQUEUE_TIMEOUT_MS = 2000;
+
+export interface RecognitionJobData {
+  jobId: string;
+}
+
+/**
+ * The producer side of the queue. It has its own Redis connection that fails fast when Redis is down
+ * (enableOfflineQueue: false), so an upload gets an error instead of hanging.
+ */
+export class RecognitionQueue {
+  private readonly connection: Redis;
+  private readonly queue: Queue<RecognitionJobData>;
+  private readonly deadLetters: Queue<RecognitionJobData>;
+
+  constructor(redisUrl: string) {
+    this.connection = new Redis(redisUrl, {
+      connectTimeout: CONNECTION_TIMEOUT_MS,
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: null,
+    });
+    // Connection errors surface as failed enqueue calls; this keeps them from becoming unhandled events.
+    this.connection.on('error', () => undefined);
+    this.queue = new Queue<RecognitionJobData>(RECOGNITION_QUEUE_NAME, { connection: this.connection });
+    this.deadLetters = new Queue<RecognitionJobData>(RECOGNITION_DLQ_NAME, { connection: this.connection });
+    this.queue.on('error', () => undefined);
+    this.deadLetters.on('error', () => undefined);
+  }
+
+  /** Puts the job into the queue; the BullMQ job id is the recognition job id, so a repeat is ignored. */
+  async enqueue(jobId: string): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Recognition queue is unavailable'));
+      }, ENQUEUE_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([this.queue.add('recognize', { jobId }, { jobId, removeOnComplete: true }), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async close(): Promise<void> {
+    // Drop the connection first: closing a queue that never connected would otherwise wait for it forever.
+    this.connection.disconnect();
+    await Promise.allSettled([this.queue.close(), this.deadLetters.close()]);
+  }
+
+  /** For tests and maintenance: the underlying queues. */
+  get queues(): { main: Queue<RecognitionJobData>; deadLetters: Queue<RecognitionJobData> } {
+    return { main: this.queue, deadLetters: this.deadLetters };
+  }
+}

@@ -3,6 +3,8 @@ import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from 'pg';
+import { validateWorkerEnv } from '../../src/config/env';
+import { S3ImageStorage } from '../../src/recognition/s3-image-storage';
 import { loadTestEnv, TEST_DB_SCHEMA } from './test-env';
 
 /** Recreates the test schema from the migration files before the test run. */
@@ -35,5 +37,13 @@ export default async function globalSetup(): Promise<void> {
   );
   if (result.status !== 0) {
     throw new Error(`Test migrations failed:\n${result.stdout}\n${result.stderr}`);
+  }
+
+  // The test bucket (b2b-test or b2b-test-N) with the same expiry rule as production.
+  const storage = new S3ImageStorage(validateWorkerEnv(process.env));
+  try {
+    await storage.ensureBucket();
+  } finally {
+    storage.destroy();
   }
 }
