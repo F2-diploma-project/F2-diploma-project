@@ -1,0 +1,169 @@
+/**
+ * Тестові дані застосунку ↔ опис API (`docs/api/openapi.yaml`).
+ * Заглушка має віддавати дані тієї ж форми, що й сервер: ті самі поля, типи й коди помилок.
+ * Якщо тест упав — або заглушка розійшлася з API, або опис API змінився: виправте одне з двох.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { load } from 'js-yaml';
+import { ME_ADMIN, tokenPair } from '../__fixtures__/fakeApi';
+import type { AuthErrorCode } from '../auth';
+import { FIXTURE_LOTS, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
+import type { PickupErrorCode } from '../pickup';
+import type { CreateCashierRequest, StaffErrorCode, StaffPatch } from '../staff';
+import type { LotCreate, LotErrorCode, LotPatch } from '../types';
+
+type Schema = {
+  $ref?: string;
+  type?: string | string[];
+  enum?: unknown[];
+  required?: string[];
+  properties?: Record<string, Schema>;
+  items?: Schema;
+  allOf?: Schema[];
+  oneOf?: Schema[];
+};
+
+const spec = load(readFileSync(join(__dirname, '../../../../../docs/api/openapi.yaml'), 'utf8')) as {
+  components: { schemas: Record<string, Schema> };
+};
+
+function resolve(schema: Schema): Schema {
+  if (schema.$ref) return resolve(spec.components.schemas[schema.$ref.replace('#/components/schemas/', '')]);
+  if (schema.allOf) {
+    return schema.allOf.map(resolve).reduce<Schema>(
+      (acc, part) => ({ ...acc, ...part, required: [...(acc.required ?? []), ...(part.required ?? [])], properties: { ...acc.properties, ...part.properties } }),
+      {},
+    );
+  }
+  return schema;
+}
+
+const schemaOf = (name: string) => resolve({ $ref: `#/components/schemas/${name}` });
+
+function typeOf(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'number') return Number.isInteger(value) ? 'integer' : 'number';
+  return typeof value;
+}
+
+/** Перевіряє обов'язкові поля, типи й переліки (без форматів на кшталт uuid). Повертає список розбіжностей. */
+function mismatches(value: unknown, raw: Schema, path = '', options: { partial?: boolean } = {}): string[] {
+  const schema = resolve(raw);
+  const problems: string[] = [];
+  if (schema.type) {
+    const allowed = Array.isArray(schema.type) ? schema.type : [schema.type];
+    const actual = typeOf(value);
+    if (!allowed.includes(actual) && !(actual === 'integer' && allowed.includes('number'))) {
+      return [`${path || '(об’єкт)'}: тип ${actual}, а в API ${allowed.join(' | ')}`];
+    }
+  }
+  if (schema.enum && !schema.enum.includes(value)) problems.push(`${path}: значення ${JSON.stringify(value)} не з переліку API`);
+  if (typeOf(value) === 'object' && schema.properties) {
+    const obj = value as Record<string, unknown>;
+    if (!options.partial) {
+      for (const key of schema.required ?? []) if (!(key in obj)) problems.push(`${path}.${key}: немає обов'язкового поля`);
+    }
+    for (const [key, v] of Object.entries(obj)) {
+      const sub = schema.properties[key];
+      if (sub && v !== undefined) problems.push(...mismatches(v, sub, `${path}.${key}`));
+    }
+  }
+  if (Array.isArray(value) && schema.items) value.forEach((item, i) => problems.push(...mismatches(item, schema.items!, `${path}[${i}]`)));
+  return problems;
+}
+
+/** Поля об'єкта застосунку, яких немає в схемі API (крім свідомо дозволених). */
+function extraKeys(value: object, schemaName: string, allowed: string[] = []): string[] {
+  const props = schemaOf(schemaName).properties ?? {};
+  return Object.keys(value).filter((k) => !(k in props) && !allowed.includes(k));
+}
+
+/** Не рядок у полі фото — вбудоване тестове фото заглушки (`require`); в API на цьому місці адреса картинки. */
+const photoToUrl = (photo: unknown) => (photo === null || typeof photo === 'string' ? photo : 'https://example.com/photo.jpg');
+
+const API_ERROR_CODES = schemaOf('Error').properties!.code.enum as string[];
+
+describe('заглушка ↔ docs/api/openapi.yaml', () => {
+  const backend = () => createMockBackend({ delayMs: 0 });
+
+  it('вхід: пара токенів і профіль у тестах клієнта мають форму TokenPair і Me', () => {
+    expect(mismatches(tokenPair(1), schemaOf('TokenPair'))).toEqual([]);
+    expect(mismatches(ME_ADMIN, schemaOf('Me'))).toEqual([]);
+  });
+
+  it('профіль заглушки (Me) і підсумок дня (TodaySummary)', async () => {
+    const b = backend();
+    const me = await b.profile.me('cashier.olena');
+    const apiMe = { staff: me.staff, venue: { name: me.venue.name, photo_url: photoToUrl(me.venue.photo) } };
+    expect(mismatches(apiMe, schemaOf('Me'))).toEqual([]);
+    expect(mismatches(await b.profile.today(), schemaOf('TodaySummary'))).toEqual([]);
+  });
+
+  it('видача: перегляд замовлення (OrderPreview) і видача (Redemption)', async () => {
+    const pickup = backend().pickup;
+    const ref = { confirmation_code: FIXTURE_ORDERS.awaiting.code };
+    expect(mismatches(ref, schemaOf('RedemptionLookupRequest'))).toEqual([]);
+    const { photo, ...preview } = await pickup.lookup(ref);
+    const apiPreview = { ...preview, photo_url: photoToUrl(photo) };
+    expect(mismatches(apiPreview, schemaOf('OrderPreview'))).toEqual([]);
+    expect(extraKeys(apiPreview, 'OrderPreview')).toEqual([]);
+    const redemption = await pickup.redeem(ref);
+    expect(mismatches(redemption, schemaOf('Redemption'))).toEqual([]);
+    expect(extraKeys(redemption, 'Redemption')).toEqual([]);
+  });
+
+  it('персонал: тестові облікові записи й новий касир мають форму Staff', async () => {
+    for (const s of FIXTURE_STAFF) {
+      expect(mismatches(s, schemaOf('Staff'))).toEqual([]);
+      expect(extraKeys(s, 'Staff')).toEqual([]);
+    }
+    const form: CreateCashierRequest = { display_name: 'Тест Касир', login: 'cashier.test', password: 'correct-horse-battery' };
+    expect(mismatches(form, schemaOf('CreateCashierRequest'))).toEqual([]);
+    expect(extraKeys(form, 'CreateCashierRequest')).toEqual([]);
+    const created = await backend().staff.create(form);
+    expect(mismatches(created, schemaOf('Staff'))).toEqual([]);
+    const patch: Required<StaffPatch> = { is_active: false, display_name: 'Нове ім’я' };
+    expect(mismatches(patch, schemaOf('Staff'), '', { partial: true })).toEqual([]);
+  });
+
+  it('лоти: спільні з VenueLot поля мають ті самі типи; поля лише для екрана — у списку дозволених', () => {
+    // Поля, яких немає в API: одиниця й звичайна ціна — для показу на екрані, примітка — для чернеток.
+    const SCREEN_ONLY = ['unit', 'regular_price_minor', 'photo', 'note'];
+    for (const lot of FIXTURE_LOTS) {
+      expect(mismatches(lot, schemaOf('VenueLot'), '', { partial: true })).toEqual([]);
+      expect(extraKeys(lot, 'VenueLot', SCREEN_ONLY)).toEqual([]);
+    }
+  });
+
+  it('лоти: запити створення й зміни мають поля CreateLotRequest і UpdateLotRequest', () => {
+    const create: Required<LotCreate> = {
+      name: 'Круасан',
+      base_price_minor: 4500,
+      regular_price_minor: 9500,
+      quantity: 2,
+      pickup_from: '2026-11-15T18:00:00+02:00',
+      pickup_to: '2026-11-15T21:00:00+02:00',
+      allergens: ['gluten'],
+      bundle_items: [{ name: 'Кава', quantity: 1 }],
+      photo: null,
+    };
+    expect(mismatches(create, schemaOf('CreateLotRequest'), '', { partial: true })).toEqual([]);
+    // Звичайна ціна й фото в API беруться з позиції меню (`menu_item_id`).
+    expect(extraKeys(create, 'CreateLotRequest', ['regular_price_minor', 'photo'])).toEqual([]);
+    const patch: Required<LotPatch> = { version: 1, name: 'Круасан', base_price_minor: 4000, quantity: 1, pickup_to: '2026-11-15T21:00:00+02:00', allergens: [] };
+    expect(mismatches(patch, schemaOf('UpdateLotRequest'))).toEqual([]);
+    expect(extraKeys(patch, 'UpdateLotRequest')).toEqual([]);
+  });
+
+  it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
+    // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
+    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, RATE_LIMITED: true };
+    const auth: Record<Exclude<AuthErrorCode, 'NETWORK' | 'TOO_MANY_REQUESTS'>, true> = { INVALID_CREDENTIALS: true, ACCOUNT_LOCKED: true };
+    const staff: Record<Exclude<StaffErrorCode, 'NETWORK' | 'VALIDATION' | 'NOT_FOUND'>, true> = { LOGIN_TAKEN: true };
+    const lots: Record<Exclude<LotErrorCode, 'NETWORK' | 'NOT_FOUND' | 'INVALID_STATE'>, true> = { VERSION_CONFLICT: true };
+    const codes = [...Object.keys(pickup), ...Object.keys(auth), ...Object.keys(staff), ...Object.keys(lots)];
+    expect(codes.filter((c) => !API_ERROR_CODES.includes(c))).toEqual([]);
+  });
+});

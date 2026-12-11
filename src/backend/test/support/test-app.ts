@@ -9,6 +9,7 @@ import { PasswordHasher } from '../../src/auth/password-hasher';
 import { configureApp } from '../../src/configure-app';
 import { PG_POOL } from '../../src/database/database.module';
 import { REDIS_CLIENT } from '../../src/redis/redis.module';
+import { attachContractRecorder } from './contract';
 
 export const TEST_PASSWORD = 'correct-horse-battery';
 
@@ -52,6 +53,7 @@ export async function createTestApp(extraImports: ModuleMetadata['imports'] = []
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, ...extraImports] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+  attachContractRecorder(app);
   configureApp(app);
   await app.init();
 

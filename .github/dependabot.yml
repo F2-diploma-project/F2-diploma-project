@@ -1,0 +1,17 @@
+# Weekly dependency update PRs; each one must pass the same CI checks before merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /src/backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /src/mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

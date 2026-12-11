@@ -6,6 +6,7 @@ import { APP_VERSION } from '../src/app-version';
 import { DependencyCheck, HEALTH_CHECKS, HEALTH_CHECK_TIMEOUT_MS } from '../src/health/dependency-check';
 import { HealthController } from '../src/health/health.controller';
 import { HealthService } from '../src/health/health.service';
+import { attachContractRecorder } from './support/contract';
 
 type Behavior = 'up' | 'down' | 'hang';
 
@@ -43,6 +44,7 @@ describe('GET /v1/health', () => {
       ],
     }).compile();
     const created = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    attachContractRecorder(created);
     await created.init();
     app = created;
     return created;

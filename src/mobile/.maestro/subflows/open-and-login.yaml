@@ -1,0 +1,15 @@
+# Відкриває застосунок у Expo Go (Metro на 8081) і входить тестовим обліковим записом заглушки.
+# Параметр: LOGIN — cashier.olena або admin.maria (пароль у src/mobile/src/data/mockAuth.ts).
+appId: host.exp.Exponent
+---
+- stopApp
+- openLink: exp://127.0.0.1:8081
+- extendedWaitUntil:
+    visible: "Увійти"
+    timeout: 60000
+- tapOn: "Логін"
+- inputText: ${LOGIN}
+- tapOn: "Пароль"
+- inputText: "correct-horse-battery"
+- hideKeyboard
+- tapOn: "Увійти"
