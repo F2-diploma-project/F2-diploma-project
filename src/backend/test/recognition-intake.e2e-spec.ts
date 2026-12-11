@@ -1,4 +1,5 @@
 import { ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
+import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
 import { request } from 'node:http';
@@ -295,6 +296,28 @@ describe('Recognition intake: upload validation, failures and access', () => {
         await t.pool.query('DROP FUNCTION fail_job_insert()');
       }
       expect(await rows()).toBe(0);
+    });
+
+    it('logs a failed cleanup of the stored photo when the INSERT fails', async () => {
+      const storage = t.app.get<ImageStoragePort>(IMAGE_STORAGE);
+      const del = jest.spyOn(storage, 'delete').mockRejectedValueOnce(new Error('minio down'));
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      await t.pool.query(
+        `CREATE OR REPLACE FUNCTION fail_job_insert() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'boom'; END; $$ LANGUAGE plpgsql`,
+      );
+      await t.pool.query(
+        'CREATE TRIGGER fail_job_insert BEFORE INSERT ON recognition_jobs FOR EACH ROW EXECUTE FUNCTION fail_job_insert()',
+      );
+      try {
+        await post(jpeg, 'image/jpeg').expect(503);
+      } finally {
+        await t.pool.query('DROP TRIGGER fail_job_insert ON recognition_jobs');
+        await t.pool.query('DROP FUNCTION fail_job_insert()');
+        del.mockRestore();
+      }
+      const events = warn.mock.calls.map((call) => String(call[0]));
+      warn.mockRestore();
+      expect(events.some((line) => line.includes('recognition.orphan_delete_failed'))).toBe(true);
     });
 
     it('answers 503 but keeps the queued row when enqueue fails', async () => {

@@ -231,7 +231,7 @@ export const recognitionRepository = {
   /** The Worker picked the job up: one more attempt is counted. */
   async markProcessing(db: Db, jobId: string): Promise<void> {
     await db.query(
-      `UPDATE recognition_jobs SET status = 'processing', attempts = attempts + 1, updated_at = clock_timestamp()
+      `UPDATE recognition_jobs SET status = 'processing', attempts = LEAST(attempts + 1, 4), updated_at = clock_timestamp()
        WHERE id = $1`,
       [jobId],
     );

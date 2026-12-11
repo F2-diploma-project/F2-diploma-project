@@ -59,7 +59,11 @@ export class RecognitionService {
       await recognitionRepository.insertQueued(this.pool, { id: jobId, venueId, createdBy: userId, imageKey: key });
     } catch (error) {
       // The stored photo, if the delete fails too, is removed by the bucket's expiry rule.
-      await this.storage.delete(key).catch(() => undefined);
+      await this.storage.delete(key).catch((deleteError: unknown) => {
+        this.logger.warn(
+          JSON.stringify({ event: 'recognition.orphan_delete_failed', job_id: jobId, error: describeError(deleteError) }),
+        );
+      });
       this.logger.error(JSON.stringify({ event: 'recognition.insert_failed', job_id: jobId, error: describeError(error) }));
       throw ApiError.serviceUnavailable();
     }

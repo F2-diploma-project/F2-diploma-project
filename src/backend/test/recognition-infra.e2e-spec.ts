@@ -131,6 +131,14 @@ describe('Recognition infrastructure (MinIO, queue, repository)', () => {
       expect(found?.items[1]?.box).toBeNull();
     });
 
+    it('markProcessing never pushes attempts past the limit of 4 (a re-queued stuck job)', async () => {
+      const { jobId } = await seedJob();
+      await pool.query(`UPDATE recognition_jobs SET status = 'processing', attempts = 4 WHERE id = $1`, [jobId]);
+      await recognitionRepository.markProcessing(pool, jobId);
+      const row = await pool.query<{ attempts: number }>('SELECT attempts FROM recognition_jobs WHERE id = $1', [jobId]);
+      expect(row.rows[0]?.attempts).toBe(4);
+    });
+
     it('findById returns null for an unknown job', async () => {
       expect(await recognitionRepository.findById(pool, randomUUID())).toBeNull();
     });
