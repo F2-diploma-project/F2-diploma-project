@@ -14,6 +14,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** The two automatic click-through checks of the app (cashier hands out an order, admin opens “New cashier”) now actually run and pass.
 **Details:** First real run of the Maestro scenarios on the iOS simulator. Fixed three steps: sign-in now submits with the Return key, the iOS “Save Password?” sheet is closed when it appears, and the admin flow finds the “Staff” row by pattern and scrolls to “Add cashier”. Setup instructions for Java and Maestro added. Result: 2/2 scenarios pass.
 
+### Connect lots, pickup and staff screens to the real server — 09:07 UTC
+
+**Summary:** In server mode the app now works with real lots, order pickup and staff accounts instead of demo data.
+**Details:** Lots (list, draft, edit, publish, withdraw), pickup by QR or code and staff now use the backend API. "Undo" after publishing returns a lot to drafts on the server while nobody has bought it; once there is an order, the cashier is told it can only be withdrawn. Rejected data and missing access get their own messages, not "no connection". Snap & Sell shows a "not available yet" screen. Menu, analytics and POS stay on demo data.
+
 ## 2026-12-10
 
 ### Fix missing gap between button icon and label — 17:25 UTC

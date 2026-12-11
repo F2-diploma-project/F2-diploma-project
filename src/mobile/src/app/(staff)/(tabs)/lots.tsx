@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { lotsService } from '../../../data/mockLots';
+import { lotsService } from '../../../data/services';
 import { LotsScreen } from '../../../features/lots/LotsScreen';
 
 export default function CashierLots() {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, Banner, ConfirmDialog, EmptyState, Toast, Toggle, TopBar } from '../../components/ui';
-import { isAnonymized, type Staff, type StaffService } from '../../data/staff';
+import { FORBIDDEN_TEXT, StaffError, isAnonymized, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 import { StaffCard } from './StaffCard';
 
@@ -56,8 +56,8 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
     try {
       const updated = await service.update(s.id, { is_active });
       setLoad((l) => (l.state === 'ready' ? { ...l, list: l.list.map((x) => (x.id === updated.id ? updated : x)) } : l));
-    } catch {
-      setProblem('Не вдалося змінити доступ. Перевірте звʼязок і спробуйте ще раз.');
+    } catch (e) {
+      setProblem(e instanceof StaffError && e.code === 'FORBIDDEN' ? FORBIDDEN_TEXT : 'Не вдалося змінити доступ. Перевірте звʼязок і спробуйте ще раз.');
     } finally {
       setBusyId(null);
     }

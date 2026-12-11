@@ -1,6 +1,6 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useAuth } from '../../../data/auth';
-import { profileService } from '../../../data/services';
+import { profileService, staffService } from '../../../data/services';
 import { backend } from '../../../data/mockStore';
 import { ProfileScreen } from '../../../features/profile/ProfileScreen';
 
@@ -17,7 +17,7 @@ export default function AdminSettings() {
       login={session.login}
       service={profileService}
       posService={backend.menu}
-      staffService={backend.staff}
+      staffService={staffService}
       onStaff={() => router.push('/settings/staff')}
       onPos={() => router.push('/pos')}
       onImport={() => router.push('/pos')}

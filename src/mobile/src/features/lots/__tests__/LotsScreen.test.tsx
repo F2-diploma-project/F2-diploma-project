@@ -61,11 +61,24 @@ describe('Екран «Лоти» касира', () => {
     const user = userEvent.setup();
     const service = createMockLotsService({ delayMs: 0 });
     const spy = jest.spyOn(service, 'unpublish');
-    await render(<ThemeProvider><LotsScreen service={service} publishedLotId={FIXTURE_LOTS[0].id} /></ThemeProvider>);
+    const bread = FIXTURE_LOTS.find((l) => l.id === 'lot-bread')!;
+    await render(<ThemeProvider><LotsScreen service={service} publishedLotId={bread.id} /></ThemeProvider>);
     expect(await screen.findByRole('alert')).toHaveTextContent(/Лот опубліковано/);
     await user.press(screen.getByRole('button', { name: 'Скасувати' }));
-    expect(spy).toHaveBeenCalledWith(FIXTURE_LOTS[0].id);
+    expect(spy).toHaveBeenCalledWith(bread.id);
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(await service.get(bread.id)).toMatchObject({ status: 'draft' });
+  });
+
+  it('«Скасувати», коли лот уже купують, — пояснення, лот лишається в продажу', async () => {
+    const user = userEvent.setup();
+    const service = createMockLotsService({ delayMs: 0 });
+    // На «Круасан з мигдалем» у заглушці є тестове замовлення.
+    await render(<ThemeProvider><LotsScreen service={service} publishedLotId="lot-croissant" /></ThemeProvider>);
+    await screen.findByRole('alert');
+    await user.press(screen.getByRole('button', { name: 'Скасувати' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Лот уже купують — його можна лише зняти з продажу');
+    expect(await service.get('lot-croissant')).toMatchObject({ status: 'active' });
   });
 
   it('широкої кнопки «Сфотографувати вітрину» на екрані немає — вона кругла біля навігації', async () => {

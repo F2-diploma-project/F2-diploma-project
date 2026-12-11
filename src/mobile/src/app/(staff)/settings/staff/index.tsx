@@ -1,6 +1,6 @@
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../../../data/auth';
-import { backend } from '../../../../data/mockStore';
+import { staffService } from '../../../../data/services';
 import { StaffScreen } from '../../../../features/staff/StaffScreen';
 
 /** «Персонал» — лише для адміністратора. */
@@ -13,7 +13,7 @@ export default function StaffList() {
   return (
     <StaffScreen
       key={focused ? 'focused' : 'blurred'}
-      service={backend.staff}
+      service={staffService}
       added={added}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/more'))}
       onAdd={() => router.push('/settings/staff/new')}
