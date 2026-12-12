@@ -15,7 +15,12 @@ function toUploadError(e: unknown): ApiRequestError {
   return new ApiRequestError('NETWORK', e instanceof ApiRequestError ? e.status : null);
 }
 
-export function createApiRecognitionService(client: ApiClient): RecognitionService {
+/** Байти фото за адресою (`file://` з камери чи галереї, `http://` вбудованого тестового фото). */
+export type ReadFile = (uri: string) => Promise<Uint8Array>;
+
+const readWithFetch: ReadFile = async (uri) => new Uint8Array(await (await fetch(uri)).arrayBuffer());
+
+export function createApiRecognitionService(client: ApiClient, { readFile = readWithFetch }: { readFile?: ReadFile } = {}): RecognitionService {
   /** Фото, з якого запущено завдання, — лише в пам'яті (сервер віддає їх лише для показу на екранах). */
   const photos = new Map<string, string | number>();
 
@@ -25,8 +30,9 @@ export function createApiRecognitionService(client: ApiClient): RecognitionServi
       const uri = typeof image.uri === 'number' ? Image.resolveAssetSource(image.uri)?.uri ?? '' : image.uri;
       const type = image.mimeType ?? 'image/jpeg';
       const form = new FormData();
-      // У React Native файл у `FormData` — це об'єкт `{ uri, name, type }`.
-      form.append('image', { uri, name: type === 'image/png' ? 'photo.png' : 'photo.jpg', type } as unknown as Blob);
+      // `fetch` з Expo (SDK 58) не приймає частину `{ uri }`: файл — це частина з `name`, `type` і `bytes()`.
+      const part = { name: type === 'image/png' ? 'photo.png' : 'photo.jpg', type, bytes: () => readFile(uri) };
+      form.append('image', part as unknown as Blob);
       try {
         const { job_id } = await client.request<{ job_id: string }>('POST', '/v1/venue/recognition-jobs', form);
         photos.set(job_id, image.uri);

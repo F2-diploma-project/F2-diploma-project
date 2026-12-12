@@ -10,7 +10,7 @@ const JOBS = '/v1/venue/recognition-jobs';
 interface Seen { path: string; method: string; headers: Record<string, string>; body: unknown }
 
 /** Імітація сервера: вхід, потім черги відповідей на маршрути розпізнавання; тіло запису зберігається як є (щоб бачити FormData). */
-function setup(routes: Record<string, { status: number; body?: unknown }[]>) {
+function setup(routes: Record<string, { status: number; body?: unknown }[]>, readFile = jest.fn(async (_uri: string) => new Uint8Array([0xff, 0xd8, 0xff]))) {
   const seen: Seen[] = [];
   const fetchFn: FetchFn = async (input, init) => {
     const path = String(input).replace(BASE, '');
@@ -23,16 +23,17 @@ function setup(routes: Record<string, { status: number; body?: unknown }[]>) {
     return { ok: reply.status < 300, status: reply.status, json: async () => reply.body } as Response;
   };
   const client = createApiClient({ baseUrl: BASE, storage: createMemoryStorage(), fetchFn, timeoutMs: 50 });
-  return { seen, service: createApiRecognitionService(client), login: () => client.login('a', 'b') };
+  return { seen, readFile, service: createApiRecognitionService(client, { readFile }), login: () => client.login('a', 'b') };
 }
 
-/** У React Native файл у формі — об'єкт `{ uri, name, type }`; пам'ятаємо, що саме додано в поле `image`. */
-let appended: { field: string; file: { uri: string; type: string } }[] = [];
+/** Файл у формі — частина з `name`, `type` і `bytes()`: її приймає `fetch` з Expo (а `{ uri }` — ні). */
+interface FilePart { name: string; type: string; bytes: () => Promise<Uint8Array> }
+let appended: { field: string; file: FilePart }[] = [];
 beforeEach(() => {
   appended = [];
   const original = FormData.prototype.append;
   jest.spyOn(FormData.prototype, 'append').mockImplementation(function (this: FormData, field: string, value: unknown) {
-    appended.push({ field, file: value as { uri: string; type: string } });
+    appended.push({ field, file: value as FilePart });
     return original.call(this, field, 'x' as unknown as Blob);
   });
 });
@@ -49,7 +50,11 @@ describe('сервіс розпізнавання поверх API', () => {
     const call = t.seen.find((c) => c.path === JOBS)!;
     expect(call.method).toBe('POST');
     expect(call.body).toBeInstanceOf(FormData);
-    expect(appended).toEqual([{ field: 'image', file: expect.objectContaining({ uri: 'file:///shot.jpg', type: 'image/jpeg' }) }]);
+    expect(appended).toEqual([{ field: 'image', file: expect.objectContaining({ name: 'photo.jpg', type: 'image/jpeg' }) }]);
+    // Без `uri`: fetch з Expo SDK 58 відкидає таку частину («Unsupported FormDataPart implementation»).
+    expect(appended[0].file).not.toHaveProperty('uri');
+    expect(await appended[0].file.bytes()).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+    expect(t.readFile).toHaveBeenCalledWith('file:///shot.jpg');
     expect(call.headers['Content-Type']).toBeUndefined();
     expect(call.headers.Authorization).toBe('Bearer access-1');
   });
@@ -60,7 +65,8 @@ describe('сервіс розпізнавання поверх API', () => {
     await t.login();
     await t.service.createJob({ uri: 7, mimeType: 'image/jpeg', fileSize: null });
     expect(spy).toHaveBeenCalledWith(7);
-    expect(appended[0].file.uri).toBe('http://localhost/croissant.jpg');
+    await appended[0].file.bytes();
+    expect(t.readFile).toHaveBeenCalledWith('http://localhost/croissant.jpg');
   });
 
   it('photoOf бере фото з пам’яті; невідоме завдання — null', async () => {
