@@ -1,5 +1,5 @@
 import { Pool, PoolClient } from 'pg';
-import { Role } from '../auth/access-policy';
+import { Role, StaffRole } from '../auth/access-policy';
 
 export type Queryable = Pool | PoolClient;
 
@@ -13,7 +13,9 @@ export interface StaffRecord {
   createdAt: Date;
 }
 
-export interface LoginRecord extends StaffRecord {
+/** Any account that can sign in: a venue's employee or the platform operator (venueId null). */
+export interface LoginRecord extends Omit<StaffRecord, 'venueId'> {
+  venueId: string | null;
   passwordHash: string;
   lockedUntil: Date | null;
   anonymizedAt: Date | null;
@@ -29,7 +31,8 @@ interface StaffRow {
   created_at: Date;
 }
 
-interface LoginRow extends StaffRow {
+interface LoginRow extends Omit<StaffRow, 'venue_id'> {
+  venue_id: string | null;
   password_hash: string;
   locked_until: Date | null;
   anonymized_at: Date | null;
@@ -58,7 +61,7 @@ export interface NewStaff {
   login: string;
   displayName: string;
   passwordHash: string;
-  role: Role;
+  role: StaffRole;
 }
 
 export interface StaffChanges {
@@ -83,7 +86,13 @@ export const usersRepository = {
     const row = result.rows[0];
     if (!row) return undefined;
     return {
-      ...toStaff(row),
+      id: row.id,
+      venueId: row.venue_id,
+      login: row.login,
+      displayName: row.display_name,
+      role: row.role,
+      isActive: row.is_active,
+      createdAt: row.created_at,
       passwordHash: row.password_hash,
       lockedUntil: row.locked_until,
       anonymizedAt: row.anonymized_at,
@@ -156,6 +165,18 @@ export const usersRepository = {
     const row = result.rows[0];
     if (!row) throw new Error('INSERT INTO users returned no row');
     return toStaff(row);
+  },
+
+  /** The platform operator: an account of no venue. Throws the unique violation when the login is taken. */
+  async insertOperator(db: Queryable, operator: Omit<NewStaff, 'venueId' | 'role'>): Promise<string> {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO users (venue_id, login, display_name, password_hash, role)
+       VALUES (NULL, $1, $2, $3, 'operator') RETURNING id`,
+      [operator.login, operator.displayName, operator.passwordHash],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('INSERT INTO users returned no row');
+    return row.id;
   },
 
   async update(

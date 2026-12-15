@@ -9,6 +9,7 @@ info:
     | Споживач | Префікс шляхів | Автентифікація |
     | --- | --- | --- |
     | Мобільний застосунок персоналу (React Native) | `/v1/auth/*`, `/v1/venue/*` | JWT Bearer (`BearerAuth`) |
+    | Мобільний застосунок оператора платформи | `/v1/auth/*`, `/v1/platform/*` | JWT Bearer (`BearerAuth`), роль `operator` |
     | B2C-модуль маркетплейсу | `/v1/lots/*`, `/v1/orders/*` | API-ключ у заголовку `X-API-Key` (`ApiKeyAuth`) |
     | Docker Compose, моніторинг | `/v1/health` | Не потрібна |
 
@@ -23,6 +24,7 @@ info:
     - Кожна відповідь містить заголовок `X-Correlation-Id`; значення із запиту зберігається, за його відсутності генерується сервером.
     - Ліміт запитів — 100 за хвилину на ключ (ідентифікатор користувача або API-ключ); перевищення дає `429` із заголовком `Retry-After`.
     - Ресурси закладу ідентифікуються за `venue_id` з JWT. Звернення до ресурсу іншого закладу дає `404`; виклик операції, недоступної ролі, дає `403`.
+    - Роль `operator` (оператор платформи) не належить жодному закладу: у JWT `venue_id` дорівнює `null`. Їй відкриті лише `/v1/platform/*`, а `/v1/platform/*` закриті для ролей закладу (`403`).
     - Роль `cashier` не має доступу до змін меню й категорій, облікових записів та аналітики; операції читання меню й категорій доступні обом ролям.
 
     **Автентифікація персоналу.** Access-токен JWT (RS256, строк дії не більше 15 хв) передається в заголовку `Authorization: Bearer <token>`. Refresh-токен діє не більше 7 діб і замінюється при кожному використанні; повторне використання замінного токена відкликає весь ланцюг токенів.
@@ -56,6 +58,8 @@ tags:
     description: Погашення QR-кодів.
   - name: Analytics
     description: Фінансова аналітика закладу (роль `admin`).
+  - name: Platform
+    description: Підключення закладів і ключі API (роль `operator`).
   - name: Lots
     description: Лоти для B2C-модуля.
   - name: Orders
@@ -355,6 +359,8 @@ paths:
                       $ref: '#/components/schemas/Category'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -477,6 +483,8 @@ paths:
                 $ref: '#/components/schemas/CategoryPairs'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -545,6 +553,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -600,6 +610,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -721,6 +733,8 @@ paths:
                 message: Only JPEG and PNG images are accepted.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '413':
           description: Розмір файлу перевищує 10 МБ.
           content:
@@ -758,6 +772,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -798,6 +814,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -854,6 +872,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -882,6 +902,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -908,6 +930,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -941,6 +965,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -987,6 +1013,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1015,6 +1043,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1047,6 +1077,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1119,6 +1151,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Токен не знайдено або належить іншому закладу.
           content:
@@ -1188,6 +1222,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Токен або код не знайдено чи належить іншому закладу.
           content:
@@ -1219,6 +1255,8 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1241,6 +1279,8 @@ paths:
                 $ref: '#/components/schemas/TodaySummary'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1334,6 +1374,35 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   # --- Ендпоінти B2C-модуля (узгоджений контракт b2c-contract.yaml) ---
+  /v1/platform/venues:
+    get:
+      tags: [Platform]
+      operationId: listPlatformVenues
+      summary: Перелік усіх закладів платформи
+      description: 'Роль: `operator`. Нові заклади — першими.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Заклади платформи.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlatformVenue'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/health:
     get:
       tags: [System]
@@ -2078,6 +2147,39 @@ components:
           enum: [admin, cashier]
         is_active:
           type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    PlatformVenue:
+      type: object
+      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          description: Часовий пояс IANA (напр. `Europe/Kyiv`).
+        status:
+          type: string
+          enum: [active, suspended]
+          description: '`suspended` — заклад призупинено оператором: персонал не працює, лоти приховано від покупців.'
+        active_staff_count:
+          type: integer
+          minimum: 0
         created_at:
           type: string
           format: date-time

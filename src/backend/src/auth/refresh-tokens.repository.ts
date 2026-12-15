@@ -8,7 +8,7 @@ export interface StoredRefreshToken {
   expiresAt: Date;
   rotatedAt: Date | null;
   revokedAt: Date | null;
-  venueId: string;
+  venueId: string | null;
   role: Role;
   userIsActive: boolean;
 }
@@ -20,7 +20,7 @@ interface StoredRefreshTokenRow {
   expires_at: Date;
   rotated_at: Date | null;
   revoked_at: Date | null;
-  venue_id: string;
+  venue_id: string | null;
   role: Role;
   is_active: boolean;
 }

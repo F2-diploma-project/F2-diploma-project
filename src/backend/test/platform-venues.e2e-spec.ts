@@ -1,0 +1,151 @@
+import { PasswordHasher } from '../src/auth/password-hasher';
+import { createOperator, SetupError } from '../src/platform/platform-setup';
+import { createTestApp, TEST_PASSWORD, TestApp } from './support/test-app';
+
+const OPERATOR_PASSWORD = 'operator-secret-pass';
+
+function claimsOf(accessToken: string): Record<string, unknown> {
+  const payload = accessToken.split('.')[1] ?? '';
+  return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>;
+}
+
+describe('Platform operator: role, login and venue list', () => {
+  let t: TestApp;
+  let hasher: PasswordHasher;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    hasher = t.app.get(PasswordHasher);
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  beforeEach(async () => {
+    await t.reset();
+  });
+
+  async function operatorToken(): Promise<string> {
+    await createOperator(t.pool, hasher, { login: 'operator.ira', displayName: 'Ірина', password: OPERATOR_PASSWORD });
+    return (await t.login('operator.ira', OPERATOR_PASSWORD)).access_token;
+  }
+
+  describe('database invariant', () => {
+    it('rejects an operator that belongs to a venue', async () => {
+      const venueId = await t.createVenue();
+      await expect(
+        t.pool.query(
+          `INSERT INTO users (venue_id, login, display_name, password_hash, role) VALUES ($1, 'op', 'Op', 'x', 'operator')`,
+          [venueId],
+        ),
+      ).rejects.toThrow(/check constraint/);
+    });
+
+    it('rejects staff without a venue', async () => {
+      await expect(
+        t.pool.query(
+          `INSERT INTO users (venue_id, login, display_name, password_hash, role) VALUES (NULL, 'adm', 'Adm', 'x', 'admin')`,
+        ),
+      ).rejects.toThrow(/check constraint/);
+    });
+
+    it('adds a suspended_at column to venues, empty for a new venue', async () => {
+      const venueId = await t.createVenue();
+      const result = await t.pool.query<{ suspended_at: Date | null }>('SELECT suspended_at FROM venues WHERE id = $1', [venueId]);
+      expect(result.rows[0]?.suspended_at).toBeNull();
+    });
+  });
+
+  describe('createOperator (CLI)', () => {
+    it('creates an operator without a venue', async () => {
+      const { operatorId } = await createOperator(t.pool, hasher, {
+        login: 'operator.ira',
+        displayName: 'Ірина',
+        password: OPERATOR_PASSWORD,
+      });
+      const row = await t.pool.query<{ role: string; venue_id: string | null }>(
+        'SELECT role, venue_id FROM users WHERE id = $1',
+        [operatorId],
+      );
+      expect(row.rows[0]).toEqual({ role: 'operator', venue_id: null });
+    });
+
+    it('refuses a login that is already taken', async () => {
+      const venueId = await t.createVenue();
+      await t.createStaff({ venueId, login: 'admin.a', role: 'admin' });
+      await expect(
+        createOperator(t.pool, hasher, { login: 'ADMIN.A', displayName: 'Op', password: OPERATOR_PASSWORD }),
+      ).rejects.toThrow(SetupError);
+    });
+
+    it('refuses a short password', async () => {
+      await expect(createOperator(t.pool, hasher, { login: 'op.x', displayName: 'Op', password: 'short' })).rejects.toThrow(
+        SetupError,
+      );
+    });
+  });
+
+  describe('login', () => {
+    it('gives the operator a token without a venue, and refresh keeps it that way', async () => {
+      await createOperator(t.pool, hasher, { login: 'operator.ira', displayName: 'Ірина', password: OPERATOR_PASSWORD });
+      const pair = await t.login('operator.ira', OPERATOR_PASSWORD);
+      expect(claimsOf(pair.access_token)).toMatchObject({ role: 'operator', venue_id: null });
+
+      const refreshed = await t.http().post('/v1/auth/refresh').send({ refresh_token: pair.refresh_token }).expect(200);
+      const body = refreshed.body as { access_token: string };
+      expect(claimsOf(body.access_token)).toMatchObject({ role: 'operator', venue_id: null });
+    });
+  });
+
+  describe('access', () => {
+    it('keeps venue routes closed to the operator', async () => {
+      const token = await operatorToken();
+      await t.http().get('/v1/venue/me').set('Authorization', `Bearer ${token}`).expect(403);
+      await t.http().get('/v1/venue/lots').set('Authorization', `Bearer ${token}`).expect(403);
+    });
+
+    it('keeps platform routes closed to admins, cashiers and B2C keys', async () => {
+      const venueId = await t.createVenue();
+      await t.createStaff({ venueId, login: 'admin.a', role: 'admin' });
+      await t.createStaff({ venueId, login: 'cashier.a', role: 'cashier' });
+      const admin = await t.login('admin.a', TEST_PASSWORD);
+      const cashier = await t.login('cashier.a', TEST_PASSWORD);
+
+      await t.http().get('/v1/platform/venues').set('Authorization', `Bearer ${admin.access_token}`).expect(403);
+      await t.http().get('/v1/platform/venues').set('Authorization', `Bearer ${cashier.access_token}`).expect(403);
+      await t.http().get('/v1/platform/venues').set('X-API-Key', 'b2c_whatever').expect(401);
+      await t.http().get('/v1/platform/venues').expect(401);
+    });
+  });
+
+  describe('GET /v1/platform/venues', () => {
+    it('lists every venue with its status and number of active staff', async () => {
+      const token = await operatorToken();
+      const a = await t.createVenue({ name: 'Пекарня «Жито»' });
+      const b = await t.createVenue({ name: 'Кав\'ярня «Зерно»' });
+      await t.createStaff({ venueId: a, login: 'admin.a', role: 'admin' });
+      await t.createStaff({ venueId: a, login: 'cashier.a', role: 'cashier' });
+      await t.createStaff({ venueId: a, login: 'cashier.off', role: 'cashier', isActive: false });
+      await t.pool.query('UPDATE venues SET suspended_at = now() WHERE id = $1', [b]);
+
+      const response = await t.http().get('/v1/platform/venues').set('Authorization', `Bearer ${token}`).expect(200);
+      const items = (response.body as { items: { id: string; status: string; active_staff_count: number }[] }).items;
+
+      expect(items).toHaveLength(2);
+      expect(items.find((v) => v.id === a)).toMatchObject({
+        name: 'Пекарня «Жито»',
+        address: 'вул. Хрещатик, 1, Київ',
+        status: 'active',
+        active_staff_count: 2,
+      });
+      expect(items.find((v) => v.id === b)).toMatchObject({ status: 'suspended', active_staff_count: 0 });
+    });
+
+    it('is empty when there are no venues', async () => {
+      const token = await operatorToken();
+      const response = await t.http().get('/v1/platform/venues').set('Authorization', `Bearer ${token}`).expect(200);
+      expect(response.body).toEqual({ items: [] });
+    });
+  });
+});

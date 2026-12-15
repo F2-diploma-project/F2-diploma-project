@@ -1,13 +1,11 @@
 import { Pool, PoolClient } from 'pg';
-import { LOGIN_MAX, LOGIN_MIN, LOGIN_PATTERN, PASSWORD_MAX, PASSWORD_MIN } from '../auth/auth.dto';
 import { PasswordHasher } from '../auth/password-hasher';
 import { catalogRepository } from '../catalog/catalog.repository';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
-import { DISPLAY_NAME_MAX, DISPLAY_NAME_MIN } from '../staff/staff.dto';
+import { check, SetupError, validateAccount } from '../platform/platform-setup';
 import { usersRepository } from '../users/users.repository';
 
-/** A setup problem explained to the person running the command (in Ukrainian). */
-export class SetupError extends Error {}
+export { SetupError };
 
 export interface NewVenue {
   name: string;
@@ -25,25 +23,6 @@ export interface AdminInput {
 }
 
 const DEFAULT_TIMEZONE = 'Europe/Kyiv';
-
-function check(condition: boolean, message: string): void {
-  if (!condition) throw new SetupError(message);
-}
-
-function validateAccount(login: string, displayName: string, password: string): void {
-  check(
-    login.length >= LOGIN_MIN && login.length <= LOGIN_MAX && LOGIN_PATTERN.test(login),
-    `Логін: ${String(LOGIN_MIN)}–${String(LOGIN_MAX)} символів, лише латинські літери, цифри, «.», «_», «-».`,
-  );
-  check(
-    displayName.trim().length >= DISPLAY_NAME_MIN && displayName.length <= DISPLAY_NAME_MAX,
-    `Ім'я для показу: від ${String(DISPLAY_NAME_MIN)} до ${String(DISPLAY_NAME_MAX)} символів.`,
-  );
-  check(
-    password.length >= PASSWORD_MIN && password.length <= PASSWORD_MAX,
-    `Пароль: від ${String(PASSWORD_MIN)} до ${String(PASSWORD_MAX)} символів.`,
-  );
-}
 
 function validateVenue(venue: NewVenue): void {
   check(venue.name.trim().length > 0 && venue.name.length <= 200, 'Назва закладу: від 1 до 200 символів.');
@@ -187,6 +166,7 @@ export async function seedDev(pool: Pool, hasher: PasswordHasher, password: stri
   validateAccount(DEV_SEED.admin.login, DEV_SEED.admin.displayName, password);
   const existing = await usersRepository.findForLogin(pool, DEV_SEED.admin.login);
   if (existing) {
+    check(existing.venueId !== null, `Логін «${DEV_SEED.admin.login}» належить оператору платформи.`);
     await seedDevMenu(pool, existing.venueId);
     return 'exists';
   }
