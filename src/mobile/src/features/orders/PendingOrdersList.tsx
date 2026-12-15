@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import { ActivityIndicator, FlatList, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/icons/Icon';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import type { VenueOrder } from '../../data/orders';
@@ -11,14 +10,7 @@ interface Props {
   onOpen: (orderId: string) => void;
   /** Місце під навігацією й кнопкою камери, щоб останній рядок зупинявся над ними. */
   bottomInset: number;
-  /** Панель розгорнута на весь екран (сканер схований). */
-  expanded?: boolean;
-  /** Натискання чи жест на ручці панелі. */
-  onToggle?: () => void;
 }
-
-/** Свайп по ручці: вгору — розгорнути, вниз — згорнути. */
-const SWIPE = 24;
 
 /** Рядок замовлення (компонент «Лот / рядок» у Figma): фото, назва × кількість, вікно видачі, сума. Без коду. */
 function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }) {
@@ -57,54 +49,30 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
  * Список «Очікують видачі» під сканером (макети «26/27 Видача · очікують видачі»): замовлення на сьогодні,
  * найближче вікно першим, прострочені — внизу з позначкою. Оновлюється сам (опитування раз на 15 с).
  */
-export function PendingOrdersList({ orders, loaded, onOpen, bottomInset, expanded = false, onToggle }: Props) {
+export function PendingOrdersList({ orders, loaded, onOpen, bottomInset }: Props) {
   const t = useTheme();
   const c = t.colors;
   const title = orders.length > 0 ? `Очікують видачі · ${orders.length}` : 'Очікують видачі';
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > SWIPE / 2,
-        onPanResponderRelease: (_, g) => {
-          if ((g.dy < -SWIPE && !expanded) || (g.dy > SWIPE && expanded)) onToggle?.();
-        },
-      }),
-    [expanded, onToggle],
-  );
   return (
-    <View style={[styles.sheet, { backgroundColor: c.screen, borderTopLeftRadius: t.radius.xl, borderTopRightRadius: t.radius.xl }]}>
-      {onToggle ? (
-        <Pressable
-          {...pan.panHandlers}
-          onPress={onToggle}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Згорнути список' : 'Розгорнути список'}
-          style={[styles.handleZone, { height: t.size.sheetHeader }]}
-        >
-          <View style={{ width: t.size.dragHandleWidth, height: t.size.dragHandleHeight, borderRadius: t.radius.full, backgroundColor: c.onSurfaceVariant, opacity: 0.4 }} />
-        </Pressable>
-      ) : null}
-      <FlatList
-        data={orders}
-        keyExtractor={(o) => o.order_id}
-        contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: onToggle ? 0 : t.space.lg, paddingBottom: bottomInset, gap: t.space.sm }}
-        ListHeaderComponent={<Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface }]}>{title}</Text>}
-        ListEmptyComponent={
-          loaded ? (
-            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Замовлень на сьогодні поки немає. Нові з’являться тут самі — оновлювати екран не треба.</Text>
-          ) : (
-            <ActivityIndicator color={c.primary} accessibilityLabel="Завантажуємо замовлення" />
-          )
-        }
-        renderItem={({ item }) => <OrderRow order={item} onPress={() => onOpen(item.order_id)} />}
-      />
-    </View>
+    <FlatList
+      data={orders}
+      keyExtractor={(o) => o.order_id}
+      style={{ backgroundColor: c.screen }}
+      contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: bottomInset, gap: t.space.sm }}
+      ListHeaderComponent={<Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface }]}>{title}</Text>}
+      ListEmptyComponent={
+        loaded ? (
+          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Замовлень на сьогодні поки немає. Нові з’являться тут самі — оновлювати екран не треба.</Text>
+        ) : (
+          <ActivityIndicator color={c.primary} accessibilityLabel="Завантажуємо замовлення" />
+        )
+      }
+      renderItem={({ item }) => <OrderRow order={item} onPress={() => onOpen(item.order_id)} />}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1, overflow: 'hidden' },
-  handleZone: { alignItems: 'center', justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
