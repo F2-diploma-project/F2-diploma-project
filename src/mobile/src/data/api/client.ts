@@ -68,11 +68,13 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // Файл (multipart): тип із межею формує сам fetch — JSON-заголовок його зламав би.
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     let response: Response;
     try {
-      response = await fetchFn(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+      response = await fetchFn(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body), signal: controller.signal });
     } catch {
       throw new ApiRequestError('NETWORK', null);
     } finally {

@@ -10,6 +10,8 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
+    "start:worker": "node dist/worker.js",
+    "start:worker:dev": "nest start --watch --entryFile worker",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
@@ -19,9 +21,12 @@
     "apikey:create": "node --env-file-if-exists=.env dist/cli/api-key.js create",
     "apikey:list": "node --env-file-if-exists=.env dist/cli/api-key.js list",
     "apikey:revoke": "node --env-file-if-exists=.env dist/cli/api-key.js revoke",
+    "storage:setup": "node --env-file-if-exists=.env dist/cli/storage-setup.js",
     "keys:generate": "node dist/cli/generate-jwt-keys.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
+    "@google/genai": "3.9.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "12.6.3",
@@ -29,6 +34,7 @@
     "@nestjs/platform-express": "12.6.3",
     "@nestjs/throttler": "6.8.0",
     "argon2": "0.45.2",
+    "bullmq": "6.7.13",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "ioredis": "6.1.1",
@@ -36,7 +42,8 @@
     "pg": "8.23.1",
     "qrcode": "1.5.4",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -44,6 +51,7 @@
     "@nestjs/testing": "12.6.3",
     "@types/jest": "30.0.0",
     "@types/js-yaml": "4.0.9",
+    "@types/multer": "2.3.0",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "@types/qrcode": "1.5.6",

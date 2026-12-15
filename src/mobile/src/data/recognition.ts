@@ -8,7 +8,8 @@ export type RecognitionErrorCode =
   | 'VISION_REJECTED'
   | 'SCHEMA_INVALID'
   | 'EMPTY_RESULT'
-  | 'RETRIES_EXHAUSTED';
+  | 'RETRIES_EXHAUSTED'
+  | 'DAILY_LIMIT_REACHED';
 export type ReviewStatus = 'auto_accepted' | 'pending_review' | 'accepted' | 'rejected';
 
 /** Де на фото вітрини знайдено позицію — частки ширини й висоти фото (0…1), як `PhotoBox` в API. */
@@ -27,16 +28,17 @@ export interface RecognitionItem {
   confidence: number;
   review_status: ReviewStatus;
   lot_id: string | null;
+  /** Позиція меню, з якою зіставлено страву; `null` — страви немає в меню. */
+  menu_item_id: string | null;
   box?: PhotoBox | null;
 }
 
-/**
- * Пропозиція смарт-бандла. У API її ще немає (відкрите питання) — поле додано лише в заглушці,
- * сам набір створюється через `POST /v1/venue/lots` з `bundle_items`.
- */
+/** Пропозиція набору (`BundleSuggestion` в API); сам набір створюється через `POST /v1/venue/lots` з `bundle_items`. */
 export interface BundleSuggestion {
   name: string;
   items: { name: string; quantity: number }[];
+  /** Кількість наборів — мінімум за складовими. */
+  quantity: number;
   price_minor: number;
   regular_price_minor: number;
 }
@@ -44,8 +46,11 @@ export interface BundleSuggestion {
 export interface RecognitionJob {
   id: string;
   status: RecognitionJobStatus;
+  attempts: number;
   error_code: RecognitionErrorCode | null;
   items: RecognitionItem[];
+  created_at: string;
+  finished_at: string | null;
   bundle_suggestion?: BundleSuggestion | null;
 }
 
@@ -59,7 +64,7 @@ export interface PickedImage {
 export interface RecognitionService {
   createJob(image: PickedImage): Promise<{ job_id: string }>;
   getJob(jobId: string): Promise<RecognitionJob>;
-  review(jobId: string, itemId: string, decision: 'accept' | 'reject', fix?: { name?: string; quantity?: number }): Promise<RecognitionItem>;
+  review(jobId: string, itemId: string, decision: 'accept' | 'reject', fix?: { name?: string; quantity?: number; base_price_minor?: number }): Promise<RecognitionItem>;
   /** Фото, з якого запущено завдання (для показу на екранах). */
   photoOf(jobId: string): string | number | null;
 }

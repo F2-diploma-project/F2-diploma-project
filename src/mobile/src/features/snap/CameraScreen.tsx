@@ -10,6 +10,8 @@ import { AppButton } from '../../components/ui';
 import { checkImage, IMAGE_PROBLEM_TEXT, type PickedImage } from '../../data/recognition';
 import { size, useTheme } from '../../theme';
 
+const TOO_MANY_TEXT = 'Забагато спроб. Зачекайте хвилину й спробуйте ще раз.';
+
 const SAMPLE_SHOWCASE: number = require('../../../assets/photos/croissant_b.jpg');
 
 /** Кнопка-іконка дизайн-системи (M3 «Icon button», зона 48) на темному тлі камери. */
@@ -38,6 +40,10 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
     setSending(true);
     try {
       await onPhoto(image);
+    } catch (e) {
+      // Той самий текст, що й на екрані входу (LoginScreen).
+      if (typeof e === 'object' && e !== null && 'code' in e && e.code === 'TOO_MANY_REQUESTS') setProblem(TOO_MANY_TEXT);
+      else throw e;
     } finally {
       setSending(false);
     }

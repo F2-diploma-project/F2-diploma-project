@@ -2,6 +2,13 @@ import type { StaffLot } from './types';
 
 const UAH = ' ₴';
 
+/** «95» або «95,50» → копійки; null — не число або більше двох знаків після коми. */
+export function toMinor(price: string): number | null {
+  const normalized = price.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
+  return Math.round(Number(normalized) * 100);
+}
+
 /** 4500 → «45 ₴»; копійки показуються лише якщо вони є. */
 export function formatPrice(minor: number): string {
   const whole = Math.floor(minor / 100);

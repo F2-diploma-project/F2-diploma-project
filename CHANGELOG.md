@@ -2,6 +2,13 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-15
+
+### Add Snap & Sell with the server — 13:12 UTC
+
+**Summary:** A cashier photographs the display case, and the server recognises the dishes and prepares draft lots to check and publish.
+**Details:** The photo goes to the server and is stored privately. A background worker asks Google Gemini, using the free plan only and at most 400 requests a day. Menu dishes become drafts at half the menu price, with pickup until 21:00. Dishes it is unsure of, or that are not on the menu, go to «Перевірте». A suggested bundle can be added with one tap. If recognition is unavailable, lots can still be added by hand.
+
 ## 2026-12-11
 
 ### Show the menu category of lots in the marketplace feed — 15:06 UTC

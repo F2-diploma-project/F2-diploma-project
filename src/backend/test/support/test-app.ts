@@ -1,5 +1,6 @@
 import { INestApplication, ModuleMetadata } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import request from 'supertest';
@@ -8,6 +9,8 @@ import { AppModule } from '../../src/app.module';
 import { PasswordHasher } from '../../src/auth/password-hasher';
 import { configureApp } from '../../src/configure-app';
 import { PG_POOL } from '../../src/database/database.module';
+import { RECOGNITION_QUEUE } from '../../src/recognition/recognition.tokens';
+import type { RecognitionQueue } from '../../src/recognition/recognition.queue';
 import { REDIS_CLIENT } from '../../src/redis/redis.module';
 import { attachContractRecorder } from './contract';
 
@@ -66,14 +69,32 @@ export async function createTestApp(extraImports: ModuleMetadata['imports'] = []
   const hasher = app.get(PasswordHasher);
   const server = app.getHttpServer();
 
+  const s3 = new S3Client({
+    endpoint: process.env.S3_ENDPOINT,
+    region: process.env.S3_REGION,
+    forcePathStyle: true,
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '', secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '' },
+  });
+  const clearBucket = async (): Promise<void> => {
+    const listed = await s3.send(new ListObjectsV2Command({ Bucket: process.env.S3_BUCKET }));
+    const keys = (listed.Contents ?? []).flatMap((object) => (object.Key ? [{ Key: object.Key }] : []));
+    if (keys.length > 0) await s3.send(new DeleteObjectsCommand({ Bucket: process.env.S3_BUCKET, Delete: { Objects: keys } }));
+  };
+
   const testApp: TestApp = {
     app,
     http: () => request(server),
     pool,
     redis,
     privateKey,
-    close: () => app.close(),
+    close: async () => {
+      await app.close();
+      s3.destroy();
+    },
     reset: async () => {
+      await pool.query('TRUNCATE recognition_jobs, category_pairs CASCADE');
+      await clearBucket();
+      await app.get<RecognitionQueue>(RECOGNITION_QUEUE).queues.main.obliterate({ force: true });
       await pool.query('TRUNCATE redemption_log, qr_tokens, orders, lot_status_history, lot_bundle_items, lots, menu_items, categories, api_keys, refresh_tokens, users, venues CASCADE');
       await redis.flushdb();
     },

@@ -172,3 +172,25 @@ describe('клієнт API: помилки', () => {
     expect(t.calls).toHaveLength(0);
   });
 });
+
+describe('клієнт API: файли', () => {
+  it('тіло FormData йде як є, без JSON content-type; JSON-запити — з ним', async () => {
+    let seen: { headers: Record<string, string>; body: unknown }[] = [];
+    const fetchFn = async (_u: string, init?: RequestInit) => {
+      seen.push({ headers: (init?.headers ?? {}) as Record<string, string>, body: init?.body });
+      return { ok: true, status: 200, json: async () => (_u.endsWith('/login') ? tokenPair(1) : {}) } as Response;
+    };
+    const client = createApiClient({ baseUrl: BASE, storage: createFakeApi({}).storage, fetchFn });
+    await client.login('a', 'b');
+    seen = [];
+    const form = new FormData();
+    form.append('image', { uri: 'file:///x.jpg', name: 'x.jpg', type: 'image/jpeg' } as unknown as Blob);
+    await client.request('POST', '/v1/venue/recognition-jobs', form);
+    await client.request('POST', '/v1/venue/x', { a: 1 });
+    expect(seen[0].body).toBe(form);
+    expect(seen[0].headers['Content-Type']).toBeUndefined();
+    expect(seen[0].headers.Authorization).toBe('Bearer access-1');
+    expect(seen[1].headers['Content-Type']).toBe('application/json');
+    expect(seen[1].body).toBe('{"a":1}');
+  });
+});

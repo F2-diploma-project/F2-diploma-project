@@ -147,6 +147,31 @@ describe('First admin setup (CLI)', () => {
       expect(items[0]).toMatchObject({ name: 'Круасан з мигдалем', base_price_minor: 9500 });
     });
 
+    it('seeds the Випічка–Напої category pair once, with the smaller id first', async () => {
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+
+      const pairs = await t.pool.query<{ a: string; b: string; ordered: boolean }>(
+        `SELECT ca.name AS a, cb.name AS b, p.category_a_id < p.category_b_id AS ordered
+         FROM category_pairs p
+         JOIN categories ca ON ca.id = p.category_a_id
+         JOIN categories cb ON cb.id = p.category_b_id`,
+      );
+      expect(pairs.rows).toHaveLength(1);
+      expect([pairs.rows[0]?.a, pairs.rows[0]?.b].sort()).toEqual(['Випічка', 'Напої']);
+      expect(pairs.rows[0]?.ordered).toBe(true);
+    });
+
+    it('adds the pair to a demo venue that already has its menu', async () => {
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+      await t.pool.query('DELETE FROM category_pairs');
+
+      await seedDev(t.pool, hasher, 'correct-horse-battery');
+
+      const count = await t.pool.query<{ n: string }>('SELECT count(*) AS n FROM category_pairs');
+      expect(count.rows[0]?.n).toBe('1');
+    });
+
     it('adds the demo menu to a demo venue seeded before the menu existed', async () => {
       await seedDev(t.pool, hasher, 'correct-horse-battery');
       await t.pool.query('DELETE FROM menu_items');

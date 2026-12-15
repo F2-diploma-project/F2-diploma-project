@@ -27,6 +27,9 @@ export type ErrorCode =
   | 'TOKEN_EXPIRED'
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
+  | 'INVALID_IMAGE'
+  | 'IMAGE_TOO_LARGE'
+  | 'ITEM_ALREADY_REVIEWED'
   | 'INTERNAL_ERROR';
 
 export interface ErrorBody {
@@ -68,6 +71,35 @@ export class ApiError extends HttpException {
 
   static notFound(): ApiError {
     return new ApiError(HttpStatus.NOT_FOUND, { code: 'NOT_FOUND', message: 'Resource not found.' });
+  }
+
+  static itemAlreadyReviewed(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'ITEM_ALREADY_REVIEWED',
+      message: 'Item is not in pending_review state.',
+    });
+  }
+
+  static invalidImage(): ApiError {
+    return new ApiError(HttpStatus.BAD_REQUEST, {
+      code: 'INVALID_IMAGE',
+      message: 'Only JPEG and PNG images are accepted.',
+    });
+  }
+
+  static imageTooLarge(maxBytes: number): ApiError {
+    return new ApiError(HttpStatus.PAYLOAD_TOO_LARGE, {
+      code: 'IMAGE_TOO_LARGE',
+      message: 'Image exceeds the size limit.',
+      details: { max_bytes: maxBytes },
+    });
+  }
+
+  static serviceUnavailable(): ApiError {
+    return new ApiError(HttpStatus.SERVICE_UNAVAILABLE, {
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Service is temporarily unavailable.',
+    });
   }
 
   static invalidCredentials(): ApiError {

@@ -1,6 +1,15 @@
 import { createPrivateKey, createPublicKey, KeyObject } from 'node:crypto';
 
-export interface Env {
+/** Object storage for shop-window photos (MinIO locally, any S3-compatible storage in production). */
+export interface StorageEnv {
+  S3_ENDPOINT: string;
+  S3_REGION: string;
+  S3_BUCKET: string;
+  S3_ACCESS_KEY_ID: string;
+  S3_SECRET_ACCESS_KEY: string;
+}
+
+export interface Env extends StorageEnv {
   PORT: number;
   DATABASE_URL: string;
   DB_SCHEMA: string;
@@ -11,7 +20,25 @@ export interface Env {
   QR_TOKEN_SECRET: string;
 }
 
+export const VISION_PROVIDERS = ['fake', 'gemini'] as const;
+export type VisionProvider = (typeof VISION_PROVIDERS)[number];
+
+/** The recognition Worker: no JWT keys, but storage and the Vision provider. */
+export interface WorkerEnv extends StorageEnv {
+  DATABASE_URL: string;
+  DB_SCHEMA: string;
+  REDIS_URL: string;
+  VISION_PROVIDER: VisionProvider;
+  /** Present only when VISION_PROVIDER is gemini. Never logged or put into error messages. */
+  GEMINI_API_KEY: string | undefined;
+  GEMINI_DAILY_LIMIT: number;
+}
+
 const DEFAULT_PORT = 3000;
+const DEFAULT_S3_REGION = 'us-east-1';
+const DEFAULT_VISION_PROVIDER: VisionProvider = 'fake';
+const DEFAULT_GEMINI_DAILY_LIMIT = 400;
+const BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const DEFAULT_SCHEMA = 'b2b';
 const QR_SECRET_MIN_LENGTH = 32;
 const SCHEMA_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
@@ -64,6 +91,54 @@ function parseKey(name: string, pem: string, parse: (pem: string) => KeyObject):
   }
 }
 
+function parseEndpoint(raw: Record<string, unknown>): string {
+  const value = requireString(raw, 'S3_ENDPOINT');
+  if (!URL.canParse(value) || !['http:', 'https:'].includes(new URL(value).protocol)) {
+    throw new Error('Environment variable S3_ENDPOINT must be an http(s) URL');
+  }
+  return value;
+}
+
+function parseBucket(raw: Record<string, unknown>): string {
+  const value = requireString(raw, 'S3_BUCKET');
+  if (!BUCKET_PATTERN.test(value)) {
+    throw new Error('Environment variable S3_BUCKET must be a valid S3 bucket name');
+  }
+  return value;
+}
+
+function readStorageEnv(raw: Record<string, unknown>): StorageEnv {
+  const region = raw.S3_REGION;
+  return {
+    S3_ENDPOINT: parseEndpoint(raw),
+    S3_REGION: typeof region === 'string' && region.trim() !== '' ? region : DEFAULT_S3_REGION,
+    S3_BUCKET: parseBucket(raw),
+    S3_ACCESS_KEY_ID: requireString(raw, 'S3_ACCESS_KEY_ID'),
+    S3_SECRET_ACCESS_KEY: requireString(raw, 'S3_SECRET_ACCESS_KEY'),
+  };
+}
+
+function isVisionProvider(value: unknown): value is VisionProvider {
+  return VISION_PROVIDERS.some((provider) => provider === value);
+}
+
+function parseVisionProvider(value: unknown): VisionProvider {
+  if (value === undefined || value === '') return DEFAULT_VISION_PROVIDER;
+  if (!isVisionProvider(value)) {
+    throw new Error(`Environment variable VISION_PROVIDER must be one of: ${VISION_PROVIDERS.join(', ')}`);
+  }
+  return value;
+}
+
+function parseDailyLimit(value: unknown): number {
+  if (value === undefined || value === '') return DEFAULT_GEMINI_DAILY_LIMIT;
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error('Environment variable GEMINI_DAILY_LIMIT must be an integer of at least 1');
+  }
+  return limit;
+}
+
 /** The database part of the environment, for command-line tools that do not sign tokens. */
 export function readDatabaseEnv(raw: Record<string, unknown>): Pick<Env, 'DATABASE_URL' | 'DB_SCHEMA'> {
   return { DATABASE_URL: requireString(raw, 'DATABASE_URL'), DB_SCHEMA: parseSchema(raw.DB_SCHEMA) };
@@ -87,5 +162,23 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     JWT_PRIVATE_KEY: privatePem,
     JWT_PUBLIC_KEY: publicPem,
     QR_TOKEN_SECRET: parseQrSecret(raw),
+    ...readStorageEnv(raw),
+  };
+}
+
+/**
+ * Validates the environment of the recognition Worker.
+ * VISION_PROVIDER=gemini without a key stops the Worker: there is no silent fallback to the fake provider.
+ */
+export function validateWorkerEnv(raw: Record<string, unknown>): WorkerEnv {
+  const provider = parseVisionProvider(raw.VISION_PROVIDER);
+  const geminiDailyLimit = parseDailyLimit(raw.GEMINI_DAILY_LIMIT);
+  return {
+    ...readDatabaseEnv(raw),
+    REDIS_URL: requireString(raw, 'REDIS_URL'),
+    ...readStorageEnv(raw),
+    VISION_PROVIDER: provider,
+    GEMINI_API_KEY: provider === 'gemini' ? requireString(raw, 'GEMINI_API_KEY') : undefined,
+    GEMINI_DAILY_LIMIT: geminiDailyLimit,
   };
 }

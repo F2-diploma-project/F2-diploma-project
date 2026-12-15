@@ -173,6 +173,41 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(extraKeys(patch, 'MenuItemPatch')).toEqual([]);
   });
 
+  it('розпізнавання: завдання заглушки (з menu_item_id: null і bundle_suggestion) має форму RecognitionJob', async () => {
+    const rec = backend().recognition;
+    const { job_id } = await rec.createJob({ uri: 'x', mimeType: 'image/jpeg', fileSize: 1000 });
+    let job = await rec.getJob(job_id);
+    for (let i = 0; i < 5 && job.status !== 'needs_review'; i++) job = await rec.getJob(job_id);
+    expect(job.status).toBe('needs_review');
+    expect(mismatches(job, schemaOf('RecognitionJob'))).toEqual([]);
+    expect(extraKeys(job, 'RecognitionJob')).toEqual([]);
+    for (const it of job.items) {
+      expect(mismatches(it, schemaOf('RecognitionItem'))).toEqual([]);
+      expect(extraKeys(it, 'RecognitionItem')).toEqual([]);
+    }
+    expect(job.items.some((it) => it.menu_item_id === null && it.review_status === 'pending_review')).toBe(true);
+    expect(job.items.some((it) => typeof it.menu_item_id === 'string')).toBe(true);
+    expect(job.bundle_suggestion).toBeTruthy();
+    expect(mismatches(job.bundle_suggestion, schemaOf('BundleSuggestion'))).toEqual([]);
+    expect(extraKeys(job.bundle_suggestion!, 'BundleSuggestion')).toEqual([]);
+    const props = schemaOf('RecognitionJob');
+    expect(props.required).not.toContain('bundle_suggestion');
+    expect(props.properties!.bundle_suggestion.oneOf).toHaveLength(2);
+    expect(schemaOf('RecognitionItem').required).toContain('menu_item_id');
+  });
+
+  it('розпізнавання: запит review має поля ReviewRequest, DAILY_LIMIT_REACHED є в error_code, 409 — ITEM_ALREADY_REVIEWED', () => {
+    const req = { decision: 'accept', name: 'Булочка', quantity: 2, base_price_minor: 3500 };
+    expect(mismatches(req, schemaOf('ReviewRequest'))).toEqual([]);
+    expect(extraKeys(req, 'ReviewRequest')).toEqual([]);
+    expect(schemaOf('RecognitionJob').properties!.error_code.enum).toContain('DAILY_LIMIT_REACHED');
+    expect(API_ERROR_CODES).toContain('ITEM_ALREADY_REVIEWED');
+    const raw = readFileSync(join(__dirname, '../../../../../docs/api/openapi.yaml'), 'utf8');
+    const reviewOp = raw.slice(raw.indexOf('operationId: reviewRecognitionItem'), raw.indexOf('/v1/venue/lots:'));
+    expect(reviewOp).toContain('ITEM_ALREADY_REVIEWED');
+    expect(reviewOp).not.toContain('INVALID_STATE_TRANSITION');
+  });
+
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
     // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
     const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, RATE_LIMITED: true };

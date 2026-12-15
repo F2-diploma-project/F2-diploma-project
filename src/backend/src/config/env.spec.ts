@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { validateEnv } from './env';
+import { validateEnv, validateWorkerEnv } from './env';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -13,6 +13,11 @@ const valid = {
   JWT_PRIVATE_KEY: privateKey,
   JWT_PUBLIC_KEY: publicKey,
   QR_TOKEN_SECRET: 'q'.repeat(32),
+  S3_ENDPOINT: 'http://localhost:9000',
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'b2b-photos',
+  S3_ACCESS_KEY_ID: 'access-id',
+  S3_SECRET_ACCESS_KEY: 'secret-access-key',
 };
 
 describe('validateEnv', () => {
@@ -28,7 +33,17 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...valid, PORT: '4000' }).PORT).toBe(4000);
   });
 
-  it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY', 'QR_TOKEN_SECRET'])('rejects missing %s', (name) => {
+  it.each([
+    'DATABASE_URL',
+    'REDIS_URL',
+    'JWT_PRIVATE_KEY',
+    'JWT_PUBLIC_KEY',
+    'QR_TOKEN_SECRET',
+    'S3_ENDPOINT',
+    'S3_BUCKET',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+  ])('rejects missing %s', (name) => {
     const env = Object.fromEntries(Object.entries(valid).filter(([key]) => key !== name));
 
     expect(() => validateEnv(env)).toThrow(name);
@@ -60,5 +75,92 @@ describe('validateEnv', () => {
 
   it('rejects an unsafe DB_SCHEMA name', () => {
     expect(() => validateEnv({ ...valid, DB_SCHEMA: 'b2b; DROP TABLE users' })).toThrow('DB_SCHEMA');
+  });
+
+  it('defaults S3_REGION to us-east-1', () => {
+    expect(validateEnv({ ...valid, S3_REGION: undefined }).S3_REGION).toBe('us-east-1');
+  });
+
+  it('rejects an S3_ENDPOINT that is not an http(s) URL', () => {
+    expect(() => validateEnv({ ...valid, S3_ENDPOINT: 'ftp://storage' })).toThrow('S3_ENDPOINT');
+  });
+
+  it('rejects an S3_BUCKET that is not a valid bucket name', () => {
+    expect(() => validateEnv({ ...valid, S3_BUCKET: 'Bad_Bucket' })).toThrow('S3_BUCKET');
+  });
+});
+
+describe('validateWorkerEnv', () => {
+  const worker = {
+    DATABASE_URL: valid.DATABASE_URL,
+    REDIS_URL: valid.REDIS_URL,
+    S3_ENDPOINT: valid.S3_ENDPOINT,
+    S3_REGION: valid.S3_REGION,
+    S3_BUCKET: valid.S3_BUCKET,
+    S3_ACCESS_KEY_ID: valid.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: valid.S3_SECRET_ACCESS_KEY,
+  };
+  const geminiKey = 'gemini-key-value-that-must-stay-secret';
+
+  it('needs no JWT keys and defaults to the fake provider with a daily limit of 400', () => {
+    expect(validateWorkerEnv(worker)).toEqual({
+      ...worker,
+      DB_SCHEMA: 'b2b',
+      VISION_PROVIDER: 'fake',
+      GEMINI_API_KEY: undefined,
+      GEMINI_DAILY_LIMIT: 400,
+    });
+  });
+
+  it('accepts the fake provider without a key and does not keep a stray key', () => {
+    const env = validateWorkerEnv({ ...worker, VISION_PROVIDER: 'fake', GEMINI_API_KEY: geminiKey });
+
+    expect(env.VISION_PROVIDER).toBe('fake');
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+  });
+
+  it('accepts the gemini provider with a key', () => {
+    const env = validateWorkerEnv({ ...worker, VISION_PROVIDER: 'gemini', GEMINI_API_KEY: geminiKey });
+
+    expect(env.VISION_PROVIDER).toBe('gemini');
+    expect(env.GEMINI_API_KEY).toBe(geminiKey);
+  });
+
+  it.each([undefined, '', '   '])('rejects the gemini provider with the key %p', (key) => {
+    expect(() => validateWorkerEnv({ ...worker, VISION_PROVIDER: 'gemini', GEMINI_API_KEY: key })).toThrow('GEMINI_API_KEY');
+  });
+
+  it('rejects an unknown provider without echoing its value', () => {
+    expect(() => validateWorkerEnv({ ...worker, VISION_PROVIDER: geminiKey })).toThrow('VISION_PROVIDER');
+    expect(() => validateWorkerEnv({ ...worker, VISION_PROVIDER: geminiKey })).not.toThrow(geminiKey);
+  });
+
+  it('parses GEMINI_DAILY_LIMIT as a positive integer', () => {
+    expect(validateWorkerEnv({ ...worker, GEMINI_DAILY_LIMIT: '50' }).GEMINI_DAILY_LIMIT).toBe(50);
+  });
+
+  it.each(['0', '-1', 'abc', '1.5'])('rejects GEMINI_DAILY_LIMIT=%s', (limit) => {
+    expect(() => validateWorkerEnv({ ...worker, GEMINI_DAILY_LIMIT: limit })).toThrow('GEMINI_DAILY_LIMIT');
+  });
+
+  it.each(['DATABASE_URL', 'REDIS_URL', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'])(
+    'rejects missing %s',
+    (name) => {
+      const env = Object.fromEntries(Object.entries(worker).filter(([key]) => key !== name));
+
+      expect(() => validateWorkerEnv(env)).toThrow(name);
+    },
+  );
+
+  it('never puts the key value into an error message', () => {
+    let message = '';
+    try {
+      validateWorkerEnv({ ...worker, VISION_PROVIDER: 'gemini', GEMINI_API_KEY: geminiKey, GEMINI_DAILY_LIMIT: '0' });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain('GEMINI_DAILY_LIMIT');
+    expect(message).not.toContain(geminiKey);
   });
 });

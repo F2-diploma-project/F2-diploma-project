@@ -4,7 +4,7 @@ import { Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, TopBar } from '../../components/ui';
-import { ALLERGEN_LABEL, imageSource } from '../../data/format';
+import { ALLERGEN_LABEL, imageSource, toMinor } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService, type PosService, type PosStatus } from '../../data/menu';
 import type { AllergenCode } from '../../data/types';
 import { size, space, useTheme } from '../../theme';
@@ -17,13 +17,6 @@ interface Form {
   price: string;
   categoryId: string;
   allergens: AllergenCode[];
-}
-
-/** «95» або «95,50» → копійки; null — не число. */
-function toMinor(price: string): number | null {
-  const normalized = price.trim().replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100);
 }
 
 /** Однаковий відбиток форми для порівняння з початковими значеннями (порядок алергенів не важливий). */

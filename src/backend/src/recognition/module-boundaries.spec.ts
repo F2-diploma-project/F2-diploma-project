@@ -1,0 +1,41 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const SRC = join(__dirname, '..');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+  });
+}
+
+function importsOf(file: string): string[] {
+  const text = readFileSync(file, 'utf8');
+  return [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1] ?? '');
+}
+
+function offenders(dirs: string[], forbidden: RegExp): string[] {
+  return dirs
+    .flatMap((dir) => sourceFiles(join(SRC, dir)))
+    .filter((file) => importsOf(file).some((spec) => forbidden.test(spec)))
+    .map((file) => relative(SRC, file));
+}
+
+describe('module boundaries', () => {
+  it('recognition and recognition-worker never import lots.repository', () => {
+    expect(offenders(['recognition', 'recognition-worker'], /lots\.repository$/)).toEqual([]);
+  });
+
+  it('lots and catalog never import recognition', () => {
+    expect(offenders(['lots', 'catalog'], /(^|\/)recognition(-worker)?(\/|$)/)).toEqual([]);
+  });
+
+  it('the scanner sees the source tree (guards against a vacuous pass)', () => {
+    expect(sourceFiles(join(SRC, 'recognition')).length).toBeGreaterThan(5);
+    expect(sourceFiles(join(SRC, 'recognition-worker')).length).toBeGreaterThan(3);
+    expect(sourceFiles(join(SRC, 'lots')).length).toBeGreaterThan(3);
+    expect(sourceFiles(join(SRC, 'catalog')).length).toBeGreaterThan(3);
+  });
+});

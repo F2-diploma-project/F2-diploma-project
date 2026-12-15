@@ -34,7 +34,7 @@ TypeScript · Node.js 24 + NestJS · PostgreSQL · Redis · BullMQ · Expo (Reac
 
 ## Запуск
 
-Інфраструктура (PostgreSQL і Redis), з кореня репозиторію:
+Інфраструктура (PostgreSQL, Redis і MinIO), з кореня репозиторію:
 
 ```bash
 docker compose up -d --wait
@@ -55,6 +55,32 @@ npm run start:dev
 ```bash
 npm run admin:create -- --login admin.taras --name "Тарас Бойко" --venue-name "Кав'ярня «Зерно»" --venue-address "вул. Січових Стрільців, 5, Львів" --lat 49.84 --lng 24.03
 ```
+
+### Фото вітрини: MinIO і Worker
+
+Фото зберігаються в S3-сховищі. Локально це MinIO, він запускається тією самою командою `docker compose up -d --wait` разом із PostgreSQL і Redis. Образ `pgsty/minio` зафіксований за дайджестом: це збірка спільноти, бо офіційного образу `minio/minio` на Docker Hub більше немає. Вона потрібна лише для локальної розробки й CI. Консоль MinIO відкривається на порту 9001. Порти MinIO (9000 і 9001) відкриті лише на `127.0.0.1`, тобто з цього комп'ютера.
+
+Один раз після першого запуску MinIO створіть бакет (з `src/backend/`, після `npm run build`):
+
+```bash
+npm run storage:setup
+```
+
+Розпізнавання виконує окремий процес — Worker. Він бере завдання з черги Redis, викликає Vision і створює чернетки лотів. API без Worker приймає фото, але не розпізнає їх; ручне створення лота (`POST /v1/venue/lots`) від Worker не залежить.
+
+```bash
+npm run start:worker       # зібраний код (після npm run build)
+npm run start:worker:dev   # режим розробки, перезапуск при змінах
+```
+
+Змінні в `src/backend/.env` (зразок — `.env.example`):
+
+| Змінна | Призначення |
+| --- | --- |
+| `VISION_PROVIDER` | `fake` (типово) — тестові відповіді без ключа й без мережі; `gemini` — справжнє розпізнавання через Gemini |
+| `GEMINI_API_KEY` | Ключ Gemini. Потрібен лише при `VISION_PROVIDER=gemini` (без нього Worker не стартує). Зберігається тільки в `src/backend/.env`, у git не потрапляє |
+| `GEMINI_DAILY_LIMIT` | Ліміт викликів Gemini на добу для всієї системи, типово 400 (безкоштовний рівень). Після ліміту нові фото отримують помилку `DAILY_LIMIT_REACHED`. Платний тариф не вмикайте |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Адреса й доступ до сховища фото; значення з `.env.example` збігаються з MinIO з `docker-compose.yml` |
 
 Тести бекенду (`npm test`) потребують запущених PostgreSQL і Redis: міграції застосовуються в окрему схему `b2b_test`, а Redis використовує базу 15.
 

@@ -97,5 +97,13 @@ describe('Камера Snap & Sell', () => {
     finish();
     await waitFor(() => expect(screen.queryByText('Надсилаємо фото…')).toBeNull());
   });
-});
 
+  it('429 від сервера: текст «Забагато спроб…» і камера лишається', async () => {
+    const onPhoto = jest.fn().mockRejectedValue({ code: 'TOO_MANY_REQUESTS' });
+    const user = userEvent.setup();
+    await render(<ThemeProvider><CameraScreen onPhoto={onPhoto} onClose={jest.fn()} /></ThemeProvider>);
+    await user.press(screen.getByRole('button', { name: 'Зробити знімок' }));
+    expect(await screen.findByText('Забагато спроб. Зачекайте хвилину й спробуйте ще раз.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Зробити знімок' })).toBeOnTheScreen();
+  });
+});
