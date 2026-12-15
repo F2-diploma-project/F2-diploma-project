@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
@@ -20,10 +20,12 @@ interface Props {
   onManual: () => void;
   /** Лише режим розробки: тестовий QR для перевірки без камери (веб-перегляд, симулятор). */
   devToken?: string;
+  /** Що показати під сканером (список «Очікують видачі»); тоді сканер компактний, а місце під навігацію бере вміст. */
+  below?: ReactNode;
 }
 
 /** Вкладка «Видача»: сканер QR-коду замовлення або перехід до введення коду вручну. */
-export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) {
+export function ScannerScreen({ active, onScanned, onManual, devToken, below }: Props) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
@@ -57,7 +59,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         <Text accessibilityRole="header" style={[t.type.headlineMedium, { color: c.onSurface, paddingHorizontal: t.space.lg, paddingTop: t.space.lg }]}>Видача</Text>
-        <View style={[styles.center, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}>
+        <View style={[styles.center, { paddingHorizontal: t.space.lg, paddingBottom: below ? 0 : bottomInset }]}>
           <EmptyState
             icon="no_photography"
             title="Немає доступу до камери"
@@ -71,12 +73,14 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
             }
           />
         </View>
+        {below ? <View style={styles.flex}>{below}</View> : null}
       </SafeAreaView>
     );
   }
 
-  return (
-    <View style={[styles.flex, { backgroundColor: c.cameraBg }]}>
+  const compact = below !== undefined;
+  const scanner = (
+    <View style={[compact ? null : styles.flex, { backgroundColor: c.cameraBg }]}>
       {active ? <StatusBar style="light" /> : null}
       {active ? (
         <CameraView
@@ -99,17 +103,17 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
         </Pressable>
       </SafeAreaView>
 
-      <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
+      <View style={[compact ? styles.compact : styles.center, { gap: compact ? t.space.md : t.space.lg, paddingHorizontal: t.space.xl, paddingVertical: compact ? t.space.lg : 0 }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
           <Icon name="qr_code_scanner" color={c.primary} size={t.size.iconTag} />
           <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Видача замовлень</Text>
         </View>
-        <View testID="scanner-frame" style={styles.frame}>
+        <View testID="scanner-frame" style={compact ? styles.frameCompact : styles.frame}>
           {(['tl', 'tr', 'bl', 'br'] as const).map((k) => (
             <View key={k} style={[styles.corner, styles[k], { borderColor: c.cameraOnBg, [RADIUS_KEY[k]]: t.radius.lg }]} />
           ))}
         </View>
-        <Text style={[t.type.bodyLarge, styles.text, { color: c.cameraOnBg }]}>Наведіть камеру на QR-код замовлення в телефоні покупця</Text>
+        <Text style={[t.type.bodyLarge, styles.text, { color: c.cameraOnBg }]}>{compact ? 'Наведіть камеру на QR-код у телефоні покупця' : 'Наведіть камеру на QR-код замовлення в телефоні покупця'}</Text>
         {hint ? (
           <View accessibilityRole="alert" style={[styles.hint, { backgroundColor: c.errorContainer, borderRadius: t.radius.lg, gap: t.space.sm, padding: t.space.md }]}>
             <Icon name="error" color={c.onErrorContainer} size={t.size.iconSm} />
@@ -119,7 +123,14 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
         {devButton(c.cameraOnBg)}
       </View>
 
-      <View style={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset }}>{manualButton('tonal')}</View>
+      <View style={{ paddingHorizontal: t.space.lg, paddingBottom: compact ? t.space.md : bottomInset }}>{manualButton('tonal')}</View>
+    </View>
+  );
+  if (!compact) return scanner;
+  return (
+    <View style={[styles.flex, { backgroundColor: c.screen }]}>
+      {scanner}
+      <View style={styles.flex}>{below}</View>
     </View>
   );
 }
@@ -133,6 +144,9 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
   frame: { width: 260, height: 260 },
+  // Компактний сканер над списком «Очікують видачі» (макет «26 Видача · очікують видачі»).
+  frameCompact: { width: 168, height: 168 },
+  compact: { alignItems: 'center' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderWidth: 0 },
   tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
   tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
