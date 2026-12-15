@@ -9,7 +9,7 @@ import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { toLotResponse } from '../lots/lots.dto';
 import { LotsService } from '../lots/lots.service';
 import { deriveOrderSecrets, hashQrToken, randomConfirmationCode } from './order-secrets';
-import { OrderConfirmation, OrderConfirmationRequest, OrderQr } from './orders.dto';
+import { OrderConfirmation, OrderConfirmationRequest, OrderQr, toVenueOrder, VenueOrder, VenueOrderList } from './orders.dto';
 import { OrderRecord, ordersRepository } from './orders.repository';
 import { renderQrPng } from './qr-image';
 
@@ -19,6 +19,8 @@ const LOT_CURRENCY = 'UAH';
 const MAX_ATTEMPTS = 2;
 /** 2^30 codes per venue: a clash is rare and a second one rarer still; the limit only stops a runaway loop. */
 const MAX_CODE_TRIES = 10;
+/** Upper bound of the staff list: far above one venue's day; past it the latest-window orders are not listed (PRD 2.10). */
+const VENUE_ORDERS_LIMIT = 200;
 
 export interface ConfirmResult {
   created: boolean;
@@ -62,6 +64,19 @@ export class OrdersService {
     config: ConfigService<Env, true>,
   ) {
     this.qrSecret = config.get('QR_TOKEN_SECRET', { infer: true });
+  }
+
+  /** The venue's orders awaiting pickup (list "Очікують видачі" and new-order polling), without any redemption secret. */
+  async listForVenue(venueId: string): Promise<VenueOrderList> {
+    const orders = await ordersRepository.listAwaitingForVenue(this.pool, venueId, VENUE_ORDERS_LIMIT);
+    return { orders: orders.map(toVenueOrder) };
+  }
+
+  /** One order of the venue; another venue's order is the same 404 as a missing one. */
+  async getForVenue(venueId: string, orderId: string): Promise<VenueOrder> {
+    const order = await ordersRepository.findForVenue(this.pool, venueId, orderId);
+    if (!order) throw ApiError.orderNotFound(orderId);
+    return toVenueOrder(order);
   }
 
   /** Idempotent by order_id: a repeat with the same data returns the first result and takes nothing more. */

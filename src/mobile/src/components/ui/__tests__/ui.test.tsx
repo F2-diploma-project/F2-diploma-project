@@ -67,6 +67,17 @@ describe('BottomNav', () => {
     await wrap(<BottomNav active="lots" onPress={jest.fn()} items={[{ key: 'lots', label: 'Лоти', icon: 'sell' }]} />);
     expect(screen.getByRole('tab', { name: 'Лоти' })).toHaveStyle({ minHeight: 48 });
   });
+  it('лічильник на пункті: число в доступній назві, понад 99 — «99+», нуль не показується', async () => {
+    const items = (n: number) => [{ key: 'lots', label: 'Лоти', icon: 'sell' as const }, { key: 'pickup', label: 'Видача', icon: 'qr_code_scanner' as const, badge: n, badgeLabel: 'чекають видачі' }];
+    const view = await wrap(<BottomNav active="lots" onPress={jest.fn()} items={items(3)} />);
+    expect(screen.getByRole('tab', { name: 'Видача, чекають видачі: 3' })).toBeOnTheScreen();
+    expect(screen.getByTestId('nav-badge-pickup')).toHaveTextContent('3');
+    await view.rerender(<ThemeProvider><BottomNav active="lots" onPress={jest.fn()} items={items(120)} /></ThemeProvider>);
+    expect(screen.getByTestId('nav-badge-pickup')).toHaveTextContent('99+');
+    await view.rerender(<ThemeProvider><BottomNav active="lots" onPress={jest.fn()} items={items(0)} /></ThemeProvider>);
+    expect(screen.queryByTestId('nav-badge-pickup')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Видача' })).toBeOnTheScreen();
+  });
 });
 
 describe('TopBar', () => {

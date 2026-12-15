@@ -53,6 +53,9 @@ export const size = {
   /** Ширина навігації: касир (3 пункти) і адміністратор (5 пунктів). */
   navNarrow: 264,
   navWide: 388,
+  /** Лічильник на пункті навігації — Material 3 Badge (large): висота й мінімальна ширина 16, відступи 4. */
+  badge: 16,
+  badgePadX: 4,
 };
 export const fontFamily = raw.font.weights;
 
