@@ -185,6 +185,19 @@ export const usersRepository = {
     return row.id;
   },
 
+  /**
+   * Sets a new password of an active, not anonymized admin of the venue and lifts any login lock.
+   * False when there is no such admin.
+   */
+  async resetAdminPassword(db: Queryable, venueId: string, userId: string, passwordHash: string): Promise<boolean> {
+    const result = await db.query(
+      `UPDATE users SET password_hash = $3, failed_attempts = 0, locked_until = NULL, updated_at = now()
+       WHERE venue_id = $1 AND id = $2 AND role = 'admin' AND is_active AND anonymized_at IS NULL`,
+      [venueId, userId, passwordHash],
+    );
+    return result.rowCount === 1;
+  },
+
   async update(
     db: Queryable,
     venueId: string,

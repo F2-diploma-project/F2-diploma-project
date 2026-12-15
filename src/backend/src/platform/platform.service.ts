@@ -6,8 +6,9 @@ import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { StaffRecord, usersRepository } from '../users/users.repository';
-import { CreateVenueRequest } from './platform.dto';
-import { insertVenueAdmin } from './platform-setup';
+import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
+import { CreateVenueRequest, NewAdminRequest } from './platform.dto';
+import { insertVenueAdmin, VenueNotFoundError } from './platform-setup';
 import { PlatformVenueRecord, platformVenuesRepository } from './venues.repository';
 
 export interface VenueDetail {
@@ -77,6 +78,42 @@ export class PlatformService {
       this.securityEvent(suspended ? 'platform.venue_suspended' : 'platform.venue_resumed', operator, { venue_id: venueId });
     }
     return this.getVenue(venueId);
+  }
+
+  /** Another admin of an existing venue. */
+  async addAdmin(operator: OperatorUser, venueId: string, request: NewAdminRequest): Promise<StaffRecord> {
+    const passwordHash = await this.hasher.hash(request.password);
+    let created: { adminId: string };
+    try {
+      created = await insertVenueAdmin(
+        this.pool,
+        { id: venueId },
+        { login: request.login, displayName: request.display_name, passwordHash },
+      );
+    } catch (error) {
+      if (error instanceof VenueNotFoundError) throw ApiError.notFound();
+      if (isUniqueViolation(error)) throw ApiError.loginTaken();
+      throw error;
+    }
+    this.securityEvent('platform.admin_created', operator, { venue_id: venueId, admin_id: created.adminId });
+    const admin = await usersRepository.findInVenue(this.pool, venueId, created.adminId);
+    if (!admin) throw new Error('The admin just created was not found');
+    return admin;
+  }
+
+  /**
+   * Replaces the password of an active admin of the venue (a forgotten password), lifts the lock and ends
+   * every session of that admin. Anyone else (a cashier, another venue's admin, an inactive account) is 404.
+   */
+  async resetAdminPassword(operator: OperatorUser, venueId: string, userId: string, password: string): Promise<void> {
+    const passwordHash = await this.hasher.hash(password);
+    const done = await withTransaction(this.pool, async (client) => {
+      if (!(await usersRepository.resetAdminPassword(client, venueId, userId, passwordHash))) return false;
+      await refreshTokensRepository.revokeAllForUser(client, userId);
+      return true;
+    });
+    if (!done) throw ApiError.notFound();
+    this.securityEvent('platform.admin_password_reset', operator, { venue_id: venueId, admin_id: userId });
   }
 
   /** Who did what to which object; never a password or a key. */

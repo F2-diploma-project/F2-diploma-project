@@ -2,9 +2,11 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post
 import type { OperatorUser } from '../auth/access-policy';
 import { CurrentOperator, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
-import { toStaffResponse } from '../staff/staff.dto';
+import { StaffResponse, toStaffResponse } from '../staff/staff.dto';
 import {
   CreateVenueRequest,
+  NewAdminRequest,
+  ResetPasswordRequest,
   PlatformVenueDetailResponse,
   PlatformVenueResponse,
   toPlatformVenueResponse,
@@ -61,5 +63,25 @@ export class PlatformController {
     @Param('venueId', uuidParam('venueId')) venueId: string,
   ): Promise<PlatformVenueDetailResponse> {
     return toDetail(await this.platform.setVenueSuspended(operator, venueId, false));
+  }
+
+  @Post('venues/:venueId/admins')
+  async addAdmin(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('venueId', uuidParam('venueId')) venueId: string,
+    @Body() request: NewAdminRequest,
+  ): Promise<StaffResponse> {
+    return toStaffResponse(await this.platform.addAdmin(operator, venueId, request));
+  }
+
+  @Post('venues/:venueId/admins/:userId/password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetAdminPassword(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('venueId', uuidParam('venueId')) venueId: string,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() request: ResetPasswordRequest,
+  ): Promise<void> {
+    await this.platform.resetAdminPassword(operator, venueId, userId, request.password);
   }
 }

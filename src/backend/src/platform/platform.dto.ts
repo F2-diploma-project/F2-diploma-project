@@ -12,6 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { PASSWORD_MAX, PASSWORD_MIN } from '../auth/auth.dto';
 import { CreateCashierRequest, StaffResponse } from '../staff/staff.dto';
 import { PlatformVenueRecord, VenueStatus } from './venues.repository';
 
@@ -19,6 +20,13 @@ const NOT_BLANK = /\S/;
 
 /** A venue's admin created by the operator: the same fields and limits as a cashier created by an admin. */
 export class NewAdminRequest extends CreateCashierRequest {}
+
+/** `ResetAdminPasswordRequest`: the new password the operator hands over to the admin. */
+export class ResetPasswordRequest {
+  @IsString()
+  @Length(PASSWORD_MIN, PASSWORD_MAX)
+  password!: string;
+}
 
 /** `CreatePlatformVenueRequest` in docs/api/openapi.yaml. */
 export class CreateVenueRequest {

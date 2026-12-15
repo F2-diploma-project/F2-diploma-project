@@ -1528,6 +1528,88 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/platform/venues/{venueId}/admins:
+    post:
+      tags: [Platform]
+      operationId: addPlatformVenueAdmin
+      summary: Ще один адміністратор закладу
+      description: 'Роль: `operator`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCashierRequest'
+      responses:
+        '201':
+          description: Адміністратора створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Логін уже використовується.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: LOGIN_TAKEN
+                message: Login is already in use.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/admins/{userId}/password:
+    post:
+      tags: [Platform]
+      operationId: resetPlatformVenueAdminPassword
+      summary: Скидання пароля адміністратора закладу
+      description: 'Роль: `operator`. Новий пароль задає оператор; блокування входу знімається, усі сесії адміністратора закриваються. Касир, адміністратор іншого закладу чи неактивний обліковий запис — `404`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+        - name: userId
+          in: path
+          required: true
+          description: Ідентифікатор адміністратора.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetAdminPasswordRequest'
+      responses:
+        '204':
+          description: Пароль змінено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/health:
     get:
       tags: [System]
@@ -2328,6 +2410,17 @@ components:
               description: Адміністратори закладу (без паролів).
               items:
                 $ref: '#/components/schemas/Staff'
+
+    ResetAdminPasswordRequest:
+      type: object
+      required: [password]
+      additionalProperties: false
+      properties:
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          format: password
 
     CreatePlatformVenueRequest:
       type: object
