@@ -108,7 +108,6 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
             </View>
             <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
             <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
-            <Text style={[t.type.bodyMedium, { color: c.onSurface }]}>{formatPrice(order.total_minor)}</Text>
           </View>
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />
           <View style={[styles.row, { backgroundColor: c.surfaceVariant, borderRadius: t.radius.lg, padding: t.space.sm, gap: t.space.sm }]}>
@@ -131,7 +130,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
       {showActions ? (
         <View style={{ padding: t.space.lg, gap: t.space.md }}>
           <AppButton variant="filled" label="Сканувати QR-код" icon="qr_code_scanner" onPress={onScan} />
-          <AppButton variant="outlined" label="Ввести код" icon="keyboard" onPress={onManual} />
+          <AppButton variant="tonal" label="Ввести код" icon="keyboard" onPress={onManual} />
         </View>
       ) : null}
     </SafeAreaView>
