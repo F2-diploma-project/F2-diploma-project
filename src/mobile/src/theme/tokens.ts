@@ -56,6 +56,10 @@ export const size = {
   /** Лічильник на пункті навігації — Material 3 Badge (large): висота й мінімальна ширина 16, відступи 4. */
   badge: 16,
   badgePadX: 4,
+  /** Ручка нижньої панелі (Bottom Sheet · Drag handle): 32×4, зона шапки панелі 36. */
+  dragHandleWidth: 32,
+  dragHandleHeight: 4,
+  sheetHeader: 36,
 };
 export const fontFamily = raw.font.weights;
 

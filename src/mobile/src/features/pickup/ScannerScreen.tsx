@@ -22,10 +22,12 @@ interface Props {
   devToken?: string;
   /** Що показати під сканером (список «Очікують видачі»); тоді сканер компактний, а місце під навігацію бере вміст. */
   below?: ReactNode;
+  /** Панель зі списком розгорнута на весь екран: камеру й сканер не показуємо. */
+  belowExpanded?: boolean;
 }
 
 /** Вкладка «Видача»: сканер QR-коду замовлення або перехід до введення коду вручну. */
-export function ScannerScreen({ active, onScanned, onManual, devToken, below }: Props) {
+export function ScannerScreen({ active, onScanned, onManual, devToken, below, belowExpanded = false }: Props) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
@@ -127,8 +129,16 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, below }: 
     </View>
   );
   if (!compact) return scanner;
+  // Список — панель над камерою (макет «26 Видача · очікують видачі»): під її заокругленими кутами видно тло камери.
+  if (belowExpanded) {
+    return (
+      <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.cameraBg }]}>
+        <View style={styles.flex}>{below}</View>
+      </SafeAreaView>
+    );
+  }
   return (
-    <View style={[styles.flex, { backgroundColor: c.screen }]}>
+    <View style={[styles.flex, { backgroundColor: c.cameraBg }]}>
       {scanner}
       <View style={styles.flex}>{below}</View>
     </View>

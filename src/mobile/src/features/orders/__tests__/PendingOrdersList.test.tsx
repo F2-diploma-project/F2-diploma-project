@@ -38,4 +38,14 @@ describe('Очікують видачі', () => {
     expect(screen.getByLabelText('Завантажуємо замовлення')).toBeOnTheScreen();
     expect(screen.queryByText(/Замовлень на сьогодні поки немає/)).toBeNull();
   });
+
+  it('ручка панелі розгортає й згортає список', async () => {
+    const onToggle = jest.fn();
+    const user = userEvent.setup();
+    const { rerender } = await wrap(<PendingOrdersList orders={[]} loaded onOpen={jest.fn()} bottomInset={0} expanded={false} onToggle={onToggle} />);
+    await user.press(screen.getByRole('button', { name: 'Розгорнути список' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    await rerender(<ThemeProvider><PendingOrdersList orders={[]} loaded onOpen={jest.fn()} bottomInset={0} expanded onToggle={onToggle} /></ThemeProvider>);
+    expect(screen.getByRole('button', { name: 'Згорнути список' })).toBeOnTheScreen();
+  });
 });
