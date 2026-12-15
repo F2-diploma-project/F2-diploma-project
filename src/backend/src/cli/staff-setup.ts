@@ -2,33 +2,25 @@ import { Pool, PoolClient } from 'pg';
 import { PasswordHasher } from '../auth/password-hasher';
 import { catalogRepository } from '../catalog/catalog.repository';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
-import { check, SetupError, validateAccount } from '../platform/platform-setup';
+import {
+  check,
+  insertVenueAdmin,
+  NewVenue,
+  SetupError,
+  validateAccount,
+  validateVenue,
+  VenueNotFoundError,
+} from '../platform/platform-setup';
 import { usersRepository } from '../users/users.repository';
 
 export { SetupError };
-
-export interface NewVenue {
-  name: string;
-  address: string;
-  latitude: number;
-  longitude: number;
-  timezone?: string;
-}
+export type { NewVenue };
 
 export interface AdminInput {
   venue: NewVenue | { id: string };
   login: string;
   displayName: string;
   password: string;
-}
-
-const DEFAULT_TIMEZONE = 'Europe/Kyiv';
-
-function validateVenue(venue: NewVenue): void {
-  check(venue.name.trim().length > 0 && venue.name.length <= 200, 'Назва закладу: від 1 до 200 символів.');
-  check(venue.address.trim().length > 0 && venue.address.length <= 300, 'Адреса закладу: від 1 до 300 символів.');
-  check(Number.isFinite(venue.latitude) && Math.abs(venue.latitude) <= 90, 'Широта: число від -90 до 90.');
-  check(Number.isFinite(venue.longitude) && Math.abs(venue.longitude) <= 180, 'Довгота: число від -180 до 180.');
 }
 
 /** Creates an admin account, together with a new venue unless an existing venue id is given. All or nothing. */
@@ -42,38 +34,13 @@ export async function createAdmin(
   const passwordHash = await hasher.hash(input.password);
 
   try {
-    return await withTransaction(pool, async (client) => {
-      let venueId: string;
-      if ('id' in input.venue) {
-        const found = await client.query('SELECT 1 FROM venues WHERE id = $1', [input.venue.id]);
-        check(found.rowCount === 1, `Заклад з ідентифікатором ${input.venue.id} не знайдено.`);
-        venueId = input.venue.id;
-      } else {
-        const created = await client.query<{ id: string }>(
-          `INSERT INTO venues (name, address, latitude, longitude, timezone)
-           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-          [
-            input.venue.name,
-            input.venue.address,
-            input.venue.latitude,
-            input.venue.longitude,
-            input.venue.timezone ?? DEFAULT_TIMEZONE,
-          ],
-        );
-        const row = created.rows[0];
-        if (!row) throw new Error('INSERT INTO venues returned no row');
-        venueId = row.id;
-      }
-      const admin = await usersRepository.insert(client, {
-        venueId,
-        login: input.login,
-        displayName: input.displayName,
-        passwordHash,
-        role: 'admin',
-      });
-      return { venueId, adminId: admin.id };
+    return await insertVenueAdmin(pool, input.venue, {
+      login: input.login,
+      displayName: input.displayName,
+      passwordHash,
     });
   } catch (error) {
+    if (error instanceof VenueNotFoundError) throw new SetupError(`Заклад з ідентифікатором ${error.message} не знайдено.`);
     if (isUniqueViolation(error)) throw new SetupError(`Логін «${input.login}» уже зайнятий.`);
     if (error instanceof Error && 'code' in error && error.code === '22P02') {
       throw new SetupError('Ідентифікатор закладу має бути UUID.');

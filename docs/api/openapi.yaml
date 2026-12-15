@@ -1402,6 +1402,73 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Platform]
+      operationId: createPlatformVenue
+      summary: Підключення закладу разом із першим адміністратором
+      description: 'Роль: `operator`. Заклад і адміністратор створюються разом або не створюються зовсім.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlatformVenueRequest'
+      responses:
+        '201':
+          description: Заклад і адміністратора створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Логін адміністратора вже використовується.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: LOGIN_TAKEN
+                message: Login is already in use.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}:
+    get:
+      tags: [Platform]
+      operationId: getPlatformVenue
+      summary: Картка закладу з його адміністраторами
+      description: 'Роль: `operator`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Заклад і його адміністратори.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /v1/health:
     get:
@@ -1856,6 +1923,14 @@ components:
         minimum: 1
 
   parameters:
+    VenueId:
+      name: venueId
+      in: path
+      required: true
+      description: Ідентифікатор закладу.
+      schema:
+        type: string
+        format: uuid
     LotId:
       name: lotId
       in: path
@@ -2183,6 +2258,46 @@ components:
         created_at:
           type: string
           format: date-time
+
+    PlatformVenueDetail:
+      allOf:
+        - $ref: '#/components/schemas/PlatformVenue'
+        - type: object
+          required: [admins]
+          properties:
+            admins:
+              type: array
+              description: Адміністратори закладу (без паролів).
+              items:
+                $ref: '#/components/schemas/Staff'
+
+    CreatePlatformVenueRequest:
+      type: object
+      required: [name, address, latitude, longitude, admin]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          default: Europe/Kyiv
+          description: Часовий пояс IANA.
+        admin:
+          $ref: '#/components/schemas/CreateCashierRequest'
 
     DisplayName:
       type: string

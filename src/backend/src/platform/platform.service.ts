@@ -1,14 +1,67 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool } from 'pg';
+import type { OperatorUser } from '../auth/access-policy';
+import { PasswordHasher } from '../auth/password-hasher';
+import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
+import { isUniqueViolation } from '../database/transaction';
+import { StaffRecord, usersRepository } from '../users/users.repository';
+import { CreateVenueRequest } from './platform.dto';
+import { insertVenueAdmin } from './platform-setup';
 import { PlatformVenueRecord, platformVenuesRepository } from './venues.repository';
+
+export interface VenueDetail {
+  venue: PlatformVenueRecord;
+  admins: StaffRecord[];
+}
 
 /** What the platform operator does across venues. Every action that changes data goes to the security log. */
 @Injectable()
 export class PlatformService {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  private readonly logger = new Logger('Security');
+
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly hasher: PasswordHasher,
+  ) {}
 
   listVenues(): Promise<PlatformVenueRecord[]> {
     return platformVenuesRepository.list(this.pool);
+  }
+
+  async getVenue(venueId: string): Promise<VenueDetail> {
+    const venue = await platformVenuesRepository.find(this.pool, venueId);
+    if (!venue) throw ApiError.notFound();
+    const staff = await usersRepository.listInVenue(this.pool, venueId, undefined);
+    return { venue, admins: staff.filter((member) => member.role === 'admin') };
+  }
+
+  /** The venue and its first admin are created together or not at all. */
+  async createVenue(operator: OperatorUser, request: CreateVenueRequest): Promise<VenueDetail> {
+    const passwordHash = await this.hasher.hash(request.admin.password);
+    let created: { venueId: string; adminId: string };
+    try {
+      created = await insertVenueAdmin(
+        this.pool,
+        {
+          name: request.name,
+          address: request.address,
+          latitude: request.latitude,
+          longitude: request.longitude,
+          timezone: request.timezone,
+        },
+        { login: request.admin.login, displayName: request.admin.display_name, passwordHash },
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) throw ApiError.loginTaken();
+      throw error;
+    }
+    this.securityEvent('platform.venue_created', operator, { venue_id: created.venueId, admin_id: created.adminId });
+    return this.getVenue(created.venueId);
+  }
+
+  /** Who did what to which object; never a password or a key. */
+  private securityEvent(event: string, operator: OperatorUser, fields: Record<string, string>): void {
+    this.logger.warn(JSON.stringify({ event, operator_id: operator.userId, ...fields }));
   }
 }

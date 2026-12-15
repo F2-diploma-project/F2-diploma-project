@@ -1,4 +1,58 @@
+import { Type } from 'class-transformer';
+import {
+  IsDefined,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsTimeZone,
+  Length,
+  Matches,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { CreateCashierRequest, StaffResponse } from '../staff/staff.dto';
 import { PlatformVenueRecord, VenueStatus } from './venues.repository';
+
+const NOT_BLANK = /\S/;
+
+/** A venue's admin created by the operator: the same fields and limits as a cashier created by an admin. */
+export class NewAdminRequest extends CreateCashierRequest {}
+
+/** `CreatePlatformVenueRequest` in docs/api/openapi.yaml. */
+export class CreateVenueRequest {
+  @IsString()
+  @Length(1, 200)
+  @Matches(NOT_BLANK)
+  name!: string;
+
+  @IsString()
+  @Length(1, 300)
+  @Matches(NOT_BLANK)
+  address!: string;
+
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
+
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
+
+  @IsOptional()
+  @IsString()
+  @IsTimeZone()
+  timezone?: string;
+
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NewAdminRequest)
+  admin!: NewAdminRequest;
+}
 
 export interface PlatformVenueResponse {
   id: string;
@@ -24,4 +78,8 @@ export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVen
     active_staff_count: venue.activeStaffCount,
     created_at: venue.createdAt.toISOString(),
   };
+}
+
+export interface PlatformVenueDetailResponse extends PlatformVenueResponse {
+  admins: StaffResponse[];
 }

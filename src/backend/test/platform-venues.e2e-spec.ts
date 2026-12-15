@@ -148,4 +148,113 @@ describe('Platform operator: role, login and venue list', () => {
       expect(response.body).toEqual({ items: [] });
     });
   });
+
+  describe('POST /v1/platform/venues', () => {
+    const newVenue = {
+      name: 'Кав\'ярня «Зерно»',
+      address: 'вул. Січових Стрільців, 5, Львів',
+      latitude: 49.8397,
+      longitude: 24.0297,
+      timezone: 'Europe/Kyiv',
+      admin: { login: 'admin.taras', display_name: 'Тарас Бойко', password: 'taras-secret-pass' },
+    };
+
+    it('creates the venue with its first admin, who can then log in', async () => {
+      const token = await operatorToken();
+      const response = await t.http().post('/v1/platform/venues').set('Authorization', `Bearer ${token}`).send(newVenue).expect(201);
+      const body = response.body as Record<string, unknown> & { id: string; admins: Record<string, unknown>[] };
+
+      expect(body).toMatchObject({
+        name: newVenue.name,
+        address: newVenue.address,
+        latitude: 49.8397,
+        longitude: 24.0297,
+        timezone: 'Europe/Kyiv',
+        status: 'active',
+        active_staff_count: 1,
+      });
+      expect(body.admins).toEqual([
+        expect.objectContaining({ login: 'admin.taras', display_name: 'Тарас Бойко', role: 'admin', is_active: true }),
+      ]);
+      expect(JSON.stringify(body)).not.toMatch(/password|hash/i);
+
+      const admin = await t.login('admin.taras', 'taras-secret-pass');
+      const me = await t.http().get('/v1/venue/me').set('Authorization', `Bearer ${admin.access_token}`).expect(200);
+      expect((me.body as { venue: { name: string } }).venue.name).toBe(newVenue.name);
+    });
+
+    it('defaults the time zone to Kyiv', async () => {
+      const token = await operatorToken();
+      const withoutTimezone = { ...newVenue, timezone: undefined };
+      const response = await t
+        .http()
+        .post('/v1/platform/venues')
+        .set('Authorization', `Bearer ${token}`)
+        .send(withoutTimezone)
+        .expect(201);
+      expect((response.body as { timezone: string }).timezone).toBe('Europe/Kyiv');
+    });
+
+    it('answers 409 for a taken login and creates nothing', async () => {
+      const token = await operatorToken();
+      const existing = await t.createVenue();
+      await t.createStaff({ venueId: existing, login: 'admin.taras', role: 'admin' });
+
+      const response = await t.http().post('/v1/platform/venues').set('Authorization', `Bearer ${token}`).send(newVenue).expect(409);
+      expect((response.body as { code: string }).code).toBe('LOGIN_TAKEN');
+      const count = await t.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM venues');
+      expect(count.rows[0]?.n).toBe(1);
+    });
+
+    it.each([
+      ['latitude out of range', { latitude: 91 }],
+      ['longitude out of range', { longitude: -181 }],
+      ['unknown time zone', { timezone: 'Mars/Base' }],
+      ['empty name', { name: ' ' }],
+      ['short admin password', { admin: { ...newVenue.admin, password: 'short' } }],
+      ['bad admin login', { admin: { ...newVenue.admin, login: 'з пробілом' } }],
+      ['missing admin', { admin: undefined }],
+      ['unknown field', { owner: 'x' }],
+    ])('answers 400 for %s', async (_case, change) => {
+      const token = await operatorToken();
+      await t
+        .http()
+        .post('/v1/platform/venues')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...newVenue, ...change })
+        .expect(400);
+    });
+
+    it('is closed to admins', async () => {
+      const venueId = await t.createVenue();
+      await t.createStaff({ venueId, login: 'admin.a', role: 'admin' });
+      const admin = await t.login('admin.a');
+      await t.http().post('/v1/platform/venues').set('Authorization', `Bearer ${admin.access_token}`).send(newVenue).expect(403);
+    });
+  });
+
+  describe('GET /v1/platform/venues/:venueId', () => {
+    it('shows the venue with its admins only, without password hashes', async () => {
+      const token = await operatorToken();
+      const venueId = await t.createVenue();
+      await t.createStaff({ venueId, login: 'admin.a', role: 'admin' });
+      await t.createStaff({ venueId, login: 'cashier.a', role: 'cashier' });
+
+      const response = await t.http().get(`/v1/platform/venues/${venueId}`).set('Authorization', `Bearer ${token}`).expect(200);
+      const body = response.body as { id: string; admins: { login: string }[] };
+      expect(body.id).toBe(venueId);
+      expect(body.admins.map((a) => a.login)).toEqual(['admin.a']);
+      expect(JSON.stringify(body)).not.toMatch(/password|hash/i);
+    });
+
+    it('answers 404 for an unknown venue and 400 for a malformed id', async () => {
+      const token = await operatorToken();
+      await t
+        .http()
+        .get('/v1/platform/venues/0193a0c2-0000-7000-8000-000000000000')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+      await t.http().get('/v1/platform/venues/not-a-uuid').set('Authorization', `Bearer ${token}`).expect(400);
+    });
+  });
 });
