@@ -56,4 +56,40 @@ export const platformVenuesRepository = {
     const row = result.rows[0];
     return row ? toRecord(row) : undefined;
   },
+
+  /**
+   * Sets or lifts the suspension, locking the venue row. 'unchanged' when it already was in that state,
+   * 'missing' when there is no such venue.
+   */
+  async setSuspended(db: Queryable, venueId: string, suspended: boolean): Promise<'changed' | 'unchanged' | 'missing'> {
+    const current = await db.query<{ suspended: boolean }>(
+      'SELECT (suspended_at IS NOT NULL) AS suspended FROM venues WHERE id = $1 FOR UPDATE',
+      [venueId],
+    );
+    const row = current.rows[0];
+    if (!row) return 'missing';
+    if (row.suspended === suspended) return 'unchanged';
+    await db.query(
+      `UPDATE venues SET suspended_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now() WHERE id = $1`,
+      [venueId, suspended],
+    );
+    return 'changed';
+  },
+
+  /** Ends every session of the venue's staff. */
+  async revokeStaffSessions(db: Queryable, venueId: string): Promise<void> {
+    await db.query(
+      `UPDATE refresh_tokens SET revoked_at = now()
+       WHERE revoked_at IS NULL AND user_id IN (SELECT id FROM users WHERE venue_id = $1)`,
+      [venueId],
+    );
+  },
+
+  /**
+   * Marks the venue's published lots as changed, so B2C clients that read the feed by `updated_since`
+   * learn that they are hidden (or back). Drafts are never in the feed and stay untouched.
+   */
+  async touchPublishedLots(db: Queryable, venueId: string): Promise<void> {
+    await db.query(`UPDATE lots SET updated_at = now() WHERE venue_id = $1 AND status <> 'draft'`, [venueId]);
+  },
 };

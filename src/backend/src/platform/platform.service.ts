@@ -4,7 +4,7 @@ import type { OperatorUser } from '../auth/access-policy';
 import { PasswordHasher } from '../auth/password-hasher';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
-import { isUniqueViolation } from '../database/transaction';
+import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { StaffRecord, usersRepository } from '../users/users.repository';
 import { CreateVenueRequest } from './platform.dto';
 import { insertVenueAdmin } from './platform-setup';
@@ -58,6 +58,25 @@ export class PlatformService {
     }
     this.securityEvent('platform.venue_created', operator, { venue_id: created.venueId, admin_id: created.adminId });
     return this.getVenue(created.venueId);
+  }
+
+  /**
+   * Suspends (full stop) or resumes a venue in one transaction. Suspending ends the staff's sessions;
+   * either way the published lots are touched for the B2C feed. Repeating the current state changes nothing.
+   */
+  async setVenueSuspended(operator: OperatorUser, venueId: string, suspended: boolean): Promise<VenueDetail> {
+    const outcome = await withTransaction(this.pool, async (client) => {
+      const result = await platformVenuesRepository.setSuspended(client, venueId, suspended);
+      if (result !== 'changed') return result;
+      if (suspended) await platformVenuesRepository.revokeStaffSessions(client, venueId);
+      await platformVenuesRepository.touchPublishedLots(client, venueId);
+      return result;
+    });
+    if (outcome === 'missing') throw ApiError.notFound();
+    if (outcome === 'changed') {
+      this.securityEvent(suspended ? 'platform.venue_suspended' : 'platform.venue_resumed', operator, { venue_id: venueId });
+    }
+    return this.getVenue(venueId);
   }
 
   /** Who did what to which object; never a password or a key. */

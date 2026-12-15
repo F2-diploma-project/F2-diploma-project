@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import type { OperatorUser } from '../auth/access-policy';
 import { CurrentOperator, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
@@ -43,5 +43,23 @@ export class PlatformController {
   @Get('venues/:venueId')
   async getVenue(@Param('venueId', uuidParam('venueId')) venueId: string): Promise<PlatformVenueDetailResponse> {
     return toDetail(await this.platform.getVenue(venueId));
+  }
+
+  @Post('venues/:venueId/suspend')
+  @HttpCode(HttpStatus.OK)
+  async suspendVenue(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('venueId', uuidParam('venueId')) venueId: string,
+  ): Promise<PlatformVenueDetailResponse> {
+    return toDetail(await this.platform.setVenueSuspended(operator, venueId, true));
+  }
+
+  @Post('venues/:venueId/resume')
+  @HttpCode(HttpStatus.OK)
+  async resumeVenue(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('venueId', uuidParam('venueId')) venueId: string,
+  ): Promise<PlatformVenueDetailResponse> {
+    return toDetail(await this.platform.setVenueSuspended(operator, venueId, false));
   }
 }

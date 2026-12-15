@@ -1470,6 +1470,64 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/platform/venues/{venueId}/suspend:
+    post:
+      tags: [Platform]
+      operationId: suspendPlatformVenue
+      summary: Призупинення закладу
+      description: 'Роль: `operator`. Повне вимкнення: сесії персоналу закриваються, токени персоналу більше не приймаються, вхід відхиляється як для неактивного облікового запису; для B2C-модуля лоти закладу мають статус `withdrawn` (у повній стрічці їх немає), нові покупки відхиляються `LOT_NOT_AVAILABLE`, QR-коди наявних замовлень видаються.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Заклад після зміни (повторний виклик нічого не змінює).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/resume:
+    post:
+      tags: [Platform]
+      operationId: resumePlatformVenue
+      summary: Відновлення закладу
+      description: 'Роль: `operator`. Персонал може знову увійти; лоти повертаються в стрічку зі своїм статусом.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Заклад після зміни (повторний виклик нічого не змінює).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/health:
     get:
       tags: [System]
