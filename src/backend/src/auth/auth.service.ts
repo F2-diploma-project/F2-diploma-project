@@ -54,6 +54,12 @@ export class AuthService {
       this.securityEvent('auth.login_failed', { reason: 'inactive', user_id: user.id });
       throw ApiError.invalidCredentials();
     }
+    if (user.venueSuspended) {
+      // Answered like an inactive account: the reason is for the security log, not for the caller.
+      await usersRepository.recordSuccessfulLogin(this.pool, user.id, undefined);
+      this.securityEvent('auth.login_failed', { reason: 'venue_suspended', user_id: user.id });
+      throw ApiError.invalidCredentials();
+    }
 
     const principal = toPrincipal(user.id, user.venueId, user.role);
     if (!principal) throw ApiError.invalidCredentials();
@@ -69,7 +75,7 @@ export class AuthService {
     const outcome = await withTransaction(this.pool, async (client): Promise<RefreshOutcome> => {
       const stored = await refreshTokensRepository.findForUpdate(client, hashRefreshToken(refreshToken));
       if (!stored || stored.expiresAt.getTime() <= Date.now()) return { ok: false };
-      if (!stored.userIsActive) {
+      if (!stored.userIsActive || stored.venueSuspended) {
         await refreshTokensRepository.revokeFamily(client, stored.familyId);
         return { ok: false };
       }
