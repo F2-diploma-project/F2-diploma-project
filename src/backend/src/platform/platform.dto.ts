@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../auth/auth.dto';
 import { CreateCashierRequest, StaffResponse } from '../staff/staff.dto';
+import { API_KEY_NAME_MAX, ApiKeyInfo } from './api-keys.repository';
 import { PlatformVenueRecord, VenueStatus } from './venues.repository';
 
 const NOT_BLANK = /\S/;
@@ -26,6 +27,14 @@ export class ResetPasswordRequest {
   @IsString()
   @Length(PASSWORD_MIN, PASSWORD_MAX)
   password!: string;
+}
+
+/** `CreateApiKeyRequest`: a name that says who uses the key. */
+export class CreateApiKeyRequest {
+  @IsString()
+  @Length(1, API_KEY_NAME_MAX)
+  @Matches(NOT_BLANK)
+  name!: string;
 }
 
 /** `CreatePlatformVenueRequest` in docs/api/openapi.yaml. */
@@ -90,4 +99,21 @@ export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVen
 
 export interface PlatformVenueDetailResponse extends PlatformVenueResponse {
   admins: StaffResponse[];
+}
+
+/** `ApiKey` schema: the key itself is never part of it. */
+export interface ApiKeyResponse {
+  id: string;
+  name: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+export function toApiKeyResponse(key: ApiKeyInfo): ApiKeyResponse {
+  return {
+    id: key.id,
+    name: key.name,
+    created_at: key.createdAt.toISOString(),
+    revoked_at: key.revokedAt?.toISOString() ?? null,
+  };
 }

@@ -98,6 +98,22 @@ describe('Access policy (deny by default)', () => {
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin', 'cashier'] });
     }
+    for (const route of [
+      'GET /v1/platform/venues',
+      'POST /v1/platform/venues',
+      'GET /v1/platform/venues/:venueId',
+      'POST /v1/platform/venues/:venueId/suspend',
+      'POST /v1/platform/venues/:venueId/resume',
+      'POST /v1/platform/venues/:venueId/admins',
+      'POST /v1/platform/venues/:venueId/admins/:userId/password',
+      'GET /v1/platform/api-keys',
+      'POST /v1/platform/api-keys',
+      'POST /v1/platform/api-keys/:keyId/revoke',
+    ]) {
+      expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['operator'] });
+    }
+    const platformRoutes = [...byRoute.keys()].filter((route) => route.includes(' /v1/platform/'));
+    expect(platformRoutes).toHaveLength(10);
     for (const route of ['GET /v1/lots/feed', 'GET /v1/lots/:lotId']) {
       expect({ route, apiKey: byRoute.get(route)?.apiKey }).toEqual({ route, apiKey: true });
     }

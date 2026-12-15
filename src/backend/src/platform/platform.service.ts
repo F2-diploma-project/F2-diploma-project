@@ -8,6 +8,7 @@ import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { StaffRecord, usersRepository } from '../users/users.repository';
 import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
 import { CreateVenueRequest, NewAdminRequest } from './platform.dto';
+import { ApiKeyInfo, apiKeysRepository, CreatedApiKey, MAX_ACTIVE_KEYS } from './api-keys.repository';
 import { insertVenueAdmin, VenueNotFoundError } from './platform-setup';
 import { PlatformVenueRecord, platformVenuesRepository } from './venues.repository';
 
@@ -114,6 +115,28 @@ export class PlatformService {
     });
     if (!done) throw ApiError.notFound();
     this.securityEvent('platform.admin_password_reset', operator, { venue_id: venueId, admin_id: userId });
+  }
+
+  listApiKeys(): Promise<ApiKeyInfo[]> {
+    return apiKeysRepository.list(this.pool);
+  }
+
+  /** A new key for the buyers app; its value is returned once and never logged. */
+  async createApiKey(operator: OperatorUser, name: string): Promise<CreatedApiKey> {
+    const created = await apiKeysRepository.create(this.pool, name.trim());
+    if (created === 'limit') throw ApiError.apiKeyLimitReached(MAX_ACTIVE_KEYS);
+    this.securityEvent('platform.api_key_created', operator, { api_key_id: created.id });
+    return created;
+  }
+
+  /** Revoked keys stop working on the next request; revoking twice changes nothing. */
+  async revokeApiKey(operator: OperatorUser, id: string): Promise<ApiKeyInfo> {
+    const outcome = await apiKeysRepository.revoke(this.pool, id);
+    if (outcome === 'missing') throw ApiError.notFound();
+    if (outcome === 'revoked') this.securityEvent('platform.api_key_revoked', operator, { api_key_id: id });
+    const key = await apiKeysRepository.find(this.pool, id);
+    if (!key) throw ApiError.notFound();
+    return key;
   }
 
   /** Who did what to which object; never a password or a key. */

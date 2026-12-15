@@ -1610,6 +1610,110 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/platform/api-keys:
+    get:
+      tags: [Platform]
+      operationId: listPlatformApiKeys
+      summary: Ключі API B2C-модуля
+      description: 'Роль: `operator`. Значення ключів не повертаються ніколи.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Ключі (від найстаршого).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Platform]
+      operationId: createPlatformApiKey
+      summary: Новий ключ API B2C-модуля
+      description: 'Роль: `operator`. Значення ключа є лише в цій відповіді; зберігається тільки його SHA-256. Одночасно діють не більше двох ключів.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApiKeyRequest'
+      responses:
+        '201':
+          description: Ключ створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedApiKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Уже діють два ключі; спершу відкличте старий.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: API_KEY_LIMIT_REACHED
+                message: Too many active API keys; revoke an old one first.
+                details:
+                  max_active: 2
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/api-keys/{keyId}/revoke:
+    post:
+      tags: [Platform]
+      operationId: revokePlatformApiKey
+      summary: Відкликання ключа API
+      description: 'Роль: `operator`. Ключ перестає діяти з наступного запиту; повторне відкликання нічого не змінює.'
+      x-required-roles: [operator]
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          description: Ідентифікатор ключа.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ключ відкликано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/health:
     get:
       tags: [System]
@@ -2272,6 +2376,7 @@ components:
             - ACCOUNT_LOCKED
             - INVALID_REFRESH_TOKEN
             - LOGIN_TAKEN
+            - API_KEY_LIMIT_REACHED
             - CATEGORY_NAME_TAKEN
             - CATEGORY_NOT_EMPTY
             - INVALID_IMAGE
@@ -2410,6 +2515,42 @@ components:
               description: Адміністратори закладу (без паролів).
               items:
                 $ref: '#/components/schemas/Staff'
+
+    ApiKey:
+      type: object
+      required: [id, name, created_at, revoked_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+
+    CreatedApiKey:
+      allOf:
+        - $ref: '#/components/schemas/ApiKey'
+        - type: object
+          required: [key]
+          properties:
+            key:
+              type: string
+              description: Значення ключа для заголовка `X-API-Key`; показується один раз.
+
+    CreateApiKeyRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
 
     ResetAdminPasswordRequest:
       type: object

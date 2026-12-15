@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'ACCOUNT_LOCKED'
   | 'INVALID_REFRESH_TOKEN'
   | 'LOGIN_TAKEN'
+  | 'API_KEY_LIMIT_REACHED'
   | 'VERSION_CONFLICT'
   | 'CATEGORY_NAME_TAKEN'
   | 'CATEGORY_NOT_EMPTY'
@@ -126,6 +127,14 @@ export class ApiError extends HttpException {
 
   static loginTaken(): ApiError {
     return new ApiError(HttpStatus.CONFLICT, { code: 'LOGIN_TAKEN', message: 'Login is already in use.' });
+  }
+
+  static apiKeyLimitReached(maxActive: number): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'API_KEY_LIMIT_REACHED',
+      message: 'Too many active API keys; revoke an old one first.',
+      details: { max_active: maxActive },
+    });
   }
 
   static rateLimited(retryAfterSeconds: number): ApiError {

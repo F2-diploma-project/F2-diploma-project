@@ -4,11 +4,14 @@ import { CurrentOperator, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
 import { StaffResponse, toStaffResponse } from '../staff/staff.dto';
 import {
+  ApiKeyResponse,
+  CreateApiKeyRequest,
   CreateVenueRequest,
   NewAdminRequest,
   ResetPasswordRequest,
   PlatformVenueDetailResponse,
   PlatformVenueResponse,
+  toApiKeyResponse,
   toPlatformVenueResponse,
 } from './platform.dto';
 import { PlatformService, VenueDetail } from './platform.service';
@@ -83,5 +86,28 @@ export class PlatformController {
     @Body() request: ResetPasswordRequest,
   ): Promise<void> {
     await this.platform.resetAdminPassword(operator, venueId, userId, request.password);
+  }
+
+  @Get('api-keys')
+  async listApiKeys(): Promise<{ items: ApiKeyResponse[] }> {
+    return { items: (await this.platform.listApiKeys()).map(toApiKeyResponse) };
+  }
+
+  @Post('api-keys')
+  async createApiKey(
+    @CurrentOperator() operator: OperatorUser,
+    @Body() request: CreateApiKeyRequest,
+  ): Promise<ApiKeyResponse & { key: string }> {
+    const created = await this.platform.createApiKey(operator, request.name);
+    return { ...toApiKeyResponse(created), key: created.key };
+  }
+
+  @Post('api-keys/:keyId/revoke')
+  @HttpCode(HttpStatus.OK)
+  async revokeApiKey(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('keyId', uuidParam('keyId')) keyId: string,
+  ): Promise<ApiKeyResponse> {
+    return toApiKeyResponse(await this.platform.revokeApiKey(operator, keyId));
   }
 }
