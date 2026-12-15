@@ -14,11 +14,10 @@ const order = (id: string, extra: Partial<VenueOrder> = {}): VenueOrder => ({
 });
 
 describe('Очікують видачі', () => {
-  it('заголовок із кількістю, рядки з назвою × кількістю й сумою; натискання відкриває деталі', async () => {
+  it('рядки з назвою × кількістю й сумою; натискання відкриває деталі', async () => {
     const onOpen = jest.fn();
     const user = userEvent.setup();
     await wrap(<PendingOrdersList orders={[order('a'), order('b')]} loaded onOpen={onOpen} bottomInset={0} />);
-    expect(screen.getByRole('header')).toHaveTextContent('Очікують видачі · 2');
     expect(screen.getByText('Лот a × 2')).toBeOnTheScreen();
     expect(screen.getAllByText('138 ₴')).toHaveLength(2);
     await user.press(screen.getByRole('button', { name: /^Лот b × 2/ }));

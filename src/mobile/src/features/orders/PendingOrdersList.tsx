@@ -52,14 +52,12 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
 export function PendingOrdersList({ orders, loaded, onOpen, bottomInset }: Props) {
   const t = useTheme();
   const c = t.colors;
-  const title = orders.length > 0 ? `Очікують видачі · ${orders.length}` : 'Очікують видачі';
   return (
     <FlatList
       data={orders}
       keyExtractor={(o) => o.order_id}
       style={{ backgroundColor: c.screen }}
-      contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: bottomInset, gap: t.space.sm }}
-      ListHeaderComponent={<Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface }]}>{title}</Text>}
+      contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: t.space.sm, paddingBottom: bottomInset, gap: t.space.sm }}
       ListEmptyComponent={
         loaded ? (
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Замовлень на сьогодні поки немає. Нові з’являться тут самі — оновлювати екран не треба.</Text>

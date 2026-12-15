@@ -37,15 +37,6 @@ describe('Сканер видачі', () => {
     expect(onManual).toHaveBeenCalled();
   });
 
-  it('зі списком під ним — сканер компактний, список видно поруч із камерою й «Ввести код вручну»', async () => {
-    const { Text } = jest.requireActual('react-native');
-    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} below={<Text>Очікують видачі</Text>} />);
-    expect(screen.getByTestId('camera')).toBeOnTheScreen();
-    expect(screen.getByTestId('scanner-frame')).toHaveStyle({ width: 168, height: 168 });
-    expect(screen.getByText('Очікують видачі')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Ввести код вручну' })).toBeOnTheScreen();
-  });
-
   it('QR замовлення передається один раз, навіть якщо камера бачить його кілька разів', async () => {
     const onScanned = jest.fn();
     await wrap(<ScannerScreen active onScanned={onScanned} onManual={jest.fn()} />);
@@ -66,6 +57,13 @@ describe('Сканер видачі', () => {
   it('неактивний екран (інша вкладка) не вмикає камеру', async () => {
     await wrap(<ScannerScreen active={false} onScanned={jest.fn()} onManual={jest.fn()} />);
     expect(screen.queryByTestId('camera')).toBeNull();
+  });
+
+  it('кнопка «Очікують видачі · N» на камері відкриває список', async () => {
+    const onOpen = jest.fn();
+    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} pending={{ count: 3, onOpen }} />);
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Очікують видачі: 3' }));
+    expect(onOpen).toHaveBeenCalled();
   });
 
   it('без доступу до камери — пояснення й «Ввести код вручну»', async () => {
