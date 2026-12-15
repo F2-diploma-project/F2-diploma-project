@@ -99,10 +99,10 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
     const card = screen.getByTestId('review-card');
     const add = within(card).getByRole('button', { name: 'Додати до чернеток' });
     expect(add).toBeDisabled();
-    expect(within(card).queryByText('Вкажіть ціну більше 0')).toBeNull();
+    expect(within(card).queryByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeNull();
     await user.type(within(card).getByLabelText('Ціна, ₴'), '0');
     expect(add).toBeDisabled();
-    expect(within(card).getByText('Вкажіть ціну більше 0')).toBeOnTheScreen();
+    expect(within(card).getByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeOnTheScreen();
     await user.press(add);
     expect(review).not.toHaveBeenCalled();
   });
@@ -114,7 +114,7 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
     const add = within(card).getByRole('button', { name: 'Додати до чернеток' });
     await user.type(field, '0,004');
     expect(add).toBeDisabled();
-    expect(within(card).getByText('Вкажіть ціну більше 0')).toBeOnTheScreen();
+    expect(within(card).getByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeOnTheScreen();
     await user.clear(field);
     await user.type(field, '1e3');
     expect(add).toBeDisabled();

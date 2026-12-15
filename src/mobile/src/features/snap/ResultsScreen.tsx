@@ -57,7 +57,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   const priceMinor = toMinor(price);
   const priceValid = !needsPrice || (priceMinor !== null && priceMinor >= 1);
   // Підказку показуємо лише після введення: на порожньому полі на старті її немає (рішення Марії, 2026-12-11).
-  const priceError = needsPrice && price.trim() !== '' && !priceValid ? 'Вкажіть ціну більше 0' : undefined;
+  const priceError = needsPrice && price.trim() !== '' && !priceValid ? 'Вкажіть ціну, наприклад 45 або 47,50' : undefined;
   const valid = name.trim().length > 0 && Number.isInteger(quantity) && quantity >= 1 && priceValid;
   const decide = async (d: 'accept' | 'reject') => {
     setBusy(true);
