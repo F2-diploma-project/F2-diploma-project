@@ -32,8 +32,8 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
       <View style={[styles.text, { gap: t.space.xs }]}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{name}</Text>
         {order.expired ? (
-          <View testID="order-expired" style={[styles.pill, { backgroundColor: c.errorContainer, borderRadius: t.radius.full, gap: t.space.xs, paddingLeft: t.size.tagGap, paddingRight: t.space.sm }]}>
-            <Icon name="error" color={c.onErrorContainer} size={t.size.iconXs} />
+          <View testID="order-expired" style={[styles.pill, { backgroundColor: c.errorContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
+            <Icon name="error" color={c.onErrorContainer} size={14} />
             <Text style={[t.type.labelMedium, { color: c.onErrorContainer }]}>{sub}</Text>
           </View>
         ) : (
@@ -75,5 +75,5 @@ const styles = StyleSheet.create({
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, alignItems: 'flex-start' },
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2 },
+  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
 });

@@ -91,13 +91,10 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
         {showActions ? <Banner kind="info" icon="info" text="Попросіть у покупця QR-код або код. Без нього замовлення не видати." /> : null}
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
           <View style={styles.row}>
-            <View
-              testID="order-status"
-              accessibilityLabel={`Статус: ${status.label}`}
-              style={[styles.row, { backgroundColor: look.bg, borderRadius: t.radius.full, paddingLeft: t.size.tagPadLeft, paddingRight: t.size.tagPadRight, paddingVertical: t.space.xs, gap: t.size.tagGap }]}
-            >
-              <Icon name={status.icon} color={look.fg} size={t.size.iconTag} />
-              <Text style={[t.type.labelLarge, { color: look.fg }]}>{status.label}</Text>
+            {/* Мітка — точні розміри мітки «Лишився останній» з LotCard; відрізняється лише колір. */}
+            <View testID="order-status" accessibilityLabel={`Статус: ${status.label}`} style={[styles.pill, { backgroundColor: look.bg, borderRadius: t.radius.full, gap: t.space.xs }]}>
+              <Icon name={status.icon} color={look.fg} size={14} />
+              <Text style={[t.type.labelMedium, { color: look.fg }]}>{status.label}</Text>
             </View>
             <View style={styles.flex} />
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>
@@ -141,6 +138,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
   thumb: { width: size.thumbSm, height: size.thumbSm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed' },
