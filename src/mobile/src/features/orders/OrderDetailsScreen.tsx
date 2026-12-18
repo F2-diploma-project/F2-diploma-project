@@ -87,7 +87,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
     const deadline = order.today ? `Забрати сьогодні з ${window}` : `Забрати з ${window}`;
     showActions = order.status === 'awaiting_pickup';
     body = (
-      <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.md }}>
+      <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
         {showActions ? <Banner kind="info" icon="info" text="Попросіть у покупця QR-код або код. Без нього замовлення не видати." /> : null}
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
           <View style={styles.row}>
@@ -125,7 +125,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
       <TopBar title="Замовлення" onClose={onClose} />
       <View style={styles.flex}>{body}</View>
       {showActions ? (
-        <View style={{ padding: t.space.lg, gap: t.space.md }}>
+        <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: t.space.xl, gap: t.space.md }}>
           <AppButton variant="filled" label="Сканувати QR-код" icon="qr_code_scanner" onPress={onScan} />
           <AppButton variant="tonal" label="Ввести код" icon="keyboard" onPress={onManual} />
         </View>

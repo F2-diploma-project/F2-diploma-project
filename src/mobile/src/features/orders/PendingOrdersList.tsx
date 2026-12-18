@@ -58,7 +58,7 @@ export function PendingOrdersList({ orders, loaded, onOpen, bottomInset }: Props
       data={orders}
       keyExtractor={(o) => o.order_id}
       style={{ backgroundColor: c.screen }}
-      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: t.space.lg, paddingTop: t.space.sm, paddingBottom: bottomInset, gap: t.space.sm }}
+      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: bottomInset, gap: t.space.sm }}
       ListEmptyComponent={
         loaded ? (
           <View style={styles.empty}>
