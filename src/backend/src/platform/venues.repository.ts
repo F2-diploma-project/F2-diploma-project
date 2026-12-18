@@ -11,6 +11,8 @@ export interface PlatformVenueRecord {
   timezone: string;
   status: VenueStatus;
   activeStaffCount: number;
+  /** Published lots still open for pickup: a number only, the operator never reads the lots. */
+  activeLotCount: number;
   createdAt: Date;
 }
 
@@ -23,11 +25,14 @@ interface PlatformVenueRow {
   timezone: string;
   suspended_at: Date | null;
   active_staff_count: number;
+  active_lot_count: number;
   created_at: Date;
 }
 
 const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.created_at,
-         (SELECT count(*)::int FROM users u WHERE u.venue_id = v.id AND u.is_active) AS active_staff_count
+         (SELECT count(*)::int FROM users u WHERE u.venue_id = v.id AND u.is_active) AS active_staff_count,
+         (SELECT count(*)::int FROM lots l
+           WHERE l.venue_id = v.id AND l.status = 'active' AND l.pickup_to > now()) AS active_lot_count
        FROM venues v`;
 
 function toRecord(row: PlatformVenueRow): PlatformVenueRecord {
@@ -40,6 +45,7 @@ function toRecord(row: PlatformVenueRow): PlatformVenueRecord {
     timezone: row.timezone,
     status: row.suspended_at === null ? 'active' : 'suspended',
     activeStaffCount: row.active_staff_count,
+    activeLotCount: row.active_lot_count,
     createdAt: row.created_at,
   };
 }

@@ -80,6 +80,7 @@ export interface PlatformVenueResponse {
   timezone: string;
   status: VenueStatus;
   active_staff_count: number;
+  active_lot_count: number;
   created_at: string;
 }
 
@@ -93,6 +94,7 @@ export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVen
     timezone: venue.timezone,
     status: venue.status,
     active_staff_count: venue.activeStaffCount,
+    active_lot_count: venue.activeLotCount,
     created_at: venue.createdAt.toISOString(),
   };
 }

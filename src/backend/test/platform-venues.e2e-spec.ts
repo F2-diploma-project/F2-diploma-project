@@ -142,6 +142,34 @@ describe('Platform operator: role, login and venue list', () => {
       expect(items.find((v) => v.id === b)).toMatchObject({ status: 'suspended', active_staff_count: 0 });
     });
 
+    it('counts only active lots whose pickup window is still open, as a number only', async () => {
+      const token = await operatorToken();
+      const a = await t.createVenue({ name: 'Пекарня «Жито»' });
+      const b = await t.createVenue({ name: 'Порожній заклад' });
+      const lot = (status: string, toHours: number) =>
+        t.pool.query(
+          `INSERT INTO lots (venue_id, name, base_price_minor, quantity, pickup_from, pickup_to, status, published_at)
+           VALUES ($1, 'Круасан', 2700, 3, now() - interval '5 hours', now() + make_interval(hours => $3), $2::lot_status,
+                   CASE WHEN $2 = 'draft' THEN NULL ELSE now() END)`,
+          [a, status, toHours],
+        );
+      await lot('active', 2);
+      await lot('active', 3);
+      await lot('active', -1);
+      await lot('draft', 2);
+      await lot('sold_out', 2);
+      await lot('withdrawn', 2);
+
+      const response = await t.http().get('/v1/platform/venues').set('Authorization', `Bearer ${token}`).expect(200);
+      const items = (response.body as { items: { id: string; active_lot_count: number }[] }).items;
+      expect(items.find((v) => v.id === a)?.active_lot_count).toBe(2);
+      expect(items.find((v) => v.id === b)?.active_lot_count).toBe(0);
+      expect(JSON.stringify(response.body)).not.toContain('Круасан');
+
+      const detail = await t.http().get(`/v1/platform/venues/${a}`).set('Authorization', `Bearer ${token}`).expect(200);
+      expect((detail.body as { active_lot_count: number }).active_lot_count).toBe(2);
+    });
+
     it('is empty when there are no venues', async () => {
       const token = await operatorToken();
       const response = await t.http().get('/v1/platform/venues').set('Authorization', `Bearer ${token}`).expect(200);

@@ -2473,7 +2473,7 @@ components:
 
     PlatformVenue:
       type: object
-      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, created_at]
+      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, created_at]
       properties:
         id:
           type: string
@@ -2500,6 +2500,10 @@ components:
         active_staff_count:
           type: integer
           minimum: 0
+        active_lot_count:
+          type: integer
+          minimum: 0
+          description: Кількість опублікованих лотів, вікно видачі яких ще не скінчилось. Лише число — самі лоти оператору не видно.
         created_at:
           type: string
           format: date-time
