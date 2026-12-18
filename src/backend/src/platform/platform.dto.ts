@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsDefined,
+  IsInt,
   IsNumber,
   IsObject,
   IsOptional,
@@ -71,6 +72,42 @@ export class CreateVenueRequest {
   admin!: NewAdminRequest;
 }
 
+/** `UpdatePlatformVenueRequest`: the version the operator saw, and the fields to change (at least one). */
+export class UpdateVenueRequest {
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 200)
+  @Matches(NOT_BLANK)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 300)
+  @Matches(NOT_BLANK)
+  address?: string;
+
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsTimeZone()
+  timezone?: string;
+}
+
 export interface PlatformVenueResponse {
   id: string;
   name: string;
@@ -81,6 +118,7 @@ export interface PlatformVenueResponse {
   status: VenueStatus;
   active_staff_count: number;
   active_lot_count: number;
+  version: number;
   created_at: string;
 }
 
@@ -95,6 +133,7 @@ export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVen
     status: venue.status,
     active_staff_count: venue.activeStaffCount,
     active_lot_count: venue.activeLotCount,
+    version: venue.version,
     created_at: venue.createdAt.toISOString(),
   };
 }

@@ -14,9 +14,13 @@ ALTER TABLE users ADD CONSTRAINT users_operator_has_no_venue_ck
 -- Set while the venue is suspended: its staff cannot work and its lots are hidden from buyers.
 ALTER TABLE venues ADD COLUMN suspended_at timestamptz NULL;
 
+-- Optimistic locking of the operator's venue edits (decision of 2026-12-18).
+ALTER TABLE venues ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK (version >= 1);
+
 -- Down Migration
 
 -- Fails while operator accounts exist, on purpose. PostgreSQL cannot drop an enum value, so 'operator' stays.
+ALTER TABLE venues DROP COLUMN version;
 ALTER TABLE venues DROP COLUMN suspended_at;
 ALTER TABLE users DROP CONSTRAINT users_operator_has_no_venue_ck;
 ALTER TABLE users ALTER COLUMN venue_id SET NOT NULL;

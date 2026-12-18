@@ -1469,6 +1469,51 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Platform]
+      operationId: updatePlatformVenue
+      summary: Зміна даних закладу
+      description: 'Роль: `operator`. Оптимістичне блокування: `version` — версія, яку бачив оператор; застаріла → 409 `VERSION_CONFLICT`. Зміна назви, адреси чи координат оновлює `updated_at` опублікованих лотів закладу, щоб клієнти стрічки з `updated_since` отримали лоти з новими даними закладу. Подія `platform.venue_updated` у журналі безпеки (лише назви змінених полів).'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlatformVenueRequest'
+      responses:
+        '200':
+          description: Заклад після зміни, з новою версією.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Заклад змінили після того, як оператор його відкрив.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: VERSION_CONFLICT
+                message: Venue was modified by another request.
+                details:
+                  expected: 1
+                  actual: 2
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /v1/platform/venues/{venueId}/suspend:
     post:
@@ -2473,7 +2518,7 @@ components:
 
     PlatformVenue:
       type: object
-      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, created_at]
+      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, version, created_at]
       properties:
         id:
           type: string
@@ -2504,6 +2549,10 @@ components:
           type: integer
           minimum: 0
           description: Кількість опублікованих лотів, вікно видачі яких ще не скінчилось. Лише число — самі лоти оператору не видно.
+        version:
+          type: integer
+          minimum: 1
+          description: Версія для оптимістичного блокування змін закладу.
         created_at:
           type: string
           format: date-time
@@ -2566,6 +2615,35 @@ components:
           minLength: 12
           maxLength: 128
           format: password
+
+    UpdatePlatformVenueRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      minProperties: 2
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          description: Часовий пояс IANA (напр. `Europe/Kyiv`).
 
     CreatePlatformVenueRequest:
       type: object

@@ -2,6 +2,15 @@ import { Queryable } from '../users/users.repository';
 
 export type VenueStatus = 'active' | 'suspended';
 
+/** Fields the operator may change; an absent field stays as it is. */
+export interface VenueChanges {
+  name?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  timezone?: string;
+}
+
 export interface PlatformVenueRecord {
   id: string;
   name: string;
@@ -13,6 +22,7 @@ export interface PlatformVenueRecord {
   activeStaffCount: number;
   /** Published lots still open for pickup: a number only, the operator never reads the lots. */
   activeLotCount: number;
+  version: number;
   createdAt: Date;
 }
 
@@ -26,10 +36,11 @@ interface PlatformVenueRow {
   suspended_at: Date | null;
   active_staff_count: number;
   active_lot_count: number;
+  version: number;
   created_at: Date;
 }
 
-const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.created_at,
+const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.version, v.created_at,
          (SELECT count(*)::int FROM users u WHERE u.venue_id = v.id AND u.is_active) AS active_staff_count,
          (SELECT count(*)::int FROM lots l
            WHERE l.venue_id = v.id AND l.status = 'active' AND l.pickup_to > now()) AS active_lot_count
@@ -46,6 +57,7 @@ function toRecord(row: PlatformVenueRow): PlatformVenueRecord {
     status: row.suspended_at === null ? 'active' : 'suspended',
     activeStaffCount: row.active_staff_count,
     activeLotCount: row.active_lot_count,
+    version: row.version,
     createdAt: row.created_at,
   };
 }
@@ -80,6 +92,39 @@ export const platformVenuesRepository = {
       [venueId, suspended],
     );
     return 'changed';
+  },
+
+  /**
+   * Changes the given fields if the venue is still at `version`, bumping it. 'missing' when there is no
+   * such venue, otherwise the version found (equal to `version` + 1 after a change, the stale one's
+   * actual version otherwise).
+   */
+  async update(
+    db: Queryable,
+    venueId: string,
+    version: number,
+    changes: VenueChanges,
+  ): Promise<{ outcome: 'changed' | 'conflict'; version: number } | 'missing'> {
+    const current = await db.query<{ version: number }>('SELECT version FROM venues WHERE id = $1 FOR UPDATE', [venueId]);
+    const row = current.rows[0];
+    if (!row) return 'missing';
+    if (row.version !== version) return { outcome: 'conflict', version: row.version };
+    await db.query(
+      `UPDATE venues SET name = COALESCE($3, name), address = COALESCE($4, address),
+         latitude = COALESCE($5, latitude), longitude = COALESCE($6, longitude), timezone = COALESCE($7, timezone),
+         version = version + 1, updated_at = now()
+       WHERE id = $1 AND version = $2`,
+      [
+        venueId,
+        version,
+        changes.name ?? null,
+        changes.address ?? null,
+        changes.latitude ?? null,
+        changes.longitude ?? null,
+        changes.timezone ?? null,
+      ],
+    );
+    return { outcome: 'changed', version: version + 1 };
   },
 
   /** Ends every session of the venue's staff. */

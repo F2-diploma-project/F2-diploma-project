@@ -7,10 +7,13 @@ import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { StaffRecord, usersRepository } from '../users/users.repository';
 import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
-import { CreateVenueRequest, NewAdminRequest } from './platform.dto';
+import { CreateVenueRequest, NewAdminRequest, UpdateVenueRequest } from './platform.dto';
 import { ApiKeyInfo, apiKeysRepository, CreatedApiKey, MAX_ACTIVE_KEYS } from './api-keys.repository';
 import { insertVenueAdmin, VenueNotFoundError } from './platform-setup';
-import { PlatformVenueRecord, platformVenuesRepository } from './venues.repository';
+import { PlatformVenueRecord, platformVenuesRepository, VenueChanges } from './venues.repository';
+
+/** Fields the B2C feed shows with every lot: changing one of them must reach incremental clients. */
+const FEED_FIELDS: (keyof VenueChanges)[] = ['name', 'address', 'latitude', 'longitude'];
 
 export interface VenueDetail {
   venue: PlatformVenueRecord;
@@ -60,6 +63,31 @@ export class PlatformService {
     }
     this.securityEvent('platform.venue_created', operator, { venue_id: created.venueId, admin_id: created.adminId });
     return this.getVenue(created.venueId);
+  }
+
+  /**
+   * Changes the venue if it is still at the version the operator saw. A change of what the B2C feed shows
+   * (name, address, location) touches the published lots so clients with `updated_since` get them again.
+   */
+  async updateVenue(operator: OperatorUser, venueId: string, request: UpdateVenueRequest): Promise<VenueDetail> {
+    const changes: VenueChanges = {};
+    for (const field of ['name', 'address', 'latitude', 'longitude', 'timezone'] as const) {
+      if (request[field] !== undefined) Object.assign(changes, { [field]: request[field] });
+    }
+    const changed = Object.keys(changes) as (keyof VenueChanges)[];
+    if (changed.length === 0) throw ApiError.validation([{ field: 'body', issue: 'must change at least one field' }]);
+
+    const result = await withTransaction(this.pool, async (client) => {
+      const outcome = await platformVenuesRepository.update(client, venueId, request.version, changes);
+      if (outcome !== 'missing' && outcome.outcome === 'changed' && changed.some((field) => FEED_FIELDS.includes(field))) {
+        await platformVenuesRepository.touchPublishedLots(client, venueId);
+      }
+      return outcome;
+    });
+    if (result === 'missing') throw ApiError.notFound();
+    if (result.outcome === 'conflict') throw ApiError.versionConflict(request.version, result.version, 'Venue');
+    this.securityEvent('platform.venue_updated', operator, { venue_id: venueId, fields: changed.join(',') });
+    return this.getVenue(venueId);
   }
 
   /**
