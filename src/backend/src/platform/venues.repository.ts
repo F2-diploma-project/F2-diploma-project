@@ -23,6 +23,8 @@ export interface PlatformVenueRecord {
   /** Published lots still open for pickup: a number only, the operator never reads the lots. */
   activeLotCount: number;
   version: number;
+  /** Storage key of the cleaned photo; null when the venue has none. */
+  photoKey: string | null;
   createdAt: Date;
 }
 
@@ -37,10 +39,11 @@ interface PlatformVenueRow {
   active_staff_count: number;
   active_lot_count: number;
   version: number;
+  photo_key: string | null;
   created_at: Date;
 }
 
-const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.version, v.created_at,
+const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.version, v.photo_key, v.created_at,
          (SELECT count(*)::int FROM users u WHERE u.venue_id = v.id AND u.is_active) AS active_staff_count,
          (SELECT count(*)::int FROM lots l
            WHERE l.venue_id = v.id AND l.status = 'active' AND l.pickup_to > now()) AS active_lot_count
@@ -58,6 +61,7 @@ function toRecord(row: PlatformVenueRow): PlatformVenueRecord {
     activeStaffCount: row.active_staff_count,
     activeLotCount: row.active_lot_count,
     version: row.version,
+    photoKey: row.photo_key,
     createdAt: row.created_at,
   };
 }
@@ -125,6 +129,17 @@ export const platformVenuesRepository = {
       ],
     );
     return { outcome: 'changed', version: version + 1 };
+  },
+
+  /** Locks the venue row and returns its current photo key; 'missing' when there is no such venue. */
+  async lockPhoto(db: Queryable, venueId: string): Promise<{ photoKey: string | null } | 'missing'> {
+    const result = await db.query<{ photo_key: string | null }>('SELECT photo_key FROM venues WHERE id = $1 FOR UPDATE', [venueId]);
+    const row = result.rows[0];
+    return row ? { photoKey: row.photo_key } : 'missing';
+  },
+
+  async setPhoto(db: Queryable, venueId: string, photoKey: string): Promise<void> {
+    await db.query('UPDATE venues SET photo_key = $2, updated_at = now() WHERE id = $1', [venueId, photoKey]);
   },
 
   /** Ends every session of the venue's staff. */

@@ -17,9 +17,13 @@ ALTER TABLE venues ADD COLUMN suspended_at timestamptz NULL;
 -- Optimistic locking of the operator's venue edits (decision of 2026-12-18).
 ALTER TABLE venues ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK (version >= 1);
 
+-- Optional venue photo (decision of 2026-12-18): the storage key of a cleaned JPEG, built from UUIDs only.
+ALTER TABLE venues ADD COLUMN photo_key varchar(200) NULL;
+
 -- Down Migration
 
 -- Fails while operator accounts exist, on purpose. PostgreSQL cannot drop an enum value, so 'operator' stays.
+ALTER TABLE venues DROP COLUMN photo_key;
 ALTER TABLE venues DROP COLUMN version;
 ALTER TABLE venues DROP COLUMN suspended_at;
 ALTER TABLE users DROP CONSTRAINT users_operator_has_no_venue_ck;

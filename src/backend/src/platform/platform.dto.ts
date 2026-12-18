@@ -119,7 +119,18 @@ export interface PlatformVenueResponse {
   active_staff_count: number;
   active_lot_count: number;
   version: number;
+  photo_url: string | null;
   created_at: string;
+}
+
+/**
+ * Where the operator's app loads the photo from (with the access token). The file part of the key changes with
+ * every upload, so it doubles as a cache buster.
+ */
+export function venuePhotoUrl(venue: PlatformVenueRecord): string | null {
+  if (!venue.photoKey) return null;
+  const file = venue.photoKey.slice(venue.photoKey.lastIndexOf('/') + 1).replace(/\.jpg$/, '');
+  return `/v1/platform/venues/${venue.id}/photo?v=${file}`;
 }
 
 export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVenueResponse {
@@ -134,6 +145,7 @@ export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVen
     active_staff_count: venue.activeStaffCount,
     active_lot_count: venue.activeLotCount,
     version: venue.version,
+    photo_url: venuePhotoUrl(venue),
     created_at: venue.createdAt.toISOString(),
   };
 }

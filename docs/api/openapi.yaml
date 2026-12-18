@@ -1515,6 +1515,96 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/platform/venues/{venueId}/photo:
+    put:
+      tags: [Platform]
+      operationId: setPlatformVenuePhoto
+      summary: Фото закладу
+      description: 'Роль: `operator`. Необовʼязкове фото закладу (JPEG або PNG, до 10 МБ). Зберігається лише очищена копія: не більше 1024 px, JPEG, без EXIF (координат, автора). Попереднє фото видаляється. Подія `platform.venue_photo_set`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Заклад з новим `photo_url`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          description: Файл не є фото JPEG чи PNG (`INVALID_IMAGE`) або некоректний id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Фото більше за 10 МБ (`IMAGE_TOO_LARGE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Сховище фото тимчасово недоступне.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags: [Platform]
+      operationId: getPlatformVenuePhoto
+      summary: Файл фото закладу
+      description: 'Роль: `operator`. Застосунок оператора завантажує фото за `photo_url` з токеном доступу.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+        - name: v
+          in: query
+          required: false
+          description: Мітка версії фото з `photo_url` (для кешу); сервер її не перевіряє.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Фото (JPEG).
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/platform/venues/{venueId}/suspend:
     post:
       tags: [Platform]
@@ -2518,7 +2608,7 @@ components:
 
     PlatformVenue:
       type: object
-      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, version, created_at]
+      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, version, photo_url, created_at]
       properties:
         id:
           type: string
@@ -2553,6 +2643,9 @@ components:
           type: integer
           minimum: 1
           description: Версія для оптимістичного блокування змін закладу.
+        photo_url:
+          type: [string, 'null']
+          description: Шлях до фото закладу (`GET`, з токеном оператора); `null` — фото немає, застосунок показує іконку.
         created_at:
           type: string
           format: date-time

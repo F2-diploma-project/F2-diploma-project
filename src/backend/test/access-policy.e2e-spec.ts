@@ -103,6 +103,8 @@ describe('Access policy (deny by default)', () => {
       'POST /v1/platform/venues',
       'GET /v1/platform/venues/:venueId',
       'PATCH /v1/platform/venues/:venueId',
+      'PUT /v1/platform/venues/:venueId/photo',
+      'GET /v1/platform/venues/:venueId/photo',
       'POST /v1/platform/venues/:venueId/suspend',
       'POST /v1/platform/venues/:venueId/resume',
       'POST /v1/platform/venues/:venueId/admins',
@@ -114,7 +116,7 @@ describe('Access policy (deny by default)', () => {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['operator'] });
     }
     const platformRoutes = [...byRoute.keys()].filter((route) => route.includes(' /v1/platform/'));
-    expect(platformRoutes).toHaveLength(11);
+    expect(platformRoutes).toHaveLength(13);
     for (const route of ['GET /v1/lots/feed', 'GET /v1/lots/:lotId']) {
       expect({ route, apiKey: byRoute.get(route)?.apiKey }).toEqual({ route, apiKey: true });
     }

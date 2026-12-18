@@ -1,7 +1,24 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { OperatorUser } from '../auth/access-policy';
 import { CurrentOperator, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
+import { MAX_IMAGE_BYTES, UploadErrorInterceptor } from '../recognition/venue-recognition.controller';
 import { StaffResponse, toStaffResponse } from '../staff/staff.dto';
 import {
   ApiKeyResponse,
@@ -58,6 +75,25 @@ export class PlatformController {
     @Body() request: UpdateVenueRequest,
   ): Promise<PlatformVenueDetailResponse> {
     return toDetail(await this.platform.updateVenue(operator, venueId, request));
+  }
+
+  @Put('venues/:venueId/photo')
+  @UseInterceptors(
+    UploadErrorInterceptor,
+    FileInterceptor('image', { limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 2 } }),
+  )
+  async setVenuePhoto(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('venueId', uuidParam('venueId')) venueId: string,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+  ): Promise<PlatformVenueDetailResponse> {
+    return toDetail(await this.platform.setVenuePhoto(operator, venueId, file?.buffer));
+  }
+
+  @Get('venues/:venueId/photo')
+  @Header('Cache-Control', 'private, max-age=86400')
+  async getVenuePhoto(@Param('venueId', uuidParam('venueId')) venueId: string): Promise<StreamableFile> {
+    return new StreamableFile(await this.platform.getVenuePhoto(venueId), { type: 'image/jpeg' });
   }
 
   @Post('venues/:venueId/suspend')

@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool } from 'pg';
 import type { OperatorUser } from '../auth/access-policy';
 import { PasswordHasher } from '../auth/password-hasher';
 import { ApiError } from '../common/api-error';
+import { describeError } from '../common/describe-error';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { StaffRecord, usersRepository } from '../users/users.repository';
@@ -10,6 +12,21 @@ import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
 import { CreateVenueRequest, NewAdminRequest, UpdateVenueRequest } from './platform.dto';
 import { ApiKeyInfo, apiKeysRepository, CreatedApiKey, MAX_ACTIVE_KEYS } from './api-keys.repository';
 import { insertVenueAdmin, VenueNotFoundError } from './platform-setup';
+import { detectImageType } from '../recognition/image-signature';
+import type { ImageStoragePort } from '../recognition/image-storage.port';
+import { IMAGE_STORAGE } from '../recognition/recognition.tokens';
+import { ImageSanitizer } from '../recognition-worker/image-sanitizer';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Storage key of a venue photo, from two UUIDs only. Not under `venues/`: that prefix holds shop-window
+ * photos that the bucket deletes after a day.
+ */
+function venuePhotoKey(venueId: string, fileId: string): string {
+  if (!UUID.test(venueId) || !UUID.test(fileId)) throw new Error('Photo key parts must be UUIDs');
+  return `venue-photos/${venueId.toLowerCase()}/${fileId.toLowerCase()}.jpg`;
+}
 import { PlatformVenueRecord, platformVenuesRepository, VenueChanges } from './venues.repository';
 
 /** Fields the B2C feed shows with every lot: changing one of them must reach incremental clients. */
@@ -25,9 +42,12 @@ export interface VenueDetail {
 export class PlatformService {
   private readonly logger = new Logger('Security');
 
+  private readonly sanitizer = new ImageSanitizer();
+
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly hasher: PasswordHasher,
+    @Inject(IMAGE_STORAGE) private readonly storage: ImageStoragePort,
   ) {}
 
   listVenues(): Promise<PlatformVenueRecord[]> {
@@ -88,6 +108,56 @@ export class PlatformService {
     if (result.outcome === 'conflict') throw ApiError.versionConflict(request.version, result.version, 'Venue');
     this.securityEvent('platform.venue_updated', operator, { venue_id: venueId, fields: changed.join(',') });
     return this.getVenue(venueId);
+  }
+
+  /**
+   * Sets or replaces the venue photo. Only JPEG and PNG are taken, and only a re-encoded copy is kept:
+   * at most 1024 px, JPEG, without EXIF (no location or owner data). The old file is removed afterwards.
+   */
+  async setVenuePhoto(operator: OperatorUser, venueId: string, photo: Buffer | undefined): Promise<VenueDetail> {
+    if (!(await platformVenuesRepository.find(this.pool, venueId))) throw ApiError.notFound();
+    if (!photo || detectImageType(photo) === null) throw ApiError.invalidImage();
+    const cleaned = await this.sanitizer.sanitize(photo);
+    if (!cleaned) throw ApiError.invalidImage();
+
+    const key = venuePhotoKey(venueId, randomUUID());
+    try {
+      await this.storage.put(key, cleaned, 'image/jpeg');
+    } catch (error) {
+      this.logger.error(JSON.stringify({ event: 'platform.venue_photo_storage_failed', venue_id: venueId, error: describeError(error) }));
+      throw ApiError.serviceUnavailable();
+    }
+    const previous = await withTransaction(this.pool, async (client) => {
+      const locked = await platformVenuesRepository.lockPhoto(client, venueId);
+      if (locked === 'missing') return locked;
+      await platformVenuesRepository.setPhoto(client, venueId, key);
+      return locked.photoKey;
+    });
+    if (previous === 'missing') {
+      await this.removePhotoFile(key);
+      throw ApiError.notFound();
+    }
+    if (previous) await this.removePhotoFile(previous);
+    this.securityEvent('platform.venue_photo_set', operator, { venue_id: venueId });
+    return this.getVenue(venueId);
+  }
+
+  /** The stored photo; 404 when the venue has none. */
+  async getVenuePhoto(venueId: string): Promise<Buffer> {
+    const venue = await platformVenuesRepository.find(this.pool, venueId);
+    if (!venue?.photoKey) throw ApiError.notFound();
+    const bytes = await this.storage.get(venue.photoKey);
+    if (!bytes) throw ApiError.notFound();
+    return bytes;
+  }
+
+  /** An old or orphaned photo file; a failure only leaves a file behind, so it is logged, not thrown. */
+  private async removePhotoFile(key: string): Promise<void> {
+    try {
+      await this.storage.delete(key);
+    } catch (error) {
+      this.logger.error(JSON.stringify({ event: 'platform.venue_photo_cleanup_failed', key, error: describeError(error) }));
+    }
   }
 
   /**
