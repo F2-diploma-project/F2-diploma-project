@@ -1,6 +1,7 @@
 import { IsInt, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { IsDateTimeWithZone, PRICE_MAX, QUANTITY_MAX } from '../lots/lots.dto';
 import type { LotResponse } from '../lots/lots.dto';
+import type { VenueOrderRecord } from './orders.repository';
 
 /** `OrderConfirmationRequest` of contracts/b2c-contract.yaml. */
 export class OrderConfirmationRequest {
@@ -48,4 +49,46 @@ export interface OrderQr {
   pickup_from: string;
   pickup_to: string;
   venue: LotResponse['venue'];
+}
+
+/** `VenueOrder` of docs/api/openapi.yaml: an order for the staff list and details — never the code or the token. */
+export interface VenueOrder {
+  order_id: string;
+  lot_name: string;
+  photo_url: string | null;
+  quantity: number;
+  unit_price_minor: number;
+  total_minor: number;
+  currency: string;
+  pickup_from: string;
+  pickup_to: string;
+  purchased_at: string;
+  status: 'awaiting_pickup' | 'picked_up';
+  redeemed_at: string | null;
+  today: boolean;
+  expired: boolean;
+}
+
+export interface VenueOrderList {
+  orders: VenueOrder[];
+}
+
+export function toVenueOrder(order: VenueOrderRecord): VenueOrder {
+  return {
+    order_id: order.orderId,
+    lot_name: order.lotName,
+    // Lots have no photo yet (as in the redemption preview), so the nullable field is null.
+    photo_url: null,
+    quantity: order.quantity,
+    unit_price_minor: order.unitPriceMinor,
+    total_minor: order.unitPriceMinor * order.quantity,
+    currency: order.currency,
+    pickup_from: order.pickupFrom.toISOString(),
+    pickup_to: order.pickupTo.toISOString(),
+    purchased_at: order.purchasedAt.toISOString(),
+    status: order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+    redeemed_at: order.redeemedAt?.toISOString() ?? null,
+    today: order.today,
+    expired: order.expired,
+  };
 }

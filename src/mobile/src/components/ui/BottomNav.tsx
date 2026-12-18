@@ -7,7 +7,13 @@ export interface NavItem {
   key: string;
   label: string;
   icon: IconName;
+  /** Лічильник на пункті (Material 3 Badge); 0 чи відсутній — не показується, понад 99 — «99+». */
+  badge?: number;
+  /** Доступна назва лічильника, напр. «чекають видачі» → «Видача, чекають видачі: 3». */
+  badgeLabel?: string;
 }
+
+const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
 
 /**
  * Відступ навігації від низу екрана — 24, як у дизайн-системі (рішення Марії, 2026-12-07).
@@ -56,12 +62,22 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
             <Pressable
               key={item.key}
               accessibilityRole="tab"
-              accessibilityLabel={item.label}
+              accessibilityLabel={item.badge ? `${item.label}, ${item.badgeLabel ?? 'нових'}: ${item.badge}` : item.label}
               accessibilityState={{ selected: on }}
               onPress={() => onPress(item.key)}
               style={[styles.item, { minHeight: t.size.touchMin, paddingVertical: t.space.sm, borderRadius: t.radius.full, backgroundColor: on ? c.primaryContainer : 'transparent' }]}
             >
-              <Icon name={item.icon} color={fg} />
+              <View>
+                <Icon name={item.icon} color={fg} />
+                {item.badge ? (
+                  <View
+                    testID={`nav-badge-${item.key}`}
+                    style={[styles.badge, { minWidth: t.size.badge, height: t.size.badge, borderRadius: t.radius.full, paddingHorizontal: t.size.badgePadX, backgroundColor: c.error }]}
+                  >
+                    <Text style={[t.type.labelSmall, { color: c.onError, lineHeight: t.size.badge }]}>{badgeText(item.badge)}</Text>
+                  </View>
+                ) : null}
+              </View>
               <Text numberOfLines={1} style={[t.type.labelSmall, { color: fg }]}>{item.label}</Text>
             </Pressable>
           );
@@ -74,6 +90,8 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
 }
 
 const styles = StyleSheet.create({
+  // Лічильник накладається на правий верхній кут іконки, як у Material 3.
+  badge: { position: 'absolute', top: -space.xs, left: space.md, alignItems: 'center', justifyContent: 'center' },
   // Відступи 12 з боків (space.md).
   wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
   bar: { flexDirection: 'row' },
