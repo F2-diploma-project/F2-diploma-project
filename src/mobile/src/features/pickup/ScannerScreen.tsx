@@ -55,6 +55,9 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
   const devButton = (color?: string) =>
     __DEV__ && devToken ? <AppButton variant="text" size="medium" color={color} label="Тестовий QR (розробка)" onPress={() => handle(devToken)} /> : null;
 
+  const pendingLabel = pending && pending.count > 0 ? `Очікують видачі · ${pending.count}` : 'Очікують видачі';
+  const pendingA11y = pending && pending.count > 0 ? `Очікують видачі: ${pending.count}` : 'Очікують видачі';
+
   if (!permission?.granted) {
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
@@ -68,6 +71,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
               <>
                 <AppButton label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />
                 {manualButton('outlined')}
+                {pending ? <AppButton variant="text" icon="shopping_bag" label={pendingLabel} accessibilityLabel={pendingA11y} onPress={pending.onOpen} /> : null}
                 {devButton()}
               </>
             }
@@ -122,11 +126,11 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
           <Pressable
             onPress={pending.onOpen}
             accessibilityRole="button"
-            accessibilityLabel={pending.count > 0 ? `Очікують видачі: ${pending.count}` : 'Очікують видачі'}
+            accessibilityLabel={pendingA11y}
             style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs, minHeight: t.size.touchMin }]}
           >
             <Icon name="shopping_bag" color={c.primary} size={t.size.iconTag} />
-            <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>{pending.count > 0 ? `Очікують видачі · ${pending.count}` : 'Очікують видачі'}</Text>
+            <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>{pendingLabel}</Text>
             <Icon name="chevron_right" color={c.cameraBg} size={t.size.iconTag} />
           </Pressable>
         ) : null}

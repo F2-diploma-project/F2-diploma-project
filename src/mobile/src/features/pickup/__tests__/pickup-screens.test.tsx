@@ -78,6 +78,20 @@ describe('Сканер видачі', () => {
   });
 });
 
+describe('Видача без камери', () => {
+  afterEach(() => {
+    mockPermission.granted = true;
+  });
+
+  it('без доступу до камери список «Очікують видачі» теж відкривається', async () => {
+    mockPermission.granted = false;
+    const onOpen = jest.fn();
+    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} pending={{ count: 2, onOpen }} />);
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Очікують видачі: 2' }));
+    expect(onOpen).toHaveBeenCalled();
+  });
+});
+
 describe('Код вручну', () => {
   it('приводить код до вигляду K7Q-4M2 і сам шукає після 6 символів', async () => {
     const onSubmit = jest.fn();
