@@ -134,7 +134,10 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
       ) : null}
       <ConfirmDialog
         visible={Boolean(confirm)}
-        title="Вимкнути касира?"
+        title="Вимкнути обліковий запис?"
+        emphasis={confirm?.display_name}
+        icon="block"
+        destructive
         text={confirm ? `${confirm.display_name} не зможе увійти в застосунок, доки ви знову не ввімкнете обліковий запис. Історія видач збережеться.` : ''}
         confirmLabel="Вимкнути"
         onConfirm={() => confirm && setActive(confirm, false)}

@@ -2,6 +2,13 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-18
+
+### Redesign confirmation dialogs — 18:54 UTC
+
+**Summary:** Confirmation windows (leaving without saving, turning off an account, anonymising a cashier) now share one clear design with an icon and full-width buttons.
+**Details:** All confirmation windows follow the approved Figma design: white card, an icon plate on top (red for risky actions), centred title and short text with the person's name or count highlighted, a filled main button and an outlined Cancel button. Wording was cleaned up: "Вимкнути обліковий запис?", "Вийти без збереження", "Лишитися". Display-only change.
+
 ## 2026-12-15
 
 ### Add Snap & Sell with the server — 13:12 UTC

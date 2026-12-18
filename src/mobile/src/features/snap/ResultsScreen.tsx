@@ -236,9 +236,11 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
         visible={confirmExit}
         title="Вийти з результатів?"
         text={`Ще ${pending.length} ${plural(pending.length, ['позиція не перевірена', 'позиції не перевірені', 'позицій не перевірено'])}. ${pending.length === 1 ? 'Вона зникне' : 'Вони зникнуть'} зі списку.`}
+        emphasis={`${pending.length} ${plural(pending.length, ['позиція', 'позиції', 'позицій'])}`}
+        icon="logout"
         confirmLabel="Вийти"
         destructive
-        cancelLabel="Лишитись"
+        cancelLabel="Лишитися"
         onConfirm={() => { setConfirmExit(false); onClose(); }}
         onCancel={() => setConfirmExit(false)}
       />
