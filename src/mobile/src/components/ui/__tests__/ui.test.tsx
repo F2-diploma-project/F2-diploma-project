@@ -134,23 +134,18 @@ describe('Banner, EmptyState, Toast', () => {
 });
 
 describe('ConfirmDialog', () => {
-  it('дві кнопки з обведенням на всю ширину, одна під одною', async () => {
+  it('небезпечна дія: червона заповнена кнопка й червона плашка іконки', async () => {
     const onConfirm = jest.fn();
     const onCancel = jest.fn();
     const user = userEvent.setup();
-    await wrap(<ConfirmDialog visible title="Знеособити касира?" text="Скасувати це не можна." confirmLabel="Знеособити" destructive onConfirm={onConfirm} onCancel={onCancel} />);
+    await wrap(<ConfirmDialog visible title="Знеособити касира?" text="Скасувати це не можна." icon="person_off" confirmLabel="Знеособити" destructive onConfirm={onConfirm} onCancel={onCancel} />);
     expect(screen.getByText('Знеособити касира?')).toBeOnTheScreen();
-    const actions = screen.getByTestId('confirm-dialog-actions');
-    expect(actions).toHaveStyle({ flexDirection: 'column', alignItems: 'stretch' });
-    const confirm = screen.getByRole('button', { name: 'Знеособити' });
-    const cancel = screen.getByRole('button', { name: 'Скасувати' });
-    const frame = (id: string) => screen.getByTestId(`confirm-dialog-${id}-container`);
-    for (const id of ['confirm', 'cancel']) expect(frame(id)).toHaveStyle({ borderWidth: 1 });
-    expect(frame('confirm')).toHaveStyle({ borderColor: colors.light.error });
-    expect(frame('cancel')).toHaveStyle({ borderColor: colors.light.outline });
-    await user.press(confirm);
+    expect(screen.getByTestId('confirm-dialog-icon')).toHaveStyle({ backgroundColor: colors.light.errorContainer });
+    expect(screen.getByTestId('confirm-dialog-confirm-container')).toHaveStyle({ backgroundColor: colors.light.error });
+    expect(screen.getByTestId('confirm-dialog-cancel-container')).toHaveStyle({ borderWidth: 1, borderColor: colors.light.outline });
+    await user.press(screen.getByRole('button', { name: 'Знеособити' }));
     expect(onConfirm).toHaveBeenCalled();
-    await user.press(cancel);
+    await user.press(screen.getByRole('button', { name: 'Скасувати' }));
     expect(onCancel).toHaveBeenCalled();
   });
 });

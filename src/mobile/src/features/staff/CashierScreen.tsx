@@ -96,6 +96,8 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
         testID="anonymize-dialog"
         visible={confirm}
         title="Знеособити касира?"
+        emphasis={staff?.display_name}
+        icon="person_off"
         text={staff ? `${staff.display_name} стане «Знеособлений працівник», логін і пароль буде стерто. Скасувати це не можна.` : ''}
         confirmLabel="Знеособити"
         destructive
