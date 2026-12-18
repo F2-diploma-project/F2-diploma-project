@@ -312,6 +312,22 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       if (!order) throw new OrdersError('NOT_FOUND');
       return venueOrder(order);
     },
+    async simulateNew() {
+      const base = orders[orders.length % Object.keys(FIXTURE_ORDERS).length];
+      const n = orders.length + 1;
+      orders.push({
+        ...base,
+        order_id: `order-${n}`,
+        confirmation_code: `SIM${String(n).padStart(3, '0')}`,
+        token: `sim-token-${n}`,
+        quantity: 1,
+        total_minor: base.unit_price_minor,
+        pickup_from: minutesFromNow(30),
+        pickup_to: minutesFromNow(120),
+        status: 'awaiting_pickup',
+        redeemed_at: null,
+      });
+    },
   };
 
   const people: Record<string, { name: string; role: Me['staff']['role'] }> = {

@@ -53,4 +53,14 @@ describe('заглушка: список замовлень', () => {
     const first = list[0];
     expect(await b.orders.get(first.order_id)).toMatchObject({ order_id: first.order_id });
   });
+
+  it('режим розробки: імітоване нове замовлення з’являється в списку з новим id', async () => {
+    const b = createMockBackend({ delayMs: 0 });
+    const before = await b.orders.list();
+    await b.orders.simulateNew?.();
+    const after = await b.orders.list();
+    expect(after).toHaveLength(before.length + 1);
+    expect(newOrders(before, after)).toHaveLength(1);
+    expect(newOrders(before, after)[0]).toMatchObject({ status: 'awaiting_pickup', today: true, expired: false });
+  });
 });
