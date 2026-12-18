@@ -2,6 +2,13 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-18
+
+### Notify staff about new orders — 18:12 UTC
+
+**Summary:** Cashiers and admins now see a card and hear a sound when a buyer books a lot, without refreshing the app.
+**Details:** While the app is open, it checks for new orders every 15 seconds. A new order shows a light card with a sound, and the «Видача» tab shows how many orders await pickup. A separate «Очікують видачі» screen lists today's orders, nearest pickup first, and expired ones are marked «Вікно минуло». The order screen never shows the pickup code. The «Нові замовлення» switch turns off the card and the sound.
+
 ## 2026-12-15
 
 ### Add Snap & Sell with the server — 13:12 UTC
