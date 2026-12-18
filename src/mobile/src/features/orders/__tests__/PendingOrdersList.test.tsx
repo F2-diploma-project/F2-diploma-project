@@ -32,9 +32,10 @@ describe('Очікують видачі', () => {
 
   it('порожньо — пояснення; до першої відповіді — завантаження, а не «порожньо»', async () => {
     const view = await wrap(<PendingOrdersList orders={[]} loaded onOpen={jest.fn()} bottomInset={0} />);
-    expect(screen.getByText(/Замовлень на сьогодні поки немає/)).toBeOnTheScreen();
+    expect(screen.getByText('Замовлень поки немає')).toBeOnTheScreen();
+    expect(screen.getByText('Нові замовлення з’являться тут самі — оновлювати екран не треба.')).toBeOnTheScreen();
     await view.rerender(<ThemeProvider><PendingOrdersList orders={[]} loaded={false} onOpen={jest.fn()} bottomInset={0} /></ThemeProvider>);
     expect(screen.getByLabelText('Завантажуємо замовлення')).toBeOnTheScreen();
-    expect(screen.queryByText(/Замовлень на сьогодні поки немає/)).toBeNull();
+    expect(screen.queryByText('Замовлень поки немає')).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/icons/Icon';
+import { EmptyState } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import type { VenueOrder } from '../../data/orders';
 import { size, useTheme } from '../../theme';
@@ -57,10 +58,12 @@ export function PendingOrdersList({ orders, loaded, onOpen, bottomInset }: Props
       data={orders}
       keyExtractor={(o) => o.order_id}
       style={{ backgroundColor: c.screen }}
-      contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: t.space.sm, paddingBottom: bottomInset, gap: t.space.sm }}
+      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: t.space.lg, paddingTop: t.space.sm, paddingBottom: bottomInset, gap: t.space.sm }}
       ListEmptyComponent={
         loaded ? (
-          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Замовлень на сьогодні поки немає. Нові з’являться тут самі — оновлювати екран не треба.</Text>
+          <View style={styles.empty}>
+            <EmptyState icon="shopping_bag" title="Замовлень поки немає" text="Нові замовлення з’являться тут самі — оновлювати екран не треба." />
+          </View>
         ) : (
           <ActivityIndicator color={c.primary} accessibilityLabel="Завантажуємо замовлення" />
         )
@@ -71,6 +74,7 @@ export function PendingOrdersList({ orders, loaded, onOpen, bottomInset }: Props
 }
 
 const styles = StyleSheet.create({
+  empty: { flex: 1, justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
