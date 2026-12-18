@@ -127,7 +127,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
             onPress={pending.onOpen}
             accessibilityRole="button"
             accessibilityLabel={pendingA11y}
-            style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs, minHeight: t.size.touchMin }]}
+            style={[styles.tag, styles.pendingChip, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.size.tagGap, minHeight: t.size.touchMin }]}
           >
             <Icon name="shopping_bag" color={c.primary} size={t.size.iconTag} />
             <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>{pendingLabel}</Text>
@@ -150,6 +150,8 @@ const styles = StyleSheet.create({
   round: { alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
+  // Кнопка «Очікують видачі · N» (макет «26», відступи Марії 2026-12-18).
+  pendingChip: { paddingLeft: 22, paddingRight: 16 },
   frame: { width: 260, height: 260 },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderWidth: 0 },
   tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },

@@ -35,7 +35,7 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
         {order.expired ? (
           <View testID="order-expired" style={[styles.pill, { backgroundColor: c.errorContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
             <Icon name="error" color={c.onErrorContainer} size={14} />
-            <Text style={[t.type.labelMedium, { color: c.onErrorContainer }]}>{sub}</Text>
+            <Text style={[t.type.bodyMedium, { color: c.onErrorContainer }]}>{sub}</Text>
           </View>
         ) : (
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{sub}</Text>
@@ -79,5 +79,6 @@ const styles = StyleSheet.create({
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, alignItems: 'flex-start' },
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
+  // Мітка за макетом «27» (відступи Марії 2026-12-18): 8 / 10, текст body/medium.
+  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 8, paddingRight: 10 },
 });

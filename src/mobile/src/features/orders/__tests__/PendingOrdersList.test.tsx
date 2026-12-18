@@ -27,6 +27,7 @@ describe('Очікують видачі', () => {
   it('прострочене — позначка «Вікно минуло» з іконкою, не лише колір', async () => {
     await wrap(<PendingOrdersList orders={[order('a', { expired: true })]} loaded onOpen={jest.fn()} bottomInset={0} />);
     expect(screen.getByTestId('order-expired')).toHaveTextContent(/^Вікно минуло о /);
+    expect(screen.getByTestId('order-expired')).toHaveStyle({ paddingLeft: 8, paddingRight: 10 });
     expect(screen.getByTestId('icon-error', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 

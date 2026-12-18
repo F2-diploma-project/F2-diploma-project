@@ -94,7 +94,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
             {/* Мітка — точні розміри мітки «Лишився останній» з LotCard; відрізняється лише колір. */}
             <View testID="order-status" accessibilityLabel={`Статус: ${status.label}`} style={[styles.pill, { backgroundColor: look.bg, borderRadius: t.radius.full, gap: t.space.xs }]}>
               <Icon name={status.icon} color={look.fg} size={14} />
-              <Text style={[t.type.labelMedium, { color: look.fg }]}>{status.label}</Text>
+              <Text style={[t.type.bodyMedium, { color: look.fg }]}>{status.label}</Text>
             </View>
             <View style={styles.flex} />
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>
@@ -138,7 +138,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
+  // Мітка за макетом «27» (відступи Марії 2026-12-18): 8 / 10, текст body/medium.
+  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 8, paddingRight: 10 },
   thumb: { width: size.thumbSm, height: size.thumbSm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed' },

@@ -62,6 +62,7 @@ describe('Сканер видачі', () => {
   it('кнопка «Очікують видачі · N» на камері відкриває список', async () => {
     const onOpen = jest.fn();
     await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} pending={{ count: 3, onOpen }} />);
+    expect(screen.getByRole('button', { name: 'Очікують видачі: 3' })).toHaveStyle({ paddingLeft: 22, paddingRight: 16, gap: 6 });
     await userEvent.setup().press(screen.getByRole('button', { name: 'Очікують видачі: 3' }));
     expect(onOpen).toHaveBeenCalled();
   });
