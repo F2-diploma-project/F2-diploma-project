@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, EmptyState, TopBar } from '../../components/ui';
+import { AppButton, Banner, EmptyState, Tag, TopBar, type TagTone } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { OrdersError, type OrdersService, type VenueOrder } from '../../data/orders';
 import { size, space, useTheme } from '../../theme';
@@ -18,10 +18,10 @@ interface Props {
 }
 
 /** Статус — колір + іконка + текст (не лише колір). */
-export function orderStatus(order: VenueOrder): { label: string; icon: IconName; tone: 'ok' | 'late' | 'done' } {
-  if (order.status === 'picked_up') return { label: 'Видано', icon: 'check_circle', tone: 'done' };
-  if (order.expired) return { label: 'Вікно минуло', icon: 'error', tone: 'late' };
-  return { label: 'Очікує видачі', icon: 'schedule', tone: 'ok' };
+export function orderStatus(order: VenueOrder): { label: string; icon: IconName; tone: TagTone } {
+  if (order.status === 'picked_up') return { label: 'Видано', icon: 'check_circle', tone: 'neutral' };
+  if (order.expired) return { label: 'Вікно минуло', icon: 'error', tone: 'error' };
+  return { label: 'Очікує видачі', icon: 'schedule', tone: 'info' };
 }
 
 /**
@@ -78,11 +78,6 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
   } else {
     const { order } = load;
     const status = orderStatus(order);
-    const look = {
-      ok: { bg: c.primaryContainer, fg: c.onPrimaryContainer },
-      late: { bg: c.errorContainer, fg: c.onErrorContainer },
-      done: { bg: c.surfaceVariant, fg: c.onSurfaceVariant },
-    }[status.tone];
     const window = `${formatTime(order.pickup_from)} до ${formatTime(order.pickup_to)}`;
     const deadline = order.today ? `Забрати сьогодні з ${window}` : `Забрати з ${window}`;
     showActions = order.status === 'awaiting_pickup';
@@ -91,11 +86,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
         {showActions ? <Banner kind="info" icon="info" text="Попросіть у покупця QR-код або код. Без нього замовлення не видати." /> : null}
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
           <View style={styles.row}>
-            {/* Мітка — точні розміри мітки «Лишився останній» з LotCard; відрізняється лише колір. */}
-            <View testID="order-status" accessibilityLabel={`Статус: ${status.label}`} style={[styles.pill, { backgroundColor: look.bg, borderRadius: t.radius.full, gap: t.space.xs }]}>
-              <Icon name={status.icon} color={look.fg} size={14} />
-              <Text style={[t.type.bodyMedium, { color: look.fg }]}>{status.label}</Text>
-            </View>
+            <Tag testID="order-status" accessibilityLabel={`Статус: ${status.label}`} icon={status.icon} label={status.label} tone={status.tone} />
             <View style={styles.flex} />
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>
           </View>
@@ -138,8 +129,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center' },
-  // Мітка за макетом «27» (відступи Марії 2026-12-18): 8 / 10, текст body/medium.
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 8, paddingRight: 10 },
   thumb: { width: size.thumbSm, height: size.thumbSm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed' },

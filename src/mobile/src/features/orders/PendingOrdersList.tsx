@@ -1,9 +1,9 @@
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/icons/Icon';
-import { EmptyState } from '../../components/ui';
+import { EmptyState, Tag } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import type { VenueOrder } from '../../data/orders';
-import { size, useTheme } from '../../theme';
+import { opacity, size, useTheme } from '../../theme';
 
 interface Props {
   orders: VenueOrder[];
@@ -25,7 +25,7 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[name, price, sub].join(', ')}
-      style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}
     >
       <View style={[styles.thumb, { borderRadius: t.radius.thumb, backgroundColor: c.surfaceVariant }]}>
         {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.outline} />}
@@ -33,10 +33,7 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
       <View style={[styles.text, { gap: t.space.xs }]}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{name}</Text>
         {order.expired ? (
-          <View testID="order-expired" style={[styles.pill, { backgroundColor: c.errorContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
-            <Icon name="error" color={c.onErrorContainer} size={14} />
-            <Text style={[t.type.bodyMedium, { color: c.onErrorContainer }]}>{sub}</Text>
-          </View>
+          <Tag testID="order-expired" icon="error" label={sub} tone="error" />
         ) : (
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{sub}</Text>
         )}
@@ -79,6 +76,4 @@ const styles = StyleSheet.create({
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, alignItems: 'flex-start' },
-  // Мітка за макетом «27» (відступи Марії 2026-12-18): 8 / 10, текст body/medium.
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 8, paddingRight: 10 },
 });
