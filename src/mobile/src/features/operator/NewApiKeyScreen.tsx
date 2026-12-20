@@ -57,7 +57,7 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
         <TopBar title="Ключ створено" onClose={onDone} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, gap: t.space.lg }}>
           <Banner kind="ok" icon="check_circle" text="Скопіюйте ключ зараз і передайте розробникам застосунку покупців. Більше його не буде видно." />
-          <TextField label={`Ключ · ${created.name}`} background="surface" value={created.key} editable={false} selectTextOnFocus autoCorrect={false} />
+          <TextField label={`Ключ · ${created.name}`} background="surface" value={created.key} editable={false} selectTextOnFocus autoCorrect={false} multiline />
         </ScrollView>
         {toast ? (
           <View pointerEvents="none" style={{ paddingHorizontal: t.space.lg }}>

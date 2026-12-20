@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { venueCounts, type PlatformService, type PlatformVenue, type VenueStatus } from '../../data/platform';
+import { lotsLine, venueCounts, type PlatformService, type PlatformVenue, type VenueStatus } from '../../data/platform';
 import { shadow, useTheme } from '../../theme';
 
 export const STATUS_LABEL: Record<VenueStatus, string> = { active: 'Активний', suspended: 'Призупинено' };
@@ -84,7 +84,7 @@ export function VenueCard({ venue, service, onPress, action }: { venue: Platform
         <View style={[styles.flex, { gap: 2 }]}>
           <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={1}>{venue.name}</Text>
           <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]} numberOfLines={1}>{venue.address}</Text>
-          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]} numberOfLines={1}>{venueCounts(venue)}</Text>
+          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]} numberOfLines={1}>{action ? (venue.status === 'suspended' ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)) : venueCounts(venue)}</Text>
           {action ? null : (
             <View style={{ marginTop: t.space.xs }}>
               <VenueStatusLabel status={venue.status} />

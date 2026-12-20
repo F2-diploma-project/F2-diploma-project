@@ -53,7 +53,7 @@ describe('Заклади', () => {
     const user = userEvent.setup();
     await wrap(<VenuesScreen service={service()} onAdd={jest.fn()} onOpen={onOpen} />);
     await user.press(await screen.findByRole('button', { name: 'Кав’ярня «Зерно», Активний' }));
-    expect(screen.getByText('2 працівники · 2 активні лоти')).toBeOnTheScreen();
+    expect(screen.getByText('2 активні лоти')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Відкрити' }));
     expect(onOpen).toHaveBeenCalledWith('venue-zerno');
   });

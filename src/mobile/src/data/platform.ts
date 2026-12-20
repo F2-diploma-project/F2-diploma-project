@@ -137,6 +137,12 @@ export function lotsLabel(n: number): string {
   return n === 0 ? 'активних лотів немає' : `${n} ${plural(n, ['активний лот', 'активні лоти', 'активних лотів'])}`;
 }
 
+/** Те саме окремим рядком — з великої літери («Активних лотів немає»). */
+export function lotsLine(n: number): string {
+  const text = lotsLabel(n);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Другий рядок картки закладу: працівники й лоти (лоти призупиненого закладу приховано). */
 export function venueCounts(v: Pick<PlatformVenue, 'active_staff_count' | 'active_lot_count' | 'status'>): string {
   const n = v.active_staff_count;

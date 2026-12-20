@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconButton } from 'react-native-paper';
-import { size, useTheme } from '../../theme';
+import { size, space, useTheme } from '../../theme';
 import { Icon, type IconName } from '../icons/Icon';
 
 /**
@@ -39,5 +39,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 64 },
   icon: { alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1 },
-  action: { margin: 0, width: size.touchMin, height: size.touchMin },
+  // Кругла кнопка видима повністю, тож від краю екрана — 16, як поля екрана (8 тут + 8 у шапці).
+  action: { margin: 0, marginRight: space.sm, width: size.touchMin, height: size.touchMin },
 });

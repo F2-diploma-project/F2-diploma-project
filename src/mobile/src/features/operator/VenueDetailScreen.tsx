@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, Banner, ConfirmDialog, EmptyState, TopBar } from '../../components/ui';
-import { lotsLabel, timezoneLabel, type PlatformService, type PlatformVenueDetail } from '../../data/platform';
+import { lotsLine, timezoneLabel, type PlatformService, type PlatformVenueDetail } from '../../data/platform';
 import { useTheme } from '../../theme';
 import { SettingsDivider, SettingsRow } from '../profile/SettingsRow';
 import { StaffCard } from '../staff/StaffCard';
@@ -85,7 +85,7 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
             <VenuePhoto source={photo} size={t.size.thumbLg} suspended={suspended} />
             <View style={[styles.flex, { gap: 2 }]}>
               <Text style={[t.type.titleSmall, { color: c.onSurface }]}>{venue.name}</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{suspended ? 'Лоти приховано від покупців' : lotsLabel(venue.active_lot_count)}</Text>
+              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{suspended ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)}</Text>
               <View style={{ marginTop: t.space.xs }}>
                 <VenueStatusLabel status={venue.status} />
               </View>

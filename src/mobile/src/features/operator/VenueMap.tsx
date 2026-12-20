@@ -61,7 +61,8 @@ export function VenueMap({ venues = [], selectedId, onSelect, point, onPick, tes
             coordinate={{ latitude: v.latitude, longitude: v.longitude }}
             onPress={() => onSelect?.(v.id)}
             accessibilityLabel={`${v.name}, ${STATUS_LABEL[v.status]}`}
-            tracksViewChanges={false}
+            // Вибрана точка більша — маркер має перемалюватись.
+            tracksViewChanges
           >
             <VenuePhoto source={v.photo} size={v.id === selectedId ? 52 : 44} round suspended={v.status === 'suspended'} />
           </Marker>
