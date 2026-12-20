@@ -37,7 +37,14 @@
           "photosPermission": "Доступ до фото потрібен, щоб вибрати знімок вітрини з галереї."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "scheme": "f2b2b"
   }

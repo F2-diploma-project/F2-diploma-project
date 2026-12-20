@@ -59,6 +59,14 @@ describe('Сканер видачі', () => {
     expect(screen.queryByTestId('camera')).toBeNull();
   });
 
+  it('кнопка «Очікують видачі · N» на камері відкриває список', async () => {
+    const onOpen = jest.fn();
+    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} pending={{ count: 3, onOpen }} />);
+    expect(screen.getByRole('button', { name: 'Очікують видачі: 3' })).toHaveStyle({ paddingLeft: 22, paddingRight: 16, gap: 6 });
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Очікують видачі: 3' }));
+    expect(onOpen).toHaveBeenCalled();
+  });
+
   it('без доступу до камери — пояснення й «Ввести код вручну»', async () => {
     mockPermission.granted = false;
     const onManual = jest.fn();
@@ -68,6 +76,20 @@ describe('Сканер видачі', () => {
     expect(screen.queryByTestId('camera')).toBeNull();
     await user.press(screen.getByRole('button', { name: 'Ввести код вручну' }));
     expect(onManual).toHaveBeenCalled();
+  });
+});
+
+describe('Видача без камери', () => {
+  afterEach(() => {
+    mockPermission.granted = true;
+  });
+
+  it('без доступу до камери список «Очікують видачі» теж відкривається', async () => {
+    mockPermission.granted = false;
+    const onOpen = jest.fn();
+    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} pending={{ count: 2, onOpen }} />);
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Очікують видачі: 2' }));
+    expect(onOpen).toHaveBeenCalled();
   });
 });
 

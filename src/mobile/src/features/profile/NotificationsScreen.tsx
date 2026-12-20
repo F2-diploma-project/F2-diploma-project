@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Toggle, TopBar } from '../../components/ui';
+import { AppButton, Toggle, TopBar } from '../../components/ui';
 import { DEFAULT_NOTIFICATIONS, loadNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '../../data/settings';
 import { useTheme } from '../../theme';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
@@ -12,8 +12,11 @@ const ROWS: { key: keyof NotificationPrefs; title: string; subtitle: string; ico
   { key: 'importErrors', title: 'Помилки імпорту з каси', subtitle: 'Коли залишки з каси не вдалося завантажити', icon: 'point_of_sale', adminOnly: true },
 ];
 
-/** Налаштування сповіщень (лише вибір; самі пуш-сповіщення з'являться разом із бекендом). Адміністратор бачить ще помилки імпорту з каси. */
-export function NotificationsScreen({ onBack, admin = false }: { onBack: () => void; admin?: boolean }) {
+/**
+ * Налаштування сповіщень. «Нові замовлення» вмикає картку й звук, поки застосунок відкритий (опитування раз на 15 с).
+ * Адміністратор бачить ще помилки імпорту з каси. `onSimulateOrder` — лише режим розробки із заглушкою.
+ */
+export function NotificationsScreen({ onBack, admin = false, onSimulateOrder }: { onBack: () => void; admin?: boolean; onSimulateOrder?: () => void }) {
   const t = useTheme();
   const c = t.colors;
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATIONS);
@@ -52,6 +55,7 @@ export function NotificationsScreen({ onBack, admin = false }: { onBack: () => v
         <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>
           Сповіщення приходять лише на цей телефон. Вимкнути їх повністю можна в налаштуваннях телефона.
         </Text>
+        {__DEV__ && onSimulateOrder ? <AppButton variant="text" size="medium" label="Імітувати нове замовлення (розробка)" onPress={onSimulateOrder} /> : null}
       </ScrollView>
     </SafeAreaView>
   );
