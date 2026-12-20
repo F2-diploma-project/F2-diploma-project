@@ -2,6 +2,7 @@ import { LotError, type LotsService, type StaffLot, type VenueLotStatus } from '
 import type { BundleSuggestion, PickedImage, RecognitionItem, RecognitionJob, RecognitionService } from './recognition';
 import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
+import { OrdersError, type OrdersService, type VenueOrder } from './orders';
 import { MenuError, type Category, type MenuItem, type MenuService, type PosService, type PosStatus } from './menu';
 import { addDays, isoDate, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
@@ -279,6 +280,56 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
+  /** Замовлення для персоналу: та сама вибірка, що й у сервера (`GET /v1/venue/orders`), без коду й токена. */
+  const venueOrder = (o: OrderPreview & { token: string }): VenueOrder => ({
+    order_id: o.order_id,
+    lot_name: o.lot_name,
+    photo: o.photo,
+    quantity: o.quantity,
+    unit_price_minor: o.unit_price_minor,
+    total_minor: o.total_minor,
+    currency: o.currency,
+    pickup_from: o.pickup_from,
+    pickup_to: o.pickup_to,
+    purchased_at: o.pickup_from,
+    status: o.status,
+    redeemed_at: o.redeemed_at,
+    today: true,
+    expired: new Date(o.pickup_to).getTime() <= Date.now(),
+  });
+  const ordersWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new OrdersError('NETWORK')) : resolve()), delayMs));
+  const ordersService: OrdersService = {
+    async list() {
+      await ordersWait();
+      return orders
+        .filter((o) => o.status === 'awaiting_pickup')
+        .map(venueOrder)
+        .sort((a, b) => Number(a.expired) - Number(b.expired) || a.pickup_from.localeCompare(b.pickup_from));
+    },
+    async get(orderId) {
+      await ordersWait();
+      const order = orders.find((o) => o.order_id === orderId);
+      if (!order) throw new OrdersError('NOT_FOUND');
+      return venueOrder(order);
+    },
+    async simulateNew() {
+      const base = orders[orders.length % Object.keys(FIXTURE_ORDERS).length];
+      const n = orders.length + 1;
+      orders.push({
+        ...base,
+        order_id: `order-${n}`,
+        confirmation_code: `SIM${String(n).padStart(3, '0')}`,
+        token: `sim-token-${n}`,
+        quantity: 1,
+        total_minor: base.unit_price_minor,
+        pickup_from: minutesFromNow(30),
+        pickup_to: minutesFromNow(120),
+        status: 'awaiting_pickup',
+        redeemed_at: null,
+      });
+    },
+  };
+
   const people: Record<string, { name: string; role: Me['staff']['role'] }> = {
     'cashier.olena': { name: 'Олена Коваль', role: 'cashier' },
     'admin.maria': { name: 'Марія Гнатюк', role: 'admin' },
@@ -429,7 +480,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
-  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, profile: profileService, menu: menuService, pos: posService, analytics: analyticsService };
+  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, orders: ordersService, profile: profileService, menu: menuService, pos: posService, analytics: analyticsService };
 }
 
 /** Один екземпляр на весь застосунок (поки немає API). */

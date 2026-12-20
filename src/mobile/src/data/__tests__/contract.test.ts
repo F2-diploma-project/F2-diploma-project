@@ -117,6 +117,15 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(extraKeys(redemption, 'Redemption')).toEqual([]);
   });
 
+  it('замовлення для персоналу (VenueOrder) — та сама форма, без коду й токена', async () => {
+    const orders = backend().orders;
+    const [first] = await orders.list();
+    const { photo, ...rest } = first;
+    const apiOrder = { ...rest, photo_url: photoToUrl(photo) };
+    expect(mismatches(apiOrder, schemaOf('VenueOrder'))).toEqual([]);
+    expect(extraKeys(apiOrder, 'VenueOrder')).toEqual([]);
+  });
+
   it('персонал: тестові облікові записи й новий касир мають форму Staff', async () => {
     for (const s of FIXTURE_STAFF) {
       expect(mismatches(s, schemaOf('Staff'))).toEqual([]);

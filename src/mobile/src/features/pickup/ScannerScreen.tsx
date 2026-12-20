@@ -20,10 +20,12 @@ interface Props {
   onManual: () => void;
   /** Лише режим розробки: тестовий QR для перевірки без камери (веб-перегляд, симулятор). */
   devToken?: string;
+  /** Кнопка «Очікують видачі · N» на камері: відкриває окремий екран зі списком (рішення Марії, 2026-12-15). */
+  pending?: { count: number; onOpen: () => void };
 }
 
 /** Вкладка «Видача»: сканер QR-коду замовлення або перехід до введення коду вручну. */
-export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) {
+export function ScannerScreen({ active, onScanned, onManual, devToken, pending }: Props) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
@@ -53,6 +55,9 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
   const devButton = (color?: string) =>
     __DEV__ && devToken ? <AppButton variant="text" size="medium" color={color} label="Тестовий QR (розробка)" onPress={() => handle(devToken)} /> : null;
 
+  const pendingLabel = pending && pending.count > 0 ? `Очікують видачі · ${pending.count}` : 'Очікують видачі';
+  const pendingA11y = pending && pending.count > 0 ? `Очікують видачі: ${pending.count}` : 'Очікують видачі';
+
   if (!permission?.granted) {
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
@@ -66,6 +71,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
               <>
                 <AppButton label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />
                 {manualButton('outlined')}
+                {pending ? <AppButton variant="text" icon="shopping_bag" label={pendingLabel} accessibilityLabel={pendingA11y} onPress={pending.onOpen} /> : null}
                 {devButton()}
               </>
             }
@@ -116,6 +122,18 @@ export function ScannerScreen({ active, onScanned, onManual, devToken }: Props) 
             <Text style={[t.type.bodyMedium, styles.flex, { color: c.onErrorContainer }]}>{hint}</Text>
           </View>
         ) : null}
+        {pending ? (
+          <Pressable
+            onPress={pending.onOpen}
+            accessibilityRole="button"
+            accessibilityLabel={pendingA11y}
+            style={[styles.tag, styles.pendingChip, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.size.tagGap, minHeight: t.size.touchMin }]}
+          >
+            <Icon name="shopping_bag" color={c.primary} size={t.size.iconTag} />
+            <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>{pendingLabel}</Text>
+            <Icon name="chevron_right" color={c.cameraBg} size={t.size.iconTag} />
+          </Pressable>
+        ) : null}
         {devButton(c.cameraOnBg)}
       </View>
 
@@ -132,6 +150,8 @@ const styles = StyleSheet.create({
   round: { alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
+  // Кнопка «Очікують видачі · N» (макет «26», відступи Марії 2026-12-18).
+  pendingChip: { paddingLeft: 22, paddingRight: 16 },
   frame: { width: 260, height: 260 },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderWidth: 0 },
   tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },

@@ -2,6 +2,7 @@ import { Tabs, usePathname, useRouter } from 'expo-router';
 import { BottomNav, CameraFab, type NavItem } from '../../../components/ui';
 import { BottomNavFabAbove } from '../../../components/ui/BottomNav';
 import { useAuth, type StaffRole } from '../../../data/auth';
+import { useOrders } from '../../../features/orders/OrdersProvider';
 
 const LOTS: NavItem = { key: 'lots', label: 'Лоти', icon: 'sell' };
 const PICKUP: NavItem = { key: 'pickup', label: 'Видача', icon: 'qr_code_scanner' };
@@ -15,7 +16,9 @@ const ITEMS: Record<StaffRole, NavItem[]> = {
 function StaffTabBar({ role }: { role: StaffRole }) {
   const pathname = usePathname();
   const router = useRouter();
-  const items = ITEMS[role];
+  const { pendingCount } = useOrders();
+  // Цифра на «Видачі» — скільки замовлень на сьогодні чекає видачі (рішення Марії, 2026-12-15).
+  const items = ITEMS[role].map((i) => (i.key === PICKUP.key ? { ...i, badge: pendingCount, badgeLabel: 'чекають видачі' } : i));
   const active = items.find((i) => pathname.startsWith(`/${i.key}`))?.key ?? 'lots';
   return (
     <BottomNav

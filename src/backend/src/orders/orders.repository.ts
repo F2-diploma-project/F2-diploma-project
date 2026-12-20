@@ -50,6 +50,64 @@ function toRecord(row: OrderRow): OrderRecord {
   };
 }
 
+/** An order as the venue's staff sees it: no confirmation code, no token. */
+export interface VenueOrderRecord {
+  orderId: string;
+  lotName: string;
+  quantity: number;
+  unitPriceMinor: number;
+  currency: string;
+  pickupFrom: Date;
+  pickupTo: Date;
+  purchasedAt: Date;
+  status: OrderStatus;
+  redeemedAt: Date | null;
+  today: boolean;
+  expired: boolean;
+}
+
+interface VenueOrderRow {
+  order_id: string;
+  lot_name: string;
+  quantity: number;
+  unit_price_minor: number;
+  currency: string;
+  pickup_from: Date;
+  pickup_to: Date;
+  purchased_at: Date;
+  status: OrderStatus;
+  used_at: Date | null;
+  today: boolean;
+  expired: boolean;
+}
+
+// "Today" is the venue's own day (venues.timezone): the window overlaps it when it starts before the next local midnight.
+const VENUE_ORDER_SELECT = `SELECT o.order_id, l.name AS lot_name, o.quantity, o.unit_price_minor, o.currency,
+         l.pickup_from, l.pickup_to, o.purchased_at, o.status, q.used_at,
+         l.pickup_from < (date_trunc('day', now() AT TIME ZONE v.timezone) + interval '1 day') AT TIME ZONE v.timezone AS today,
+         l.pickup_to <= now() AS expired
+  FROM orders o
+  JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
+  JOIN venues v ON v.id = o.venue_id
+  LEFT JOIN qr_tokens q ON q.order_id = o.order_id`;
+
+function toVenueOrder(row: VenueOrderRow): VenueOrderRecord {
+  return {
+    orderId: row.order_id,
+    lotName: row.lot_name,
+    quantity: row.quantity,
+    unitPriceMinor: row.unit_price_minor,
+    currency: row.currency,
+    pickupFrom: row.pickup_from,
+    pickupTo: row.pickup_to,
+    purchasedAt: row.purchased_at,
+    status: row.status,
+    redeemedAt: row.used_at,
+    today: row.today,
+    expired: row.expired,
+  };
+}
+
 /** SQL of the `orders` module (the only writer of orders and the creator of qr_tokens rows). */
 export const ordersRepository = {
   async find(db: Db, orderId: string): Promise<OrderRecord | null> {
@@ -91,5 +149,29 @@ export const ordersRepository = {
       code,
     ]);
     return result.rowCount !== 0;
+  },
+
+  /**
+   * The venue's orders awaiting pickup whose window has not ended before the start of the venue's day
+   * (staff list "Очікують видачі" and new-order polling). Ordered: open windows by pickup_from, then expired.
+   * No confirmation code and no token are selected: the list never carries a redemption secret.
+   */
+  async listAwaitingForVenue(db: Db, venueId: string, limit: number): Promise<VenueOrderRecord[]> {
+    const result = await db.query<VenueOrderRow>(
+      `${VENUE_ORDER_SELECT}
+       WHERE o.venue_id = $1 AND o.status = 'confirmed'
+         AND l.pickup_to >= date_trunc('day', now() AT TIME ZONE v.timezone) AT TIME ZONE v.timezone
+       ORDER BY (l.pickup_to <= now()), l.pickup_from, o.purchased_at, o.order_id
+       LIMIT $2`,
+      [venueId, limit],
+    );
+    return result.rows.map(toVenueOrder);
+  },
+
+  /** One order of the venue in any status (order details); another venue's order reads as missing. */
+  async findForVenue(db: Db, venueId: string, orderId: string): Promise<VenueOrderRecord | null> {
+    const result = await db.query<VenueOrderRow>(`${VENUE_ORDER_SELECT} WHERE o.venue_id = $1 AND o.order_id = $2`, [venueId, orderId]);
+    const row = result.rows[0];
+    return row ? toVenueOrder(row) : null;
   },
 };
