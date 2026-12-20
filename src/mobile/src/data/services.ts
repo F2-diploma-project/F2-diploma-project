@@ -10,9 +10,12 @@ import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
 import { createApiLotsService, createApiMenuService, createApiPickupService, createApiStaffService } from './api/data';
 import { createApiRecognitionService } from './api/recognition';
+import { createApiPlatformService } from './api/platform';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
+import { createMockPlatformService } from './mockPlatform';
+import type { PlatformService } from './platform';
 import type { MenuService, PosService } from './menu';
 import { backend } from './mockStore';
 import type { PickupService } from './pickup';
@@ -41,10 +44,11 @@ interface Services {
   staff: StaffService;
   menu: MenuService;
   recognition: RecognitionService;
+  platform: PlatformService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff, menu: backend.menu, recognition: backend.recognition };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, staff: backend.staff, menu: backend.menu, recognition: backend.recognition, platform: createMockPlatformService() };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -54,6 +58,7 @@ function build(): Services {
     staff: createApiStaffService(client),
     menu: createApiMenuService(client),
     recognition: createApiRecognitionService(client),
+    platform: createApiPlatformService(client),
   };
 }
 
@@ -65,6 +70,7 @@ export const pickupService = services.pickup;
 export const staffService = services.staff;
 export const menuService = services.menu;
 export const recognitionService = services.recognition;
+export const platformService = services.platform;
 /** Стан каси: на тестових даних — заглушка з Poster; з бекендом — «не підключено» (каси на сервері ще немає). */
 export function posServiceFor(source: DataSource): PosService {
   if (source.kind === 'mock') return backend.pos;

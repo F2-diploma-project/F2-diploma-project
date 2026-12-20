@@ -30,7 +30,7 @@ function parseSession(raw: string | null): StaffSession | null {
     const v: unknown = JSON.parse(raw);
     if (typeof v !== 'object' || v === null) return null;
     const { role, login } = v as Record<string, unknown>;
-    if ((role === 'admin' || role === 'cashier') && typeof login === 'string') return { role, login };
+    if ((role === 'admin' || role === 'cashier' || role === 'operator') && typeof login === 'string') return { role, login };
   } catch {
     // Пошкоджений запис — як гість.
   }
@@ -52,8 +52,11 @@ export function createApiAuthService(client: ApiClient, storage: KeyValueStorage
     async login(login, password) {
       try {
         await client.login(login, password);
-        const me = await client.get<MeResponse>('/v1/venue/me');
-        const session: StaffSession = { role: me.staff.role, login: me.staff.login };
+        // Оператор платформи не має закладу, тож `/v1/venue/me` для нього закритий.
+        const session: StaffSession =
+          (await client.role()) === 'operator'
+            ? { role: 'operator', login: login.trim() }
+            : await client.get<MeResponse>('/v1/venue/me').then((me) => ({ role: me.staff.role, login: me.staff.login }));
         await storage.setItem(SESSION_KEY, JSON.stringify(session));
         return session;
       } catch (e) {
