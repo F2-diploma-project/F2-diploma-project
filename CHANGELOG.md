@@ -2,6 +2,13 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-20
+
+### Stop incompatible server update suggestions — 08:22 UTC
+
+**Summary:** The update bot no longer proposes server updates that cannot work with the current setup.
+**Details:** The bot stops suggesting new major versions of TypeScript (the test tool does not support them yet) and of Node type definitions (the server runs on Node 24). Minor and patch updates still arrive weekly. No code change.
+
 ## 2026-12-18
 
 ### Redesign confirmation dialogs — 18:54 UTC
