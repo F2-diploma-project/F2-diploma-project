@@ -12,6 +12,7 @@ const MODE = { filled: 'contained', outlined: 'outlined', text: 'text', tonal: '
  * `size`: `large` — 56, головна дія екрана; `medium` — 48, дія в картці чи порожньому стані.
  * Підпис — label/large з бічними відступами 16, іконка 20, форма — пігулка, обведення Outlined — токен `outline`.
  * `color` — інший колір підпису й обведення (небезпечна дія — `error`, кнопка на темному тлі камери).
+ * `danger` — заповнена кнопка небезпечної дії: тло `error`, підпис `on-error`.
  */
 export function AppButton({
   label,
@@ -22,6 +23,7 @@ export function AppButton({
   loading = false,
   disabled = false,
   color,
+  danger = false,
   accessibilityLabel,
   testID,
   style,
@@ -34,6 +36,7 @@ export function AppButton({
   loading?: boolean;
   disabled?: boolean;
   color?: string;
+  danger?: boolean;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -51,7 +54,8 @@ export function AppButton({
       onPress={onPress}
       loading={loading}
       disabled={disabled}
-      textColor={color}
+      textColor={danger && variant === 'filled' ? c.onError : color}
+      buttonColor={danger && variant === 'filled' && !disabled ? c.error : undefined}
       accessibilityLabel={accessibilityLabel ?? label}
       icon={icon ? ({ color: fg }) => <Icon name={icon} color={fg} size={t.size.iconSm} /> : undefined}
       style={[{ borderRadius: t.radius.full }, outline, style]}

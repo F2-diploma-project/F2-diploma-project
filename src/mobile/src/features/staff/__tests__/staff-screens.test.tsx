@@ -40,7 +40,7 @@ describe('Персонал', () => {
     const spy = jest.spyOn(service, 'update');
     const sw = await screen.findByRole('switch', { name: 'Олена Коваль може входити' });
     await act(async () => { fireEvent(sw, 'valueChange', false); });
-    expect(screen.getByText('Вимкнути касира?')).toBeOnTheScreen();
+    expect(screen.getByText('Вимкнути обліковий запис?')).toBeOnTheScreen();
     expect(screen.getByText(/Олена Коваль не зможе увійти в застосунок/)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Вимкнути' }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith('staff-cashier.olena', { is_active: false }));
@@ -64,7 +64,7 @@ describe('Персонал', () => {
     const sw = await screen.findByRole('switch', { name: 'Ігор Савчук може входити' });
     await act(async () => { fireEvent(sw, 'valueChange', true); });
     await waitFor(() => expect(spy).toHaveBeenCalledWith('staff-cashier.ihor', { is_active: true }));
-    expect(screen.queryByText('Вимкнути касира?')).toBeNull();
+    expect(screen.queryByText('Вимкнути обліковий запис?')).toBeNull();
   });
 
   it('«Додати касира» і відкриття картки касира', async () => {

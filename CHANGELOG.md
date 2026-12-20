@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-18
 
+### Redesign confirmation dialogs — 18:54 UTC
+
+**Summary:** Confirmation windows (leaving without saving, turning off an account, anonymising a cashier) now share one clear design with an icon and full-width buttons.
+**Details:** All confirmation windows follow the approved Figma design: white card, an icon plate on top (red for risky actions), centred title and short text with the person's name or count highlighted, a filled main button and an outlined Cancel button. Wording was cleaned up: "Вимкнути обліковий запис?", "Вийти без збереження", "Лишитися". Display-only change.
+
 ### Notify staff about new orders — 18:12 UTC
 
 **Summary:** Cashiers and admins now see a card and hear a sound when a buyer books a lot, without refreshing the app.

@@ -112,7 +112,7 @@ describe('Нова чернетка (лот вручну)', () => {
     await user.press(screen.getByRole('button', { name: 'Закрити' }));
     expect(screen.getByText('Вийти без збереження?')).toBeOnTheScreen();
     expect(onBack).toHaveBeenCalledTimes(1);
-    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    await user.press(screen.getByRole('button', { name: 'Вийти без збереження' }));
     expect(onBack).toHaveBeenCalledTimes(2);
   });
 
@@ -231,12 +231,12 @@ describe('Чернетка лота — вихід', () => {
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     expect(screen.getByText('Вийти без збереження?')).toBeOnTheScreen();
     expect(onBack).not.toHaveBeenCalled();
-    await user.press(screen.getByRole('button', { name: 'Лишитись' }));
+    await user.press(screen.getByRole('button', { name: 'Лишитися' }));
     await waitFor(() => expect(screen.queryByText('Вийти без збереження?')).toBeNull());
     expect(screen.getByDisplayValue('Інша назва')).toBeOnTheScreen();
     expect(onBack).not.toHaveBeenCalled();
     await user.press(screen.getByRole('button', { name: 'Назад' }));
-    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    await user.press(screen.getByRole('button', { name: 'Вийти без збереження' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
