@@ -31,7 +31,8 @@ function StaffTabBar({ role }: { role: StaffRole }) {
 /** Вкладки персоналу з висячою нижньою навігацією; набір пунктів залежить від ролі. */
 export default function TabsLayout() {
   const { session } = useAuth();
-  const role = session?.role ?? 'cashier';
+  // Оператор сюди не потрапляє: його веде `(staff)/_layout` на «Заклади».
+  const role: StaffRole = session?.role === 'admin' ? 'admin' : 'cashier';
   return (
     <BottomNavFabAbove value={role === 'admin'}>
       <Tabs screenOptions={{ headerShown: false }} tabBar={() => <StaffTabBar role={role} />}>

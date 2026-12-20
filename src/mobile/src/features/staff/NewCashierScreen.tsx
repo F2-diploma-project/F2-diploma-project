@@ -7,8 +7,25 @@ import { AppButton, Banner, TextField, TopBar } from '../../components/ui';
 import { FORBIDDEN_TEXT, PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 
-/** «Новий касир» (Figma «17–18»): ім'я, логін і тимчасовий пароль (`POST /v1/venue/staff`). */
-export function NewCashierScreen({ service, onClose, onCreated }: { service: StaffService; onClose: () => void; onCreated: (staff: Staff) => void }) {
+/**
+ * «Новий касир» (Figma «17–18»): ім'я, логін і тимчасовий пароль (`POST /v1/venue/staff`).
+ * Та сама форма — «Новий адміністратор» оператора платформи (інші заголовок, пояснення й кнопка).
+ */
+export function NewCashierScreen({
+  service,
+  onClose,
+  onCreated,
+  title = 'Новий касир',
+  intro = 'Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно.',
+  submitLabel = 'Створити обліковий запис',
+}: {
+  service: Pick<StaffService, 'create'>;
+  onClose: () => void;
+  onCreated: (staff: Staff) => void;
+  title?: string;
+  intro?: string;
+  submitLabel?: string;
+}) {
   const t = useTheme();
   const c = t.colors;
   const [form, setForm] = useState<CreateCashierRequest>({ display_name: '', login: '', password: '' });
@@ -45,10 +62,10 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
-      <TopBar title="Новий касир" onClose={onClose} />
+      <TopBar title={title} onClose={onClose} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
-          <Banner kind="info" icon="info" text="Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно." />
+          <Banner kind="info" icon="info" text={intro} />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           <View testID="cashier-fields" style={{ gap: t.space.sm }}>
             <TextField {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" />
@@ -77,7 +94,7 @@ export function NewCashierScreen({ service, onClose, onCreated }: { service: Sta
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={{ padding: t.space.lg }}>
-        <AppButton label="Створити обліковий запис" onPress={submit} loading={busy} disabled={busy} />
+        <AppButton label={submitLabel} onPress={submit} loading={busy} disabled={busy} />
       </View>
     </SafeAreaView>
   );
