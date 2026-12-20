@@ -4,6 +4,7 @@
  */
 import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
+import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
 import { StaffError, type Staff, type StaffService } from '../staff';
 import { LotError, type AllergenCode, type LotsService, type StaffLot, type VenueLotStatus } from '../types';
 import { ApiRequestError, type ApiClient } from './client';
@@ -237,5 +238,24 @@ export function createApiMenuService(client: ApiClient): MenuService {
     get: (id) => menuCall(async () => toMenuItem(await client.get<ApiMenuItem>(itemPath(id)))),
     create: (input) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('POST', '/v1/venue/menu-items', input))),
     update: (id, patch) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('PATCH', itemPath(id), patch))),
+  };
+}
+
+type ApiVenueOrder = Omit<VenueOrder, 'photo'> & { photo_url: string | null };
+const fromApiOrder = ({ photo_url, ...rest }: ApiVenueOrder): VenueOrder => ({ ...rest, photo: photo_url });
+
+async function ordersCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw new OrdersError(e instanceof ApiRequestError && e.status === 404 ? 'NOT_FOUND' : 'NETWORK');
+  }
+}
+
+/** Замовлення для персоналу: список «Очікують видачі» (його ж опитуємо) і деталі — без коду й токена. */
+export function createApiOrdersService(client: ApiClient): OrdersService {
+  return {
+    list: () => ordersCall(async () => (await client.get<{ orders: ApiVenueOrder[] }>('/v1/venue/orders')).orders.map(fromApiOrder)),
+    get: (orderId) => ordersCall(async () => fromApiOrder(await client.get<ApiVenueOrder>(`/v1/venue/orders/${encodeURIComponent(orderId)}`))),
   };
 }

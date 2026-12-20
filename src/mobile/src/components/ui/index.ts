@@ -10,6 +10,7 @@ export { IconChip } from './IconChip';
 export { LotCard } from './LotCard';
 export { ScreenHeader } from './ScreenHeader';
 export { SegmentTabs, type SegmentItem } from './SegmentTabs';
+export { Tag, type TagTone } from './Tag';
 export { Toast } from './Toast';
 export { TextField } from './TextField';
 export { Toggle } from './Toggle';

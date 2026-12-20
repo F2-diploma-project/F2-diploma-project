@@ -1,8 +1,9 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDiscount, formatPrice, imageSource, isLowStock, lotSubtitle } from '../../data/format';
 import type { StaffLot } from '../../data/types';
-import { size, useTheme } from '../../theme';
+import { opacity, size, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
+import { Tag } from './Tag';
 
 /** Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma). */
 export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void }) {
@@ -22,7 +23,7 @@ export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void 
       accessible
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}
     >
       <View style={[styles.thumb, { borderRadius: t.radius.thumb, backgroundColor: c.surfaceVariant }]}>
         {lot.photo ? <Image source={imageSource(lot.photo)} style={styles.photo} /> : <Icon name="image" color={c.outline} />}
@@ -30,10 +31,7 @@ export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void 
       <View style={styles.text}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{lot.name}</Text>
         {low ? (
-          <View testID="low-stock" style={[styles.pill, { backgroundColor: c.errorContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
-            <Icon name="timer" color={c.onErrorContainer} size={14} />
-            <Text style={[t.type.labelMedium, { color: c.onErrorContainer }]}>{subtitle}</Text>
-          </View>
+          <Tag testID="low-stock" icon="timer" label={subtitle} tone="error" />
         ) : (
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{subtitle}</Text>
         )}
@@ -58,7 +56,6 @@ const styles = StyleSheet.create({
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, gap: 4, alignItems: 'flex-start' },
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
   price: { alignItems: 'flex-end' },
   row: { flexDirection: 'row', alignItems: 'center' },
   strike: { textDecorationLine: 'line-through' },

@@ -9,6 +9,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** Confirmation windows (leaving without saving, turning off an account, anonymising a cashier) now share one clear design with an icon and full-width buttons.
 **Details:** All confirmation windows follow the approved Figma design: white card, an icon plate on top (red for risky actions), centred title and short text with the person's name or count highlighted, a filled main button and an outlined Cancel button. Wording was cleaned up: "Вимкнути обліковий запис?", "Вийти без збереження", "Лишитися". Display-only change.
 
+### Notify staff about new orders — 18:12 UTC
+
+**Summary:** Cashiers and admins now see a card and hear a sound when a buyer books a lot, without refreshing the app.
+**Details:** While the app is open, it checks for new orders every 15 seconds. A new order shows a light card with a sound, and the «Видача» tab shows how many orders await pickup. A separate «Очікують видачі» screen lists today's orders, nearest pickup first, and expired ones are marked «Вікно минуло». The order screen never shows the pickup code. The «Нові замовлення» switch turns off the card and the sound.
+
 ## 2026-12-15
 
 ### Add Snap & Sell with the server — 13:12 UTC
