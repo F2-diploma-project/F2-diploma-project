@@ -6,6 +6,8 @@ import { AppButton, Banner, TextField, Toast, TopBar } from '../../components/ui
 import { PlatformError, validateKeyName, type CreatedApiKey, type PlatformService } from '../../data/platform';
 import { useTheme } from '../../theme';
 
+const CLIPBOARD_TTL_MS = 60_000;
+
 /**
  * «Новий ключ» → «Ключ створено» (Figma «09», «10»): ключ показується лише тут і один раз; «Скопіювати ключ» кладе його
  * в буфер обміну. Після «Завершити» ключа ніде не видно.
@@ -45,9 +47,22 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
     }
   };
 
+  const [copied, setCopied] = useState<string | null>(null);
+  // Ключ у буфері обміну бачать інші застосунки: за хвилину прибираємо його, якщо там досі він.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => {
+      void Clipboard.getStringAsync()
+        .then((now) => (now === copied ? Clipboard.setStringAsync('') : undefined))
+        .catch(() => undefined);
+    }, CLIPBOARD_TTL_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const copy = async () => {
     if (!created) return;
     await Clipboard.setStringAsync(created.key);
+    setCopied(created.key);
     setToast('Ключ скопійовано');
   };
 

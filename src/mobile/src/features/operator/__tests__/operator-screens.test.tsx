@@ -13,7 +13,7 @@ import { VenueDetailScreen } from '../VenueDetailScreen';
 import { VenuesScreen } from '../VenuesScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)), getStringAsync: jest.fn(() => Promise.resolve('')) }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })) }));
 jest.mock('expo-location', () => ({
   reverseGeocodeAsync: jest.fn(() => Promise.resolve([{ street: 'вул. Хрещатик', streetNumber: '22', city: 'Київ', timezone: 'Europe/Kyiv' }])),
