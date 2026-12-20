@@ -199,3 +199,187 @@ describe('Ключі', () => {
     expect(await screen.findByText('Уже діють два ключі. Відкличте один, щоб створити новий.')).toBeOnTheScreen();
   });
 });
+
+describe('Оператор: збої й додаткові дії', () => {
+  const picker = jest.requireMock<{ launchImageLibraryAsync: jest.Mock }>('expo-image-picker').launchImageLibraryAsync;
+  const location = jest.requireMock<{ geocodeAsync: jest.Mock }>('expo-location');
+
+  it('список: збій → повтор; перемикання на список і назад', async () => {
+    const svc = service();
+    const list = jest.spyOn(svc, 'listVenues').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    const user = userEvent.setup();
+    await wrap(<VenuesScreen service={svc} onAdd={jest.fn()} onOpen={jest.fn()} />);
+    await user.press(await screen.findByRole('button', { name: 'Спробувати ще раз' }));
+    await user.press(await screen.findByRole('tab', { name: 'Список' }));
+    await user.press(screen.getByRole('tab', { name: 'Мапа' }));
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('картка закладу: збій завантаження з повтором; збій призупинення; зміна й новий адміністратор', async () => {
+    const svc = service();
+    jest.spyOn(svc, 'getVenue').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    jest.spyOn(svc, 'setSuspended').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    const onEdit = jest.fn();
+    const onAddAdmin = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<VenueDetailScreen service={svc} venueId="venue-smak" onBack={jest.fn()} onEdit={onEdit} onAddAdmin={onAddAdmin} onResetPassword={jest.fn()} />);
+    await user.press(await screen.findByRole('button', { name: 'Спробувати ще раз' }));
+    expect(await screen.findByText('Лоти приховано від покупців')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Відновити заклад' }));
+    expect(screen.getByText('Відновити заклад?')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Відновити' }));
+    expect(await screen.findByText('Не вдалося відновити заклад. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Змінити заклад' }));
+    await user.press(screen.getByRole('button', { name: 'Додати адміністратора' }));
+    expect(onEdit).toHaveBeenCalled();
+    expect(onAddAdmin).toHaveBeenCalled();
+  });
+
+  it('призупинення можна скасувати; збій призупинення пояснюється', async () => {
+    const svc = service();
+    jest.spyOn(svc, 'setSuspended').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    const user = userEvent.setup();
+    await wrap(<VenueDetailScreen service={svc} venueId="venue-zhyto" onBack={jest.fn()} onEdit={jest.fn()} onAddAdmin={jest.fn()} onResetPassword={jest.fn()} />);
+    await user.press(await screen.findByRole('button', { name: 'Призупинити заклад' }));
+    await user.press(screen.getByRole('button', { name: 'Скасувати' }));
+    await user.press(screen.getByRole('button', { name: 'Призупинити заклад' }));
+    await user.press(screen.getByRole('button', { name: 'Призупинити' }));
+    expect(await screen.findByText('Не вдалося призупинити заклад. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+  });
+
+  it('новий заклад: фото з галереї зберігається після створення; збій звʼязку; назад на крок 1', async () => {
+    const svc = service();
+    const setPhoto = jest.spyOn(svc, 'setVenuePhoto');
+    jest.spyOn(svc, 'createVenue').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///venue.jpg', mimeType: 'image/png' }] });
+    const user = userEvent.setup();
+    await wrap(<NewVenueScreen service={svc} onClose={jest.fn()} onCreated={jest.fn()} />);
+    await user.press(screen.getByRole('button', { name: 'Додати фото' }));
+    expect(await screen.findByRole('button', { name: 'Змінити фото' })).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Назва закладу'), 'Колосок');
+    await act(async () => fireEvent.press(screen.getByTestId('venue-map')));
+    await waitFor(() => expect(screen.getByLabelText('Адреса')).toHaveDisplayValue('вул. Хрещатик, 22, Київ'));
+    await user.press(screen.getByRole('button', { name: 'Далі' }));
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(screen.getByText('Крок 1 з 2 · Заклад')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Далі' }));
+    await user.type(screen.getByLabelText("Ім'я"), 'Ганна');
+    await user.type(screen.getByLabelText('Логін'), 'admin.hanna');
+    await user.type(screen.getByLabelText('Тимчасовий пароль'), 'kolosok-secret-1');
+    await user.press(screen.getByRole('button', { name: 'Показати пароль' }));
+    await user.press(screen.getByRole('button', { name: 'Створити заклад' }));
+    expect(await screen.findByText('Не вдалося створити заклад. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Створити заклад' }));
+    await waitFor(() => expect(setPhoto).toHaveBeenCalledWith(expect.stringMatching(/^venue-new-/), { uri: 'file:///venue.jpg', mimeType: 'image/png' }));
+  });
+
+  it('введена адреса переносить точку', async () => {
+    location.geocodeAsync.mockResolvedValueOnce([{ latitude: 49.84, longitude: 24.03 }]);
+    const user = userEvent.setup();
+    await wrap(<NewVenueScreen service={service()} onClose={jest.fn()} onCreated={jest.fn()} />);
+    await user.type(screen.getByLabelText('Назва закладу'), 'Зерно');
+    await user.type(screen.getByLabelText('Адреса'), 'Львів');
+    fireEvent(screen.getByLabelText('Адреса'), 'endEditing');
+    await waitFor(() => expect(location.geocodeAsync).toHaveBeenCalledWith('Львів'));
+    await user.press(screen.getByRole('button', { name: 'Далі' }));
+    expect(await screen.findByText('Крок 2 з 2 · Перший адміністратор')).toBeOnTheScreen();
+  });
+
+  it('зміна закладу: пояс зі списку, фото, непідходяще фото, без змін — просто закрити', async () => {
+    const svc = service();
+    const update = jest.spyOn(svc, 'updateVenue');
+    const onSaved = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<EditVenueScreen service={svc} venueId="venue-zhyto" onClose={jest.fn()} onSaved={onSaved} />);
+    await user.press(await screen.findByRole('button', { name: 'Зберегти' }));
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(update).not.toHaveBeenCalled();
+
+    picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///new.jpg' }] });
+    jest.spyOn(svc, 'setVenuePhoto').mockRejectedValueOnce(new PlatformError('INVALID_IMAGE'));
+    await user.press(screen.getByRole('button', { name: 'Змінити фото' }));
+    expect(await screen.findByText('Це фото не підходить. Оберіть JPEG чи PNG до 10 МБ.')).toBeOnTheScreen();
+    picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///new.jpg' }] });
+    jest.spyOn(svc, 'setVenuePhoto').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    await user.press(screen.getByRole('button', { name: 'Змінити фото' }));
+    expect(await screen.findByText('Не вдалося зберегти фото. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///new.jpg' }] });
+    await user.press(screen.getByRole('button', { name: 'Змінити фото' }));
+    await waitFor(() => expect(screen.queryByText(/Не вдалося зберегти фото/)).toBeNull());
+
+    await user.press(screen.getByRole('button', { name: 'Часовий пояс: Київ (Europe/Kyiv)' }));
+    await user.press(await screen.findByText('Варшава'));
+    jest.spyOn(svc, 'updateVenue').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(update).toHaveBeenLastCalledWith('venue-zhyto', 1, { timezone: 'Europe/Warsaw' }));
+  });
+
+  it('зміна закладу: збій завантаження', async () => {
+    const svc = service();
+    jest.spyOn(svc, 'getVenue').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    await wrap(<EditVenueScreen service={svc} venueId="venue-zhyto" onClose={jest.fn()} onSaved={jest.fn()} />);
+    expect(await screen.findByText('Не вдалося завантажити заклад. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+  });
+
+  it('новий пароль: короткий пароль і збій звʼязку', async () => {
+    const svc = service();
+    jest.spyOn(svc, 'resetAdminPassword').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    const user = userEvent.setup();
+    await wrap(<AdminPasswordScreen service={svc} venueId="venue-zhyto" adminId="adm-maria" adminName="Марія Гнатюк" onClose={jest.fn()} onDone={jest.fn()} />);
+    await user.press(screen.getByRole('button', { name: 'Зберегти пароль' }));
+    expect(screen.getByText('Щонайменше 12 символів · зараз 0')).toBeOnTheScreen();
+    await user.press(screen.getAllByRole('button', { name: 'Показати пароль' })[0]!);
+    await user.type(screen.getByLabelText('Новий пароль'), 'zhyto-nove-2026');
+    await user.type(screen.getByLabelText('Повторіть пароль'), 'zhyto-nove-2026');
+    await user.press(screen.getByRole('button', { name: 'Зберегти пароль' }));
+    expect(await screen.findByText('Не вдалося змінити пароль. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+  });
+
+  it('ключі: збій завантаження з повтором, скасування й збій відкликання, «Новий ключ»', async () => {
+    const svc = service();
+    jest.spyOn(svc, 'listApiKeys').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    jest.spyOn(svc, 'revokeApiKey').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    const onAdd = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<ApiKeysScreen service={svc} onAdd={onAdd} />);
+    await user.press(await screen.findByRole('button', { name: 'Спробувати ще раз' }));
+    await user.press(await screen.findByRole('button', { name: 'Відкликати: Робочий сервер' }));
+    await user.press(screen.getByRole('button', { name: 'Скасувати' }));
+    await user.press(screen.getByRole('button', { name: 'Відкликати: Робочий сервер' }));
+    await user.press(screen.getByRole('button', { name: 'Відкликати' }));
+    expect(await screen.findByText('Не вдалося відкликати ключ. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Новий ключ' }));
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  it('новий ключ: порожня назва, збій звʼязку; «Завершити»; ключ зникає з буфера за хвилину', async () => {
+    jest.useFakeTimers();
+    const clipboard = jest.requireMock<{ setStringAsync: jest.Mock; getStringAsync: jest.Mock }>('expo-clipboard');
+    const svc = service();
+    jest.spyOn(svc, 'createApiKey').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    const onDone = jest.fn();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await wrap(<NewApiKeyScreen service={svc} onClose={jest.fn()} onDone={onDone} />);
+    await user.press(screen.getByRole('button', { name: 'Створити ключ' }));
+    expect(screen.getByText('Вкажіть назву')).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Назва'), 'Сервер');
+    await user.press(screen.getByRole('button', { name: 'Створити ключ' }));
+    expect(await screen.findByText('Не вдалося створити ключ. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Створити ключ' }));
+    await user.press(await screen.findByRole('button', { name: 'Скопіювати ключ' }));
+    const key = clipboard.setStringAsync.mock.calls.at(-1)?.[0] as string;
+    clipboard.getStringAsync.mockResolvedValueOnce(key);
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    await waitFor(() => expect(clipboard.setStringAsync).toHaveBeenLastCalledWith(''));
+    await act(async () => {
+      jest.advanceTimersByTime(4_000);
+    });
+    await user.press(screen.getByRole('button', { name: 'Завершити' }));
+    expect(onDone).toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+});
