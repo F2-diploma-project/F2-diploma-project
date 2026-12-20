@@ -1,25 +1,16 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, EmptyState, IconChip, ScreenHeader } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, EmptyState, IconChip, ScreenHeader, Tag } from '../../components/ui';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { createdLabel, type ApiKey, type PlatformService } from '../../data/platform';
 import { useTheme } from '../../theme';
 
 type Load = { state: 'loading' } | { state: 'ready'; list: ApiKey[] } | { state: 'error' };
 
-/** Мітка ключа: діє — `primary-container`; відкликано — нейтральна. Колір + іконка + текст. */
+/** Мітка ключа — спільна «Мітка» (`Tag`): діє — інформація; відкликано — нейтральна. */
 function KeyLabel({ revoked }: { revoked: boolean }) {
-  const t = useTheme();
-  const c = t.colors;
-  const fg = revoked ? c.onSurfaceVariant : c.onPrimaryContainer;
-  return (
-    <View style={[styles.pill, { backgroundColor: revoked ? c.surfaceVariant : c.primaryContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
-      <Icon name={revoked ? 'block' : 'check_circle'} color={fg} size={14} />
-      <Text style={[t.type.labelSmall, { color: fg }]}>{revoked ? 'Відкликано' : 'Активний'}</Text>
-    </View>
-  );
+  return revoked ? <Tag icon="block" label="Відкликано" tone="neutral" /> : <Tag icon="check_circle" label="Активний" tone="info" />;
 }
 
 /**
@@ -126,5 +117,4 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   footer: { position: 'absolute', left: 0, right: 0 },
-  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
 });

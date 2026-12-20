@@ -1,24 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { Icon, type IconName } from '../../components/icons/Icon';
+import { Tag } from '../../components/ui';
 import { lotsLine, venueCounts, type PlatformService, type PlatformVenue, type VenueStatus } from '../../data/platform';
 import { shadow, useTheme } from '../../theme';
 
 export const STATUS_LABEL: Record<VenueStatus, string> = { active: 'Активний', suspended: 'Призупинено' };
 const STATUS_ICON: Record<VenueStatus, IconName> = { active: 'check_circle', suspended: 'pause_circle' };
 
-/** Мітка стану закладу: колір + іконка + текст; призупинений — колір уваги (`tertiary-container`). */
+/** Мітка стану закладу — спільна «Мітка» (`Tag`): активний — інформація, призупинений — увага. */
 export function VenueStatusLabel({ status }: { status: VenueStatus }) {
-  const t = useTheme();
-  const c = t.colors;
-  const on = status === 'active';
-  const fg = on ? c.onPrimaryContainer : c.onTertiaryContainer;
-  return (
-    <View style={[styles.pill, { backgroundColor: on ? c.primaryContainer : c.tertiaryContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
-      <Icon name={STATUS_ICON[status]} color={fg} size={14} />
-      <Text style={[t.type.labelSmall, { color: fg }]}>{STATUS_LABEL[status]}</Text>
-    </View>
-  );
+  return <Tag icon={STATUS_ICON[status]} label={STATUS_LABEL[status]} tone={status === 'active' ? 'info' : 'warning'} />;
 }
 
 /** Звідки показати фото закладу (з ключем доступу); null — фото немає. */
@@ -107,7 +99,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
   ring: { borderWidth: 3 },
   top: { alignSelf: 'flex-start' },
   badge: { position: 'absolute', top: -6, width: 20, height: 20, borderRadius: 10, borderWidth: 2 },
