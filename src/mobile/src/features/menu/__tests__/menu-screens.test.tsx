@@ -171,9 +171,9 @@ describe('Позиція меню', () => {
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     expect(screen.getByText('Вийти без збереження?')).toBeOnTheScreen();
     expect(onBack).toHaveBeenCalledTimes(1);
-    await user.press(screen.getByRole('button', { name: 'Лишитись' }));
+    await user.press(screen.getByRole('button', { name: 'Лишитися' }));
     await user.press(screen.getByRole('button', { name: 'Назад' }));
-    await user.press(screen.getByRole('button', { name: 'Вийти' }));
+    await user.press(screen.getByRole('button', { name: 'Вийти без збереження' }));
     expect(onBack).toHaveBeenCalledTimes(2);
   });
 });

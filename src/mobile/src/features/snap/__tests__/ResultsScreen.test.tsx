@@ -169,7 +169,7 @@ describe('«Знайдено на фото» — вихід і помилка', 
     expect(screen.getByText('Вийти з результатів?')).toBeOnTheScreen();
     expect(screen.getByText('Ще 1 позиція не перевірена. Вона зникне зі списку.')).toBeOnTheScreen();
     expect(onClose).not.toHaveBeenCalled();
-    await user.press(screen.getByRole('button', { name: 'Лишитись' }));
+    await user.press(screen.getByRole('button', { name: 'Лишитися' }));
     await waitFor(() => expect(screen.queryByText('Вийти з результатів?')).toBeNull());
     await user.press(screen.getByRole('button', { name: 'Закрити' }));
     await user.press(screen.getByRole('button', { name: 'Вийти' }));
