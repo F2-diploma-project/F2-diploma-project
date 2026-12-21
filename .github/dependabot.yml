@@ -10,6 +10,12 @@ updates:
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # ts-jest supports only the current TypeScript major; Node types must match the runtime in .nvmrc (24).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /src/mobile
     schedule:
