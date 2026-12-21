@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
-import { AnalyticsSummary, SummaryQuery } from './analytics.dto';
+import { AnalyticsSummary, PeriodQuery, SalesTrend, SummaryQuery } from './analytics.dto';
 import { AnalyticsService } from './analytics.service';
 
 /** Venue analytics and the record of lots put on sale: admin only (role model, tema2 §1). */
@@ -13,5 +13,10 @@ export class AnalyticsController {
   @Get('summary')
   summary(@CurrentUser() user: AuthenticatedUser, @Query() query: SummaryQuery): Promise<AnalyticsSummary> {
     return this.analytics.summary(user.venueId, query.period);
+  }
+
+  @Get('sales-trend')
+  salesTrend(@CurrentUser() user: AuthenticatedUser, @Query() query: PeriodQuery): Promise<SalesTrend> {
+    return this.analytics.salesTrend(user.venueId, query.from, query.to);
   }
 }

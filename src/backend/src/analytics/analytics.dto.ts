@@ -1,4 +1,5 @@
-import { IsIn } from 'class-validator';
+import { IsIn, Matches } from 'class-validator';
+import { DATE_PATTERN } from './analytics-dates';
 
 export const SUMMARY_PERIODS = ['day', 'week', 'month'] as const;
 export type SummaryPeriod = (typeof SUMMARY_PERIODS)[number];
@@ -20,4 +21,28 @@ export interface AnalyticsSummary {
   currency: 'UAH';
   generated_at: string;
   cached: boolean;
+}
+
+/** Longest sales trend the API returns (SRS-FUN-30). */
+export const TREND_MAX_DAYS = 90;
+
+export class PeriodQuery {
+  @Matches(DATE_PATTERN, { message: 'from must be a date YYYY-MM-DD' })
+  from!: string;
+
+  @Matches(DATE_PATTERN, { message: 'to must be a date YYYY-MM-DD' })
+  to!: string;
+}
+
+export interface TrendPoint {
+  date: string;
+  revenue_minor: number;
+  items_count: number;
+}
+
+export interface SalesTrend {
+  from: string;
+  to: string;
+  currency: 'UAH';
+  points: TrendPoint[];
 }

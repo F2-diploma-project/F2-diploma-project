@@ -81,6 +81,7 @@ describe('Access policy (deny by default)', () => {
       'PATCH /v1/venue/menu-items/:menuItemId',
       'DELETE /v1/venue/menu-items/:menuItemId',
       'GET /v1/venue/analytics/summary',
+      'GET /v1/venue/analytics/sales-trend',
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin'] });
     }
