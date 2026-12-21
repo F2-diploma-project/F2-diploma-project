@@ -2,6 +2,7 @@
  * Лоти, видача, персонал і меню поверх клієнта API — ті самі інтерфейси, що й у заглушки (`mockStore.ts`).
  * Контракт — `docs/api/openapi.yaml`. Чого в API немає (фото лота, звичайна ціна, одиниця), застосунок не вигадує.
  */
+import type { AnalyticsService, AnalyticsSummary, SalesTrend } from '../analytics';
 import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
@@ -257,5 +258,13 @@ export function createApiOrdersService(client: ApiClient): OrdersService {
   return {
     list: () => ordersCall(async () => (await client.get<{ orders: ApiVenueOrder[] }>('/v1/venue/orders')).orders.map(fromApiOrder)),
     get: (orderId) => ordersCall(async () => fromApiOrder(await client.get<ApiVenueOrder>(`/v1/venue/orders/${encodeURIComponent(orderId)}`))),
+  };
+}
+
+/** Аналітика адміністратора: показники й динаміка продажів (`/v1/venue/analytics/*`). */
+export function createApiAnalyticsService(client: ApiClient): AnalyticsService {
+  return {
+    summary: (period) => client.get<AnalyticsSummary>(`/v1/venue/analytics/summary?${new URLSearchParams({ period }).toString()}`),
+    salesTrend: (from, to) => client.get<SalesTrend>(`/v1/venue/analytics/sales-trend?${new URLSearchParams({ from, to }).toString()}`),
   };
 }

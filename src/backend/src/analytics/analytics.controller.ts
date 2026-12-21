@@ -1,0 +1,17 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/access-policy';
+import { CurrentUser, Roles } from '../auth/access-policy';
+import { AnalyticsSummary, SummaryQuery } from './analytics.dto';
+import { AnalyticsService } from './analytics.service';
+
+/** Venue analytics and the record of lots put on sale: admin only (role model, tema2 §1). */
+@Controller('v1/venue/analytics')
+@Roles('admin')
+export class AnalyticsController {
+  constructor(private readonly analytics: AnalyticsService) {}
+
+  @Get('summary')
+  summary(@CurrentUser() user: AuthenticatedUser, @Query() query: SummaryQuery): Promise<AnalyticsSummary> {
+    return this.analytics.summary(user.venueId, query.period);
+  }
+}

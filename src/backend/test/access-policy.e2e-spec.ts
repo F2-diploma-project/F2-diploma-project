@@ -80,6 +80,7 @@ describe('Access policy (deny by default)', () => {
       'POST /v1/venue/menu-items',
       'PATCH /v1/venue/menu-items/:menuItemId',
       'DELETE /v1/venue/menu-items/:menuItemId',
+      'GET /v1/venue/analytics/summary',
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['admin'] });
     }
