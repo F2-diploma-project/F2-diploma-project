@@ -1,8 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { AnalyticsCache } from './analytics-cache';
 import { checkPeriod } from './analytics-dates';
-import { AnalyticsSummary, PERIOD_DAYS, SalesTrend, SummaryPeriod, TREND_MAX_DAYS } from './analytics.dto';
-import { AnalyticsRepository } from './analytics.repository';
+import { decodeVenueCursor, encodeVenueCursor } from '../lots/lot-cursor';
+import {
+  AnalyticsSummary,
+  JOURNAL_MAX_DAYS,
+  JOURNAL_PAGE_DEFAULT,
+  PERIOD_DAYS,
+  SaleState,
+  SalesJournal,
+  SalesTrend,
+  SummaryPeriod,
+  TREND_MAX_DAYS,
+} from './analytics.dto';
+import { AnalyticsRepository, SaleRow } from './analytics.repository';
+
+function saleState(row: SaleRow): SaleState {
+  if (row.redeemedAt !== null) return 'redeemed';
+  return row.pickupEnded ? 'not_picked_up' : 'awaiting';
+}
 
 @Injectable()
 export class AnalyticsService {
@@ -49,5 +65,35 @@ export class AnalyticsService {
     };
     await this.cache.write(key, trend);
     return trend;
+  }
+
+  /** The sales journal (Maria, 2026-12-15): every sale of the period, live data, totals of the whole period. */
+  async sales(venueId: string, from: string, to: string, cursor: string | undefined, limit = JOURNAL_PAGE_DEFAULT): Promise<SalesJournal> {
+    checkPeriod(from, to, JOURNAL_MAX_DAYS);
+    const after = cursor === undefined ? null : decodeVenueCursor(cursor);
+    const [totals, rows] = await Promise.all([
+      this.repository.salesTotals(venueId, from, to),
+      this.repository.salesPage(venueId, from, to, after, limit + 1),
+    ]);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      from,
+      to,
+      currency: 'UAH',
+      totals: { orders_count: totals.ordersCount, items_count: totals.itemsCount, revenue_minor: totals.revenueMinor },
+      items: page.map((row) => ({
+        order_id: row.orderId,
+        lot_name: row.lotName,
+        quantity: row.quantity,
+        unit_price_minor: row.unitPriceMinor,
+        total_minor: row.quantity * row.unitPriceMinor,
+        purchased_at: row.purchasedAt.toISOString(),
+        pickup_to: row.pickupTo.toISOString(),
+        state: saleState(row),
+        redeemed_at: row.redeemedAt?.toISOString() ?? null,
+      })),
+      next_cursor: rows.length > limit && last ? encodeVenueCursor(last.position) : null,
+    };
   }
 }

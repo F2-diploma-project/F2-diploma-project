@@ -1,4 +1,5 @@
-import { IsIn, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { DATE_PATTERN } from './analytics-dates';
 
 export const SUMMARY_PERIODS = ['day', 'week', 'month'] as const;
@@ -45,4 +46,46 @@ export interface SalesTrend {
   to: string;
   currency: 'UAH';
   points: TrendPoint[];
+}
+
+/** Longest period of the sales journal and the export. */
+export const JOURNAL_MAX_DAYS = 31;
+export const JOURNAL_PAGE_DEFAULT = 50;
+export const JOURNAL_PAGE_MAX = 100;
+
+export class SalesQuery extends PeriodQuery {
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  cursor?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(JOURNAL_PAGE_MAX)
+  limit?: number;
+}
+
+export type SaleState = 'redeemed' | 'awaiting' | 'not_picked_up';
+
+export interface SaleRecord {
+  order_id: string;
+  lot_name: string;
+  quantity: number;
+  unit_price_minor: number;
+  total_minor: number;
+  purchased_at: string;
+  pickup_to: string;
+  state: SaleState;
+  redeemed_at: string | null;
+}
+
+export interface SalesJournal {
+  from: string;
+  to: string;
+  currency: 'UAH';
+  totals: { orders_count: number; items_count: number; revenue_minor: number };
+  items: SaleRecord[];
+  next_cursor: string | null;
 }
