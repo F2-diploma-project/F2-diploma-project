@@ -26,3 +26,14 @@ export function checkPeriod(from: string, to: string, maxDays: number): void {
   }
   if (issues.length > 0) throw ApiError.validation(issues);
 }
+
+/** Checks a shift day: a real date, not after `today` and at most `maxDaysBack` days before it. */
+export function checkShiftDay(date: string, today: string, maxDaysBack: number): void {
+  const day = dayValue(date);
+  const now = dayValue(today);
+  let issue: string | null = null;
+  if (day === null || now === null) issue = 'date must be a real date';
+  else if (day > now) issue = 'date must not be in the future';
+  else if ((now - day) / DAY_MS > maxDaysBack) issue = `date must not be more than ${String(maxDaysBack)} days ago`;
+  if (issue !== null) throw ApiError.validation([{ field: 'date', issue }]);
+}

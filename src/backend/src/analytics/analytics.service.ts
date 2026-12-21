@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AnalyticsCache } from './analytics-cache';
-import { checkPeriod } from './analytics-dates';
+import { checkPeriod, checkShiftDay } from './analytics-dates';
 import { decodeVenueCursor, encodeVenueCursor } from '../lots/lot-cursor';
 import {
   AnalyticsSummary,
@@ -8,16 +8,54 @@ import {
   JOURNAL_PAGE_DEFAULT,
   PERIOD_DAYS,
   SaleState,
+  SHIFT_MAX_DAYS_BACK,
+  ShiftCounts,
+  ShiftReport,
+  ShiftReportItem,
   SalesJournal,
   SalesTrend,
   SummaryPeriod,
   TREND_MAX_DAYS,
 } from './analytics.dto';
-import { AnalyticsRepository, SaleRow } from './analytics.repository';
+import { AnalyticsRepository, SaleRow, ShiftLotRow } from './analytics.repository';
 
 function saleState(row: SaleRow): SaleState {
   if (row.redeemedAt !== null) return 'redeemed';
   return row.pickupEnded ? 'not_picked_up' : 'awaiting';
+}
+
+const COUNT_KEYS = ['offered', 'sold', 'redeemed', 'not_picked_up', 'unsold', 'on_sale', 'sold_minor', 'unsold_minor'] as const;
+
+/**
+ * One lot of the shift report, by the rules Maria approved on 2026-12-21: offered = what is left + sold;
+ * not picked up = paid, not given out after the window; unsold (write-off) = what is left after the window
+ * or of a withdrawn lot; before that it is still on sale.
+ */
+function shiftItem(row: ShiftLotRow): ShiftReportItem {
+  const closed = row.pickupEnded || row.withdrawn;
+  const unsold = closed ? row.remaining : 0;
+  return {
+    lot_id: row.lotId,
+    lot_name: row.lotName,
+    pickup_from: row.pickupFrom.toISOString(),
+    pickup_to: row.pickupTo.toISOString(),
+    pickup_ended: row.pickupEnded,
+    withdrawn: row.withdrawn,
+    offered: row.remaining + row.sold,
+    sold: row.sold,
+    redeemed: row.redeemed,
+    not_picked_up: row.pickupEnded ? row.waiting : 0,
+    unsold,
+    on_sale: closed ? 0 : row.remaining,
+    sold_minor: row.soldMinor,
+    unsold_minor: unsold * row.priceMinor,
+  };
+}
+
+function sumCounts(items: ShiftCounts[]): ShiftCounts {
+  const totals: ShiftCounts = { offered: 0, sold: 0, redeemed: 0, not_picked_up: 0, unsold: 0, on_sale: 0, sold_minor: 0, unsold_minor: 0 };
+  for (const item of items) for (const key of COUNT_KEYS) totals[key] += item[key];
+  return totals;
 }
 
 @Injectable()
@@ -95,5 +133,14 @@ export class AnalyticsService {
       })),
       next_cursor: rows.length > limit && last ? encodeVenueCursor(last.position) : null,
     };
+  }
+
+  /** The shift report of one venue-local day (Maria, 2026-12-15 and 2026-12-20): live data, no cache. */
+  async shiftReport(venueId: string, date: string | undefined): Promise<ShiftReport> {
+    const today = await this.repository.venueToday(venueId);
+    const day = date ?? today;
+    checkShiftDay(day, today, SHIFT_MAX_DAYS_BACK);
+    const items = (await this.repository.shiftLots(venueId, day)).map(shiftItem);
+    return { date: day, currency: 'UAH', generated_at: new Date().toISOString(), totals: sumCounts(items), items };
   }
 }

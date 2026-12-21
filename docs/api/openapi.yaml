@@ -1466,6 +1466,45 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/analytics/shift-report:
+    get:
+      tags: [Analytics]
+      operationId: getShiftReport
+      summary: Звіт за зміну
+      x-required-roles: [admin]
+      description: |
+        Роль: `admin`. Зміна — календарний день закладу за його часовим поясом (рішення Марії 2026-12-20). До дня
+        належать опубліковані лоти (не чернетки), вікно видачі яких закінчується в цей день. По кожному лоту:
+        `offered` (виставлено = поточний залишок + продано), `sold`, `redeemed`, `not_picked_up` (оплачено, але не
+        видано після кінця вікна), `unsold` (списання: залишок після кінця вікна або знятого з продажу лота),
+        `on_sale` (залишок, поки вікно не минуло); кількості — у штуках, суми — у копійках (`unsold_minor` — за ціною
+        лота). Без кешу.
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: День зміни (у часовій зоні закладу); за замовчуванням — сьогодні. Не в майбутньому й не раніше ніж 90 діб тому.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Звіт за день.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # --- Ендпоінти B2C-модуля (узгоджений контракт b2c-contract.yaml) ---
   /v1/health:
     get:
@@ -3079,6 +3118,98 @@ components:
         redeemed_at:
           type: [string, 'null']
           format: date-time
+
+    ShiftReport:
+      type: object
+      required: [date, currency, generated_at, totals, items]
+      properties:
+        date:
+          type: string
+          format: date
+        currency:
+          $ref: '#/components/schemas/Currency'
+        generated_at:
+          type: string
+          format: date-time
+        totals:
+          $ref: '#/components/schemas/ShiftCounts'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShiftReportItem'
+
+    ShiftCounts:
+      type: object
+      required: [offered, sold, redeemed, not_picked_up, unsold, on_sale, sold_minor, unsold_minor]
+      properties:
+        offered:
+          type: integer
+          minimum: 0
+        sold:
+          type: integer
+          minimum: 0
+        redeemed:
+          type: integer
+          minimum: 0
+        not_picked_up:
+          type: integer
+          minimum: 0
+        unsold:
+          type: integer
+          minimum: 0
+        on_sale:
+          type: integer
+          minimum: 0
+        sold_minor:
+          type: integer
+          minimum: 0
+        unsold_minor:
+          type: integer
+          minimum: 0
+
+    ShiftReportItem:
+      type: object
+      required: [lot_id, lot_name, pickup_from, pickup_to, pickup_ended, withdrawn, offered, sold, redeemed, not_picked_up, unsold, on_sale, sold_minor, unsold_minor]
+      properties:
+        lot_id:
+          type: string
+          format: uuid
+        lot_name:
+          type: string
+        pickup_from:
+          type: string
+          format: date-time
+        pickup_to:
+          type: string
+          format: date-time
+        pickup_ended:
+          type: boolean
+        withdrawn:
+          type: boolean
+        offered:
+          type: integer
+          minimum: 0
+        sold:
+          type: integer
+          minimum: 0
+        redeemed:
+          type: integer
+          minimum: 0
+        not_picked_up:
+          type: integer
+          minimum: 0
+        unsold:
+          type: integer
+          minimum: 0
+        on_sale:
+          type: integer
+          minimum: 0
+        sold_minor:
+          type: integer
+          minimum: 0
+        unsold_minor:
+          type: integer
+          minimum: 0
 
     Currency:
       type: string

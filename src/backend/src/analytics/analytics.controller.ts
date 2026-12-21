@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
-import { AnalyticsSummary, PeriodQuery, SalesJournal, SalesQuery, SalesTrend, SummaryQuery } from './analytics.dto';
+import { AnalyticsSummary, PeriodQuery, SalesJournal, SalesQuery, SalesTrend, ShiftReport, ShiftReportQuery, SummaryQuery } from './analytics.dto';
 import { AnalyticsService } from './analytics.service';
 
 /** Venue analytics and the record of lots put on sale: admin only (role model, tema2 §1). */
@@ -23,5 +23,10 @@ export class AnalyticsController {
   @Get('sales')
   sales(@CurrentUser() user: AuthenticatedUser, @Query() query: SalesQuery): Promise<SalesJournal> {
     return this.analytics.sales(user.venueId, query.from, query.to, query.cursor, query.limit);
+  }
+
+  @Get('shift-report')
+  shiftReport(@CurrentUser() user: AuthenticatedUser, @Query() query: ShiftReportQuery): Promise<ShiftReport> {
+    return this.analytics.shiftReport(user.venueId, query.date);
   }
 }

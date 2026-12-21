@@ -29,6 +29,21 @@ export interface SaleRow {
   position: LotPosition;
 }
 
+export interface ShiftLotRow {
+  lotId: string;
+  lotName: string;
+  priceMinor: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  pickupEnded: boolean;
+  withdrawn: boolean;
+  remaining: number;
+  sold: number;
+  soldMinor: number;
+  redeemed: number;
+  waiting: number;
+}
+
 /** Orders bought on venue-local days $2…$3 (both included) of venue $1. */
 const IN_PERIOD = `o.venue_id = $1
   AND o.purchased_at >= ($2::date::timestamp AT TIME ZONE v.timezone)
@@ -126,6 +141,65 @@ export class AnalyticsRepository {
       redeemedAt: row.redeemed_at,
       pickupEnded: row.pickup_ended,
       position: { at: row.position_at, id: row.order_id },
+    }));
+  }
+
+  /** Today's date in the venue's time zone. */
+  async venueToday(venueId: string): Promise<string> {
+    const result = await this.pool.query<{ today: string }>(
+      `SELECT to_char((now() AT TIME ZONE timezone)::date, 'YYYY-MM-DD') AS today FROM venues WHERE id = $1`,
+      [venueId],
+    );
+    const row = result.rows[0];
+    if (!row) throw ApiError.unauthorized();
+    return row.today;
+  }
+
+  /** Published lots whose pickup window ends on venue-local day $2, with their orders summed up. */
+  async shiftLots(venueId: string, date: string): Promise<ShiftLotRow[]> {
+    const result = await this.pool.query<{
+      lot_id: string;
+      lot_name: string;
+      price_minor: number;
+      pickup_from: Date;
+      pickup_to: Date;
+      pickup_ended: boolean;
+      withdrawn: boolean;
+      remaining: number;
+      sold: string;
+      sold_minor: string;
+      redeemed: string;
+      waiting: string;
+    }>(
+      `SELECT l.id AS lot_id, l.name AS lot_name, l.base_price_minor AS price_minor, l.pickup_from, l.pickup_to,
+              l.pickup_to <= now() AS pickup_ended, l.status = 'withdrawn' AS withdrawn, l.quantity AS remaining,
+              COALESCE(sum(o.quantity), 0)::text AS sold,
+              COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS sold_minor,
+              COALESCE(sum(o.quantity) FILTER (WHERE o.status = 'redeemed'), 0)::text AS redeemed,
+              COALESCE(sum(o.quantity) FILTER (WHERE o.status = 'confirmed'), 0)::text AS waiting
+       FROM lots l
+       JOIN venues v ON v.id = l.venue_id
+       LEFT JOIN orders o ON o.venue_id = l.venue_id AND o.lot_id = l.id
+       WHERE l.venue_id = $1 AND l.status <> 'draft'
+         AND l.pickup_to > ($2::date::timestamp AT TIME ZONE v.timezone)
+         AND l.pickup_to <= (($2::date + 1)::timestamp AT TIME ZONE v.timezone)
+       GROUP BY l.id
+       ORDER BY l.pickup_to, l.name, l.id`,
+      [venueId, date],
+    );
+    return result.rows.map((row) => ({
+      lotId: row.lot_id,
+      lotName: row.lot_name,
+      priceMinor: row.price_minor,
+      pickupFrom: row.pickup_from,
+      pickupTo: row.pickup_to,
+      pickupEnded: row.pickup_ended,
+      withdrawn: row.withdrawn,
+      remaining: row.remaining,
+      sold: Number(row.sold),
+      soldMinor: Number(row.sold_minor),
+      redeemed: Number(row.redeemed),
+      waiting: Number(row.waiting),
     }));
   }
 }

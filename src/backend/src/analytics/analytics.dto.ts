@@ -89,3 +89,40 @@ export interface SalesJournal {
   items: SaleRecord[];
   next_cursor: string | null;
 }
+
+/** How far back a shift report goes: as far as the sales trend. */
+export const SHIFT_MAX_DAYS_BACK = 90;
+
+export class ShiftReportQuery {
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: 'date must be a date YYYY-MM-DD' })
+  date?: string;
+}
+
+export interface ShiftCounts {
+  offered: number;
+  sold: number;
+  redeemed: number;
+  not_picked_up: number;
+  unsold: number;
+  on_sale: number;
+  sold_minor: number;
+  unsold_minor: number;
+}
+
+export interface ShiftReportItem extends ShiftCounts {
+  lot_id: string;
+  lot_name: string;
+  pickup_from: string;
+  pickup_to: string;
+  pickup_ended: boolean;
+  withdrawn: boolean;
+}
+
+export interface ShiftReport {
+  date: string;
+  currency: 'UAH';
+  generated_at: string;
+  totals: ShiftCounts;
+  items: ShiftReportItem[];
+}
