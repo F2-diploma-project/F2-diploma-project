@@ -2,6 +2,13 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-21
+
+### Fix icon inconsistencies — 17:46 UTC
+
+**Summary:** The torch button no longer looks like the Snap & Sell lightning mark, and small labels use simple, readable icons.
+**Details:** After an icon audit: the camera and scanner torch now use a flashlight icon and the same wording "ліхтарик"; the "з каси" menu label uses a simple sync icon instead of a detailed till that blurs at 14 px; staff status and menu source labels use the shared Tag component; icon sizes come from theme tokens instead of hard-coded numbers. Figma mockups updated to match. Display-only change.
+
 ## 2026-12-20
 
 ### Stop incompatible server update suggestions — 08:22 UTC
