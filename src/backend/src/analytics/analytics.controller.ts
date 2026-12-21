@@ -1,6 +1,7 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, Res } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
+import type { HttpResponse } from '../common/http-types';
 import { AnalyticsSummary, PeriodQuery, SalesJournal, SalesQuery, SalesTrend, ShiftReport, ShiftReportQuery, SummaryQuery } from './analytics.dto';
 import { AnalyticsService } from './analytics.service';
 
@@ -28,5 +29,17 @@ export class AnalyticsController {
   @Get('shift-report')
   shiftReport(@CurrentUser() user: AuthenticatedUser, @Query() query: ShiftReportQuery): Promise<ShiftReport> {
     return this.analytics.shiftReport(user.venueId, query.date);
+  }
+
+  @Get('export')
+  async exportCsv(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: PeriodQuery,
+    @Res({ passthrough: true }) response: HttpResponse,
+  ): Promise<string> {
+    const file = await this.analytics.exportCsv(user.venueId, query.from, query.to);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    return file.csv;
   }
 }

@@ -1505,6 +1505,57 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/analytics/export:
+    get:
+      tags: [Analytics]
+      operationId: exportSales
+      summary: Експорт продажів і списань для бухгалтера (CSV)
+      x-required-roles: [admin]
+      description: |
+        Роль: `admin`. Таблиця CSV за період `from`–`to` (дні закладу, обидва включно, не довше 31 доби), яку
+        Excel з українськими налаштуваннями відкриває без майстра імпорту: UTF-8 з BOM, роздільник `;`, суми з
+        десятковою комою, рядки CRLF. Колонки: Дата; Час; Тип; Позиція; Кількість; Ціна, ₴; Сума, ₴; Видано.
+        Рядки «Продаж» — кожне замовлення за часом покупки; «Списання» — непроданий залишок лота за днем кінця
+        вікна видачі (правила звіту за зміну), за ціною лота. Клітинки, що починаються з `=`, `+`, `-`, `@`,
+        отримують префікс `'` (захист від формул). Рішення Марії 2026-12-15 і 2026-12-20.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Перший день періоду (у часовій зоні закладу).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Останній день періоду, не раніше `from`; період не довший за 31 добу.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Файл CSV.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="sales-<from>-<to>.csv"`'
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # --- Ендпоінти B2C-модуля (узгоджений контракт b2c-contract.yaml) ---
   /v1/health:
     get:

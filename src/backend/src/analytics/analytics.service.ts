@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AnalyticsCache } from './analytics-cache';
 import { checkPeriod, checkShiftDay } from './analytics-dates';
+import { formatMoney, toCsv } from './csv';
 import { decodeVenueCursor, encodeVenueCursor } from '../lots/lot-cursor';
 import {
   AnalyticsSummary,
@@ -142,5 +143,25 @@ export class AnalyticsService {
     checkShiftDay(day, today, SHIFT_MAX_DAYS_BACK);
     const items = (await this.repository.shiftLots(venueId, day)).map(shiftItem);
     return { date: day, currency: 'UAH', generated_at: new Date().toISOString(), totals: sumCounts(items), items };
+  }
+
+  /** The accountant export (Maria, 2026-12-15): sales and write-offs of the period as CSV. */
+  async exportCsv(venueId: string, from: string, to: string): Promise<{ filename: string; csv: string }> {
+    checkPeriod(from, to, JOURNAL_MAX_DAYS);
+    const rows = await this.repository.exportRows(venueId, from, to);
+    const lines = [
+      ['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано'],
+      ...rows.map((row) => [
+        row.date,
+        row.time,
+        row.kind === 'sale' ? 'Продаж' : 'Списання',
+        row.name,
+        String(row.quantity),
+        formatMoney(row.priceMinor),
+        formatMoney(row.quantity * row.priceMinor),
+        row.kind === 'sale' ? (row.redeemed ? 'так' : 'ні') : '',
+      ]),
+    ];
+    return { filename: `sales-${from}-${to}.csv`, csv: toCsv(lines) };
   }
 }

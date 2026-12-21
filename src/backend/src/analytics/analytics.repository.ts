@@ -44,6 +44,16 @@ export interface ShiftLotRow {
   waiting: number;
 }
 
+export interface ExportRow {
+  kind: 'sale' | 'write_off';
+  date: string;
+  time: string;
+  name: string;
+  quantity: number;
+  priceMinor: number;
+  redeemed: boolean;
+}
+
 /** Orders bought on venue-local days $2…$3 (both included) of venue $1. */
 const IN_PERIOD = `o.venue_id = $1
   AND o.purchased_at >= ($2::date::timestamp AT TIME ZONE v.timezone)
@@ -201,5 +211,34 @@ export class AnalyticsRepository {
       redeemed: Number(row.redeemed),
       waiting: Number(row.waiting),
     }));
+  }
+
+  /**
+   * Rows of the accountant export, oldest first: every sale by its purchase time, and every write-off
+   * (what is left of a lot whose window ended or which was withdrawn) by the end of its pickup window.
+   */
+  async exportRows(venueId: string, from: string, to: string): Promise<ExportRow[]> {
+    const result = await this.pool.query<{ kind: 'sale' | 'write_off'; d: string; tm: string; name: string; qty: number; price: number; redeemed: boolean }>(
+      `SELECT kind, to_char(at AT TIME ZONE tz, 'YYYY-MM-DD') AS d, to_char(at AT TIME ZONE tz, 'HH24:MI') AS tm, name, qty, price, redeemed
+       FROM (
+         SELECT o.purchased_at AS at, 'sale' AS kind, l.name, o.quantity AS qty, o.unit_price_minor AS price,
+                o.status = 'redeemed' AS redeemed, v.timezone AS tz
+         FROM orders o
+         JOIN venues v ON v.id = o.venue_id
+         JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
+         WHERE ${IN_PERIOD}
+         UNION ALL
+         SELECT l.pickup_to, 'write_off', l.name, l.quantity, l.base_price_minor, false, v.timezone
+         FROM lots l
+         JOIN venues v ON v.id = l.venue_id
+         WHERE l.venue_id = $1 AND l.status <> 'draft' AND l.quantity > 0
+           AND (l.pickup_to <= now() OR l.status = 'withdrawn')
+           AND l.pickup_to > ($2::date::timestamp AT TIME ZONE v.timezone)
+           AND l.pickup_to <= (($3::date + 1)::timestamp AT TIME ZONE v.timezone)
+       ) rows
+       ORDER BY at, kind, name`,
+      [venueId, from, to],
+    );
+    return result.rows.map((row) => ({ kind: row.kind, date: row.d, time: row.tm, name: row.name, quantity: row.qty, priceMinor: row.price, redeemed: row.redeemed }));
   }
 }
