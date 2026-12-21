@@ -7,6 +7,7 @@ import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { LotsModule } from './lots/lots.module';
 import { OrdersModule } from './orders/orders.module';
+import { PlatformModule } from './platform/platform.module';
 import { RecognitionModule } from './recognition/recognition.module';
 import { RedemptionModule } from './redemption/redemption.module';
 import { StaffModule } from './staff/staff.module';
@@ -22,6 +23,7 @@ import { StaffModule } from './staff/staff.module';
     OrdersModule,
     RedemptionModule,
     RecognitionModule,
+    PlatformModule,
     AnalyticsModule,
   ],
 })

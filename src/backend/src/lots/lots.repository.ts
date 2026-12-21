@@ -104,9 +104,11 @@ interface FeedLotRow extends LotRow {
   category_name: string | null;
 }
 
-const LOT_COLUMNS = `
+/** Lot columns with the given status expression (the B2C module sees lots of a suspended venue as withdrawn). */
+function lotColumns(status: string): string {
+  return `
   l.id, l.venue_id, l.menu_item_id, l.name, l.description, l.base_price_minor, l.quantity,
-  l.pickup_from, l.pickup_to, l.allergens, l.is_bundle, l.status, l.version, l.published_at,
+  l.pickup_from, l.pickup_to, l.allergens, l.is_bundle, ${status}, l.version, l.published_at,
   l.created_at, l.updated_at,
   to_char(l.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at,
   COALESCE(
@@ -114,8 +116,12 @@ const LOT_COLUMNS = `
      FROM lot_bundle_items b WHERE b.lot_id = l.id),
     '[]'::json
   ) AS bundle_items`;
+}
+const LOT_COLUMNS = lotColumns('l.status');
+/** Needs `venues v` joined: a suspended venue's lots are withdrawn for buyers, whatever their own status. */
+const B2C_LOT_COLUMNS = lotColumns("CASE WHEN v.suspended_at IS NULL THEN l.status ELSE 'withdrawn'::lot_status END AS status");
 
-const FEED_COLUMNS = `${LOT_COLUMNS},
+const FEED_COLUMNS = `${B2C_LOT_COLUMNS},
   v.name AS venue_name, v.address AS venue_address,
   v.latitude AS venue_latitude, v.longitude AS venue_longitude,
   (SELECT c.name FROM menu_items m JOIN categories c ON c.venue_id = m.venue_id AND c.id = m.category_id
@@ -123,7 +129,8 @@ const FEED_COLUMNS = `${LOT_COLUMNS},
 
 // Fixed SQL text: queries never receive interpolated strings (design doc, section 2.8).
 const SELECT_IN_VENUE_FOR_UPDATE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2 FOR UPDATE OF l`;
-const SELECT_FOR_ORDER = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.id = $1 FOR UPDATE OF l`;
+const SELECT_FOR_ORDER = `SELECT ${B2C_LOT_COLUMNS} FROM lots l JOIN venues v ON v.id = l.venue_id
+       WHERE l.id = $1 FOR UPDATE OF l`;
 const SELECT_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l WHERE l.venue_id = $1 AND l.id = $2`;
 const LIST_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l
        WHERE l.venue_id = $1
@@ -133,7 +140,7 @@ const LIST_IN_VENUE = `SELECT ${LOT_COLUMNS} FROM lots l
        LIMIT $5`;
 const FEED_PAGE = `SELECT ${FEED_COLUMNS} FROM lots l JOIN venues v ON v.id = l.venue_id
        WHERE l.status <> 'draft'
-         AND ($1::timestamptz IS NOT NULL OR l.status = 'active')
+         AND ($1::timestamptz IS NOT NULL OR (l.status = 'active' AND v.suspended_at IS NULL))
          AND ($1::timestamptz IS NULL OR l.updated_at > $1::timestamptz)
          AND ($2::timestamptz IS NULL OR (l.updated_at, l.id) > ($2::timestamptz, $3::uuid))
        ORDER BY l.updated_at, l.id

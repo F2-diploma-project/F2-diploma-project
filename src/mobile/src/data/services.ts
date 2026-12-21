@@ -11,9 +11,12 @@ import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
 import { createApiAnalyticsService, createApiLotsService, createApiMenuService, createApiOrdersService, createApiPickupService, createApiStaffService } from './api/data';
 import { createApiRecognitionService } from './api/recognition';
+import { createApiPlatformService } from './api/platform';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
+import { createMockPlatformService } from './mockPlatform';
+import type { PlatformService } from './platform';
 import type { MenuService, PosService } from './menu';
 import { backend } from './mockStore';
 import type { OrdersService } from './orders';
@@ -44,11 +47,12 @@ interface Services {
   staff: StaffService;
   menu: MenuService;
   recognition: RecognitionService;
+  platform: PlatformService;
   analytics: AnalyticsService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, recognition: backend.recognition, analytics: backend.analytics };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -59,6 +63,7 @@ function build(): Services {
     staff: createApiStaffService(client),
     menu: createApiMenuService(client),
     recognition: createApiRecognitionService(client),
+    platform: createApiPlatformService(client),
     analytics: createApiAnalyticsService(client),
   };
 }
@@ -72,6 +77,7 @@ export const ordersService = services.orders;
 export const staffService = services.staff;
 export const menuService = services.menu;
 export const recognitionService = services.recognition;
+export const platformService = services.platform;
 export const analyticsService = services.analytics;
 /** Стан каси: на тестових даних — заглушка з Poster; з бекендом — «не підключено» (каси на сервері ще немає). */
 export function posServiceFor(source: DataSource): PosService {

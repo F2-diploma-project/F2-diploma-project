@@ -1,6 +1,6 @@
 import { ExecutionContext, Injectable, Logger } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerLimitDetail } from '@nestjs/throttler';
-import { AuthenticatedUser } from '../auth/access-policy';
+import { Principal } from '../auth/access-policy';
 import { ApiClient } from '../auth/api-keys';
 import { ApiError } from '../common/api-error';
 
@@ -13,7 +13,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   private readonly events = new Logger('RateLimit');
 
   protected override getTracker(req: Record<string, unknown>): Promise<string> {
-    const user = req.user as AuthenticatedUser | undefined;
+    const user = req.user as Principal | undefined;
     const apiClient = req.apiClient as ApiClient | undefined;
     if (apiClient) return Promise.resolve(`k:${apiClient.keyId}`);
     if (user) return Promise.resolve(`u:${user.userId}`);

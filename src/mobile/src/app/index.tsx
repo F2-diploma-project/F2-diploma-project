@@ -3,5 +3,5 @@ import { useAuth } from '../data/auth';
 
 export default function Index() {
   const { session } = useAuth();
-  return <Redirect href={session ? '/lots' : '/login'} />;
+  return <Redirect href={!session ? '/login' : session.role === 'operator' ? '/venues' : '/lots'} />;
 }

@@ -5,6 +5,7 @@ export const MOCK_ACCOUNTS = {
   cashier: { login: 'cashier.olena', password: 'correct-horse-battery', role: 'cashier' as const },
   admin: { login: 'admin.maria', password: 'correct-horse-battery', role: 'admin' as const },
   locked: { login: 'cashier.locked', password: 'correct-horse-battery', role: 'cashier' as const },
+  operator: { login: 'operator.ira', password: 'correct-horse-battery', role: 'operator' as const },
 };
 
 export function createMockAuthService({ delayMs = 600, offline = false }: { delayMs?: number; offline?: boolean } = {}): AuthService {

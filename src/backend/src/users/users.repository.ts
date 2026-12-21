@@ -1,5 +1,5 @@
 import { Pool, PoolClient } from 'pg';
-import { Role } from '../auth/access-policy';
+import { Role, StaffRole } from '../auth/access-policy';
 
 export type Queryable = Pool | PoolClient;
 
@@ -13,7 +13,11 @@ export interface StaffRecord {
   createdAt: Date;
 }
 
-export interface LoginRecord extends StaffRecord {
+/** Any account that can sign in: a venue's employee or the platform operator (venueId null). */
+export interface LoginRecord extends Omit<StaffRecord, 'venueId'> {
+  venueId: string | null;
+  /** True while the account's venue is suspended by the platform operator. */
+  venueSuspended: boolean;
   passwordHash: string;
   lockedUntil: Date | null;
   anonymizedAt: Date | null;
@@ -29,7 +33,9 @@ interface StaffRow {
   created_at: Date;
 }
 
-interface LoginRow extends StaffRow {
+interface LoginRow extends Omit<StaffRow, 'venue_id'> {
+  venue_id: string | null;
+  venue_suspended: boolean;
   password_hash: string;
   locked_until: Date | null;
   anonymized_at: Date | null;
@@ -58,7 +64,7 @@ export interface NewStaff {
   login: string;
   displayName: string;
   passwordHash: string;
-  role: Role;
+  role: StaffRole;
 }
 
 export interface StaffChanges {
@@ -76,14 +82,23 @@ export interface Anonymization {
 export const usersRepository = {
   async findForLogin(db: Queryable, login: string): Promise<LoginRecord | undefined> {
     const result = await db.query<LoginRow>(
-      `SELECT ${STAFF_COLUMNS}, password_hash, locked_until, anonymized_at
-       FROM users WHERE lower(login) = lower($1)`,
+      `SELECT u.id, u.venue_id, u.login, u.display_name, u.role, u.is_active, u.created_at,
+              u.password_hash, u.locked_until, u.anonymized_at, (v.suspended_at IS NOT NULL) AS venue_suspended
+       FROM users u LEFT JOIN venues v ON v.id = u.venue_id
+       WHERE lower(u.login) = lower($1)`,
       [login],
     );
     const row = result.rows[0];
     if (!row) return undefined;
     return {
-      ...toStaff(row),
+      id: row.id,
+      venueId: row.venue_id,
+      venueSuspended: row.venue_suspended,
+      login: row.login,
+      displayName: row.display_name,
+      role: row.role,
+      isActive: row.is_active,
+      createdAt: row.created_at,
       passwordHash: row.password_hash,
       lockedUntil: row.locked_until,
       anonymizedAt: row.anonymized_at,
@@ -156,6 +171,31 @@ export const usersRepository = {
     const row = result.rows[0];
     if (!row) throw new Error('INSERT INTO users returned no row');
     return toStaff(row);
+  },
+
+  /** The platform operator: an account of no venue. Throws the unique violation when the login is taken. */
+  async insertOperator(db: Queryable, operator: Omit<NewStaff, 'venueId' | 'role'>): Promise<string> {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO users (venue_id, login, display_name, password_hash, role)
+       VALUES (NULL, $1, $2, $3, 'operator') RETURNING id`,
+      [operator.login, operator.displayName, operator.passwordHash],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('INSERT INTO users returned no row');
+    return row.id;
+  },
+
+  /**
+   * Sets a new password of an active, not anonymized admin of the venue and lifts any login lock.
+   * False when there is no such admin.
+   */
+  async resetAdminPassword(db: Queryable, venueId: string, userId: string, passwordHash: string): Promise<boolean> {
+    const result = await db.query(
+      `UPDATE users SET password_hash = $3, failed_attempts = 0, locked_until = NULL, updated_at = now()
+       WHERE venue_id = $1 AND id = $2 AND role = 'admin' AND is_active AND anonymized_at IS NULL`,
+      [venueId, userId, passwordHash],
+    );
+    return result.rowCount === 1;
   },
 
   async update(

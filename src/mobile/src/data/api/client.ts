@@ -4,7 +4,7 @@
  */
 import type { KeyValueStorage } from './storage';
 
-export type Method = 'GET' | 'POST' | 'PATCH';
+export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -51,6 +51,23 @@ export interface ApiClient {
   /** Відкликає вхід на сервері (не довше `LOGOUT_TIMEOUT_MS`) і стирає ключі з телефона — навіть без зв'язку. */
   logout(): Promise<void>;
   onSessionExpired(listener: () => void): () => void;
+  /** Роль із чинного короткого ключа (лише щоб обрати екрани; права перевіряє сервер). */
+  role(): Promise<string | null>;
+  /** Повна адреса й заголовок із ключем — щоб показати файл (напр. фото закладу) у `<Image>`. */
+  authorized(path: string): Promise<{ uri: string; headers: Record<string, string> }>;
+}
+
+/** Поле `role` з тіла JWT (без перевірки підпису — це робить сервер). */
+export function roleFromToken(token: string): string | null {
+  const part = token.split('.')[1];
+  if (!part) return null;
+  try {
+    const json = globalThis.atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const claims: unknown = JSON.parse(json);
+    return isRecord(claims) && typeof claims.role === 'string' ? claims.role : null;
+  } catch {
+    return null;
+  }
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -174,6 +191,14 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
       } catch {
         // Немає зв'язку чи збій сервера: ключ на телефоні вже стерто, а на сервері він сам сплине.
       }
+    },
+
+    async role() {
+      return roleFromToken(await validAccessToken());
+    },
+
+    async authorized(path) {
+      return { uri: `${baseUrl}${path}`, headers: { Authorization: `Bearer ${await validAccessToken()}` } };
     },
 
     onSessionExpired(listener) {

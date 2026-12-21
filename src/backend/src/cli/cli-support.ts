@@ -13,7 +13,7 @@ export function readHidden(prompt: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const stdin = process.stdin;
     if (!stdin.isTTY) {
-      reject(new SetupError('Немає терміналу для введення пароля: задайте змінну ADMIN_PASSWORD.'));
+      reject(new SetupError('Немає терміналу для введення пароля: задайте змінну ADMIN_PASSWORD або OPERATOR_PASSWORD.'));
       return;
     }
     process.stdout.write(prompt);

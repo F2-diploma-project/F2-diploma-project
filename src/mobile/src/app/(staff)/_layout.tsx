@@ -23,12 +23,13 @@ function NewOrderToastHost() {
 }
 
 /**
- * Усі екрани персоналу доступні лише після входу. Над стеком — опитування замовлень, тож його бачать вкладки,
+ * Усі екрани персоналу доступні лише після входу і лише працівникам закладу (оператора веде на «Заклади»). Над стеком — опитування замовлень, тож його бачать вкладки,
  * видача, деталі й картка-сповіщення; `key` за логіном скидає стан при зміні сесії.
  */
 export default function StaffLayout() {
   const { session } = useAuth();
   if (!session) return <Redirect href="/login" />;
+  if (session.role === 'operator') return <Redirect href="/venues" />;
   return (
     <OrdersProvider key={session.login} service={ordersService}>
       <Stack screenOptions={{ headerShown: false }} />
