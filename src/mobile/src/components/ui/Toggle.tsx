@@ -44,7 +44,7 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
         <View testID="toggle-thumb" style={[styles.thumb, { width: thumb, height: thumb, borderRadius: thumb / 2, backgroundColor: value ? c.onPrimary : c.outline }]}>
           {value ? (
             <View testID="toggle-check">
-              <Icon name="check" color={c.onPrimaryContainer} size={16} />
+              <Icon name="check" color={c.onPrimaryContainer} size={t.size.iconXs} />
             </View>
           ) : null}
         </View>

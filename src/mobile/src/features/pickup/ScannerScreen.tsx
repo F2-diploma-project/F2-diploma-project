@@ -101,7 +101,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
           onPress={() => setTorch((v) => !v)}
           style={[styles.round, { width: t.size.touchMin, height: t.size.touchMin }]}
         >
-          <Icon name={torch ? 'flash_off' : 'flash_on'} color={c.cameraOnBg} />
+          <Icon name={torch ? 'flashlight_off' : 'flashlight_on'} color={c.cameraOnBg} />
         </Pressable>
       </SafeAreaView>
 
