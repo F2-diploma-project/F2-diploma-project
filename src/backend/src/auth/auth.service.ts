@@ -4,6 +4,7 @@ import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
 import { usersRepository } from '../users/users.repository';
+import { toPrincipal } from './access-policy';
 import { PasswordHasher } from './password-hasher';
 import { refreshTokensRepository } from './refresh-tokens.repository';
 import { hashRefreshToken, TokenPair, TokenService } from './token.service';
@@ -53,11 +54,20 @@ export class AuthService {
       this.securityEvent('auth.login_failed', { reason: 'inactive', user_id: user.id });
       throw ApiError.invalidCredentials();
     }
+    if (user.venueSuspended) {
+      // Answered like an inactive account: the reason is for the security log, not for the caller.
+      await usersRepository.recordSuccessfulLogin(this.pool, user.id, undefined);
+      this.securityEvent('auth.login_failed', { reason: 'venue_suspended', user_id: user.id });
+      throw ApiError.invalidCredentials();
+    }
+
+    const principal = toPrincipal(user.id, user.venueId, user.role);
+    if (!principal) throw ApiError.invalidCredentials();
 
     const rehashed = this.hasher.needsRehash(user.passwordHash) ? await this.hasher.hash(password) : undefined;
     return withTransaction(this.pool, async (client) => {
       await usersRepository.recordSuccessfulLogin(client, user.id, rehashed);
-      return this.tokens.issuePair(client, { userId: user.id, venueId: user.venueId, role: user.role });
+      return this.tokens.issuePair(client, principal);
     });
   }
 
@@ -65,7 +75,7 @@ export class AuthService {
     const outcome = await withTransaction(this.pool, async (client): Promise<RefreshOutcome> => {
       const stored = await refreshTokensRepository.findForUpdate(client, hashRefreshToken(refreshToken));
       if (!stored || stored.expiresAt.getTime() <= Date.now()) return { ok: false };
-      if (!stored.userIsActive) {
+      if (!stored.userIsActive || stored.venueSuspended) {
         await refreshTokensRepository.revokeFamily(client, stored.familyId);
         return { ok: false };
       }
@@ -91,7 +101,8 @@ export class AuthService {
         await refreshTokensRepository.markRotated(client, stored.id);
       }
 
-      const user = { userId: stored.userId, venueId: stored.venueId, role: stored.role };
+      const user = toPrincipal(stored.userId, stored.venueId, stored.role);
+      if (!user) return { ok: false };
       return { ok: true, pair: await this.tokens.issuePair(client, user, stored.familyId) };
     });
 

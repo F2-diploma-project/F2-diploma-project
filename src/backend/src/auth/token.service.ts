@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AuthenticatedUser, ROLES, Role } from './access-policy';
+import { Principal, ROLES, Role, toPrincipal } from './access-policy';
 import { refreshTokensRepository } from './refresh-tokens.repository';
 import { Queryable } from '../users/users.repository';
 
@@ -20,7 +20,8 @@ export interface TokenPair {
 
 interface AccessClaims {
   sub: string;
-  venue_id: string;
+  /** null for the platform operator, who belongs to no venue. */
+  venue_id: string | null;
   role: Role;
 }
 
@@ -33,7 +34,7 @@ function isAccessClaims(value: unknown): value is AccessClaims {
   const claims = value as Record<string, unknown>;
   return (
     typeof claims.sub === 'string' &&
-    typeof claims.venue_id === 'string' &&
+    (typeof claims.venue_id === 'string' || claims.venue_id === null) &&
     typeof claims.role === 'string' &&
     (ROLES as readonly string[]).includes(claims.role)
   );
@@ -44,7 +45,7 @@ export class TokenService {
   constructor(private readonly jwt: JwtService) {}
 
   /** Signs an access token and stores a new refresh token of the given chain (a new chain if omitted). */
-  async issuePair(db: Queryable, user: AuthenticatedUser, familyId: string = randomUUID()): Promise<TokenPair> {
+  async issuePair(db: Queryable, user: Principal, familyId: string = randomUUID()): Promise<TokenPair> {
     const claims: AccessClaims = { sub: user.userId, venue_id: user.venueId, role: user.role };
     const accessToken = await this.jwt.signAsync(claims);
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
@@ -63,11 +64,11 @@ export class TokenService {
   }
 
   /** Checks signature (RS256 only) and expiry; returns undefined for any invalid token. */
-  async verifyAccessToken(token: string): Promise<AuthenticatedUser | undefined> {
+  async verifyAccessToken(token: string): Promise<Principal | undefined> {
     try {
       const claims: unknown = await this.jwt.verifyAsync(token, { algorithms: ['RS256'] });
       if (!isAccessClaims(claims)) return undefined;
-      return { userId: claims.sub, venueId: claims.venue_id, role: claims.role };
+      return toPrincipal(claims.sub, claims.venue_id, claims.role);
     } catch {
       return undefined;
     }

@@ -12,3 +12,6 @@
 | syrnyk.jpg | Сет «Сирник + чай» | Masha Koko | https://images.unsplash.com/photo-1682219179121-36821753748d |
 | coffee.jpg | Кава фільтр | Devin Avery | https://images.unsplash.com/photo-1521677633993-721dd3f95c10 |
 | lemonade.jpg | Лимонад домашній | Mohammad Abbasi | https://images.unsplash.com/photo-1695490454828-f8df9109da43 |
+| venue_bakery.jpg | Пекарня «Жито» (оператор, тестові дані) | Valeriia Ruban | https://unsplash.com/photos/yH9F8j-W85s |
+| venue_cafe.jpg | Кав’ярня «Зерно» (оператор, тестові дані) | Long Chung | https://unsplash.com/photos/hldcjUxpKmU |
+| venue_canteen.jpg | Їдальня «Смаколик» (оператор, тестові дані) | Jason Leung | https://unsplash.com/photos/f-LMDUrne7Y |

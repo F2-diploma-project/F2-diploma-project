@@ -9,6 +9,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** The update bot no longer proposes server updates that cannot work with the current setup.
 **Details:** The bot stops suggesting new major versions of TypeScript (the test tool does not support them yet) and of Node type definitions (the server runs on Node 24). Minor and patch updates still arrive weekly. No code change.
 
+### Add the platform operator role — 08:09 UTC
+
+**Summary:** A platform operator can now connect venues, see them on a map, pause or resume them, manage their admins and issue keys for the buyers app — all from the phone.
+**Details:** New role in the same app: venues as a map or list with active lot counts, a two-step "new venue" wizard (place on the map, address filled in from the point, optional photo, first admin), editing a venue, suspend/resume with confirmation (staff locked out, lots hidden from buyers), adding admins and resetting their passwords, API keys shown once with copy. The first operator is created only from the terminal.
+**Technical details:** New operator-only API area (venues, venue photo, admins, API keys) and a database migration (operator role without a venue, venue suspension, version and photo). Every operator action goes to the security log. App: new operator screens with Apple Maps on iPhone; new dependencies react-native-maps, expo-location, expo-clipboard. The buyers' feed format is unchanged.
+
 ## 2026-12-18
 
 ### Redesign confirmation dialogs — 18:54 UTC

@@ -18,6 +18,15 @@ describe('вхід через бекенд', () => {
     await expect(t.auth.login('admin.maria', 'correct-horse-battery')).resolves.toEqual({ role: 'admin', login: 'admin.maria' });
   });
 
+  it('оператор платформи: роль із ключа, без GET /v1/venue/me (оператор не належить закладу)', async () => {
+    const claims = btoa(JSON.stringify({ sub: 'u1', role: 'operator', venue_id: null })).replace(/=+$/, '');
+    const operatorPair = { ...tokenPair(1), access_token: `h.${claims}.s` };
+    const t = setup({ 'POST /v1/auth/login': [json(200, operatorPair)] });
+    await expect(t.auth.login('operator.ira', 'correct-horse-battery')).resolves.toEqual({ role: 'operator', login: 'operator.ira' });
+    expect(t.calls.map((c) => c.url)).toEqual([`${BASE}/v1/auth/login`]);
+    await expect(t.auth.restore!()).resolves.toEqual({ role: 'operator', login: 'operator.ira' });
+  });
+
   it.each([
     ['401 → невірний логін або пароль', json(401, { code: 'INVALID_CREDENTIALS', message: 'x' }), { code: 'INVALID_CREDENTIALS' }],
     ['423 → заблоковано, з часом', json(423, { code: 'ACCOUNT_LOCKED', message: 'x', details: { locked_until: '2026-12-07T12:15:00.000Z' } }), { code: 'ACCOUNT_LOCKED', lockedUntil: '2026-12-07T12:15:00.000Z' }],

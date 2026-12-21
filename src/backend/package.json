@@ -17,6 +17,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "admin:create": "node --env-file-if-exists=.env dist/cli/create-admin.js",
+    "operator:create": "node --env-file-if-exists=.env dist/cli/create-operator.js",
     "seed:dev": "node --env-file-if-exists=.env dist/cli/seed-dev.js",
     "apikey:create": "node --env-file-if-exists=.env dist/cli/api-key.js create",
     "apikey:list": "node --env-file-if-exists=.env dist/cli/api-key.js list",

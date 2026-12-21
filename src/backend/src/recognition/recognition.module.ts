@@ -12,24 +12,27 @@ import { DRAFT_LOT_WRITER, IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognitio
 import { S3ImageStorage } from './s3-image-storage';
 import { VenueRecognitionController } from './venue-recognition.controller';
 
+/** The object storage of photos (MinIO locally); exported for the platform module's venue photos. */
+export const imageStorageProvider = {
+  provide: IMAGE_STORAGE,
+  inject: [ConfigService],
+  useFactory: (config: ConfigService<Env, true>): ImageStoragePort =>
+    new S3ImageStorage({
+      S3_ENDPOINT: config.get('S3_ENDPOINT', { infer: true }),
+      S3_REGION: config.get('S3_REGION', { infer: true }),
+      S3_BUCKET: config.get('S3_BUCKET', { infer: true }),
+      S3_ACCESS_KEY_ID: config.get('S3_ACCESS_KEY_ID', { infer: true }),
+      S3_SECRET_ACCESS_KEY: config.get('S3_SECRET_ACCESS_KEY', { infer: true }),
+    }),
+};
+
 @Module({
   imports: [DatabaseModule, ThrottlingStorageModule, LotsModule],
   controllers: [VenueRecognitionController],
   providers: [
     RecognitionService,
     { provide: DRAFT_LOT_WRITER, useExisting: LotsService },
-    {
-      provide: IMAGE_STORAGE,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): ImageStoragePort =>
-        new S3ImageStorage({
-          S3_ENDPOINT: config.get('S3_ENDPOINT', { infer: true }),
-          S3_REGION: config.get('S3_REGION', { infer: true }),
-          S3_BUCKET: config.get('S3_BUCKET', { infer: true }),
-          S3_ACCESS_KEY_ID: config.get('S3_ACCESS_KEY_ID', { infer: true }),
-          S3_SECRET_ACCESS_KEY: config.get('S3_SECRET_ACCESS_KEY', { infer: true }),
-        }),
-    },
+    imageStorageProvider,
     {
       provide: RECOGNITION_QUEUE,
       inject: [ConfigService],
@@ -37,6 +40,7 @@ import { VenueRecognitionController } from './venue-recognition.controller';
         new RecognitionQueue(config.get('REDIS_URL', { infer: true })),
     },
   ],
+  exports: [IMAGE_STORAGE],
 })
 export class RecognitionModule implements OnApplicationShutdown {
   constructor(

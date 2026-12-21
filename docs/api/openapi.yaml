@@ -9,6 +9,7 @@ info:
     | Споживач | Префікс шляхів | Автентифікація |
     | --- | --- | --- |
     | Мобільний застосунок персоналу (React Native) | `/v1/auth/*`, `/v1/venue/*` | JWT Bearer (`BearerAuth`) |
+    | Мобільний застосунок оператора платформи | `/v1/auth/*`, `/v1/platform/*` | JWT Bearer (`BearerAuth`), роль `operator` |
     | B2C-модуль маркетплейсу | `/v1/lots/*`, `/v1/orders/*` | API-ключ у заголовку `X-API-Key` (`ApiKeyAuth`) |
     | Docker Compose, моніторинг | `/v1/health` | Не потрібна |
 
@@ -23,6 +24,7 @@ info:
     - Кожна відповідь містить заголовок `X-Correlation-Id`; значення із запиту зберігається, за його відсутності генерується сервером.
     - Ліміт запитів — 100 за хвилину на ключ (ідентифікатор користувача або API-ключ); перевищення дає `429` із заголовком `Retry-After`.
     - Ресурси закладу ідентифікуються за `venue_id` з JWT. Звернення до ресурсу іншого закладу дає `404`; виклик операції, недоступної ролі, дає `403`.
+    - Роль `operator` (оператор платформи) не належить жодному закладу: у JWT `venue_id` дорівнює `null`. Їй відкриті лише `/v1/platform/*`, а `/v1/platform/*` закриті для ролей закладу (`403`).
     - Роль `cashier` не має доступу до змін меню й категорій, облікових записів та аналітики; операції читання меню й категорій доступні обом ролям.
 
     **Автентифікація персоналу.** Access-токен JWT (RS256, строк дії не більше 15 хв) передається в заголовку `Authorization: Bearer <token>`. Refresh-токен діє не більше 7 діб і замінюється при кожному використанні; повторне використання замінного токена відкликає весь ланцюг токенів.
@@ -56,6 +58,8 @@ tags:
     description: Погашення QR-кодів.
   - name: Analytics
     description: Фінансова аналітика закладу (роль `admin`).
+  - name: Platform
+    description: Підключення закладів і ключі API (роль `operator`).
   - name: Lots
     description: Лоти для B2C-модуля.
   - name: Orders
@@ -355,6 +359,8 @@ paths:
                       $ref: '#/components/schemas/Category'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -477,6 +483,8 @@ paths:
                 $ref: '#/components/schemas/CategoryPairs'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -545,6 +553,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -600,6 +610,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -721,6 +733,8 @@ paths:
                 message: Only JPEG and PNG images are accepted.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '413':
           description: Розмір файлу перевищує 10 МБ.
           content:
@@ -758,6 +772,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -798,6 +814,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -854,6 +872,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -882,6 +902,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -908,6 +930,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -941,6 +965,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -987,6 +1013,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1015,6 +1043,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1047,6 +1077,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1119,6 +1151,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Токен не знайдено або належить іншому закладу.
           content:
@@ -1188,6 +1222,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Токен або код не знайдено чи належить іншому закладу.
           content:
@@ -1293,6 +1329,8 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1315,6 +1353,8 @@ paths:
                 $ref: '#/components/schemas/TodaySummary'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1408,6 +1448,481 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   # --- Ендпоінти B2C-модуля (узгоджений контракт b2c-contract.yaml) ---
+  /v1/platform/venues:
+    get:
+      tags: [Platform]
+      operationId: listPlatformVenues
+      summary: Перелік усіх закладів платформи
+      description: 'Роль: `operator`. Нові заклади — першими.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Заклади платформи.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlatformVenue'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Platform]
+      operationId: createPlatformVenue
+      summary: Підключення закладу разом із першим адміністратором
+      description: 'Роль: `operator`. Заклад і адміністратор створюються разом або не створюються зовсім.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlatformVenueRequest'
+      responses:
+        '201':
+          description: Заклад і адміністратора створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Логін адміністратора вже використовується.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: LOGIN_TAKEN
+                message: Login is already in use.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}:
+    get:
+      tags: [Platform]
+      operationId: getPlatformVenue
+      summary: Картка закладу з його адміністраторами
+      description: 'Роль: `operator`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Заклад і його адміністратори.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Platform]
+      operationId: updatePlatformVenue
+      summary: Зміна даних закладу
+      description: 'Роль: `operator`. Оптимістичне блокування: `version` — версія, яку бачив оператор; застаріла → 409 `VERSION_CONFLICT`. Зміна назви, адреси чи координат оновлює `updated_at` опублікованих лотів закладу, щоб клієнти стрічки з `updated_since` отримали лоти з новими даними закладу. Подія `platform.venue_updated` у журналі безпеки (лише назви змінених полів).'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlatformVenueRequest'
+      responses:
+        '200':
+          description: Заклад після зміни, з новою версією.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Заклад змінили після того, як оператор його відкрив.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: VERSION_CONFLICT
+                message: Venue was modified by another request.
+                details:
+                  expected: 1
+                  actual: 2
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/photo:
+    put:
+      tags: [Platform]
+      operationId: setPlatformVenuePhoto
+      summary: Фото закладу
+      description: 'Роль: `operator`. Необовʼязкове фото закладу (JPEG або PNG, до 10 МБ). Зберігається лише очищена копія: не більше 1024 px, JPEG, без EXIF (координат, автора). Попереднє фото видаляється. Подія `platform.venue_photo_set`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Заклад з новим `photo_url`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          description: Файл не є фото JPEG чи PNG (`INVALID_IMAGE`) або некоректний id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Фото більше за 10 МБ (`IMAGE_TOO_LARGE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Сховище фото тимчасово недоступне.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags: [Platform]
+      operationId: getPlatformVenuePhoto
+      summary: Файл фото закладу
+      description: 'Роль: `operator`. Застосунок оператора завантажує фото за `photo_url` з токеном доступу.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+        - name: v
+          in: query
+          required: false
+          description: Мітка версії фото з `photo_url` (для кешу); сервер її не перевіряє.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Фото (JPEG).
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/suspend:
+    post:
+      tags: [Platform]
+      operationId: suspendPlatformVenue
+      summary: Призупинення закладу
+      description: 'Роль: `operator`. Повне вимкнення: сесії персоналу закриваються, токени персоналу більше не приймаються, вхід відхиляється як для неактивного облікового запису; для B2C-модуля лоти закладу мають статус `withdrawn` (у повній стрічці їх немає), нові покупки відхиляються `LOT_NOT_AVAILABLE`, QR-коди наявних замовлень видаються.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Заклад після зміни (повторний виклик нічого не змінює).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/resume:
+    post:
+      tags: [Platform]
+      operationId: resumePlatformVenue
+      summary: Відновлення закладу
+      description: 'Роль: `operator`. Персонал може знову увійти; лоти повертаються в стрічку зі своїм статусом.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Заклад після зміни (повторний виклик нічого не змінює).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformVenueDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/admins:
+    post:
+      tags: [Platform]
+      operationId: addPlatformVenueAdmin
+      summary: Ще один адміністратор закладу
+      description: 'Роль: `operator`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCashierRequest'
+      responses:
+        '201':
+          description: Адміністратора створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Логін уже використовується.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: LOGIN_TAKEN
+                message: Login is already in use.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/venues/{venueId}/admins/{userId}/password:
+    post:
+      tags: [Platform]
+      operationId: resetPlatformVenueAdminPassword
+      summary: Скидання пароля адміністратора закладу
+      description: 'Роль: `operator`. Новий пароль задає оператор; блокування входу знімається, усі сесії адміністратора закриваються. Касир, адміністратор іншого закладу чи неактивний обліковий запис — `404`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+        - name: userId
+          in: path
+          required: true
+          description: Ідентифікатор адміністратора.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetAdminPasswordRequest'
+      responses:
+        '204':
+          description: Пароль змінено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/api-keys:
+    get:
+      tags: [Platform]
+      operationId: listPlatformApiKeys
+      summary: Ключі API B2C-модуля
+      description: 'Роль: `operator`. Значення ключів не повертаються ніколи.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Ключі (від найстаршого).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Platform]
+      operationId: createPlatformApiKey
+      summary: Новий ключ API B2C-модуля
+      description: 'Роль: `operator`. Значення ключа є лише в цій відповіді; зберігається тільки його SHA-256. Одночасно діють не більше двох ключів.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApiKeyRequest'
+      responses:
+        '201':
+          description: Ключ створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedApiKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Уже діють два ключі; спершу відкличте старий.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: API_KEY_LIMIT_REACHED
+                message: Too many active API keys; revoke an old one first.
+                details:
+                  max_active: 2
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/api-keys/{keyId}/revoke:
+    post:
+      tags: [Platform]
+      operationId: revokePlatformApiKey
+      summary: Відкликання ключа API
+      description: 'Роль: `operator`. Ключ перестає діяти з наступного запиту; повторне відкликання нічого не змінює.'
+      x-required-roles: [operator]
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          description: Ідентифікатор ключа.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ключ відкликано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/health:
     get:
       tags: [System]
@@ -1861,6 +2376,14 @@ components:
         minimum: 1
 
   parameters:
+    VenueId:
+      name: venueId
+      in: path
+      required: true
+      description: Ідентифікатор закладу.
+      schema:
+        type: string
+        format: uuid
     LotId:
       name: lotId
       in: path
@@ -2062,6 +2585,7 @@ components:
             - ACCOUNT_LOCKED
             - INVALID_REFRESH_TOKEN
             - LOGIN_TAKEN
+            - API_KEY_LIMIT_REACHED
             - CATEGORY_NAME_TAKEN
             - CATEGORY_NOT_EMPTY
             - INVALID_IMAGE
@@ -2155,6 +2679,166 @@ components:
         created_at:
           type: string
           format: date-time
+
+    PlatformVenue:
+      type: object
+      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, version, photo_url, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          description: Часовий пояс IANA (напр. `Europe/Kyiv`).
+        status:
+          type: string
+          enum: [active, suspended]
+          description: '`suspended` — заклад призупинено оператором: персонал не працює, лоти приховано від покупців.'
+        active_staff_count:
+          type: integer
+          minimum: 0
+        active_lot_count:
+          type: integer
+          minimum: 0
+          description: Кількість опублікованих лотів, вікно видачі яких ще не скінчилось. Лише число — самі лоти оператору не видно.
+        version:
+          type: integer
+          minimum: 1
+          description: Версія для оптимістичного блокування змін закладу.
+        photo_url:
+          type: [string, 'null']
+          description: Шлях до фото закладу (`GET`, з токеном оператора); `null` — фото немає, застосунок показує іконку.
+        created_at:
+          type: string
+          format: date-time
+
+    PlatformVenueDetail:
+      allOf:
+        - $ref: '#/components/schemas/PlatformVenue'
+        - type: object
+          required: [admins]
+          properties:
+            admins:
+              type: array
+              description: Адміністратори закладу (без паролів).
+              items:
+                $ref: '#/components/schemas/Staff'
+
+    ApiKey:
+      type: object
+      required: [id, name, created_at, revoked_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+
+    CreatedApiKey:
+      allOf:
+        - $ref: '#/components/schemas/ApiKey'
+        - type: object
+          required: [key]
+          properties:
+            key:
+              type: string
+              description: Значення ключа для заголовка `X-API-Key`; показується один раз.
+
+    CreateApiKeyRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    ResetAdminPasswordRequest:
+      type: object
+      required: [password]
+      additionalProperties: false
+      properties:
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          format: password
+
+    UpdatePlatformVenueRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      minProperties: 2
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          description: Часовий пояс IANA (напр. `Europe/Kyiv`).
+
+    CreatePlatformVenueRequest:
+      type: object
+      required: [name, address, latitude, longitude, admin]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          default: Europe/Kyiv
+          description: Часовий пояс IANA.
+        admin:
+          $ref: '#/components/schemas/CreateCashierRequest'
 
     DisplayName:
       type: string

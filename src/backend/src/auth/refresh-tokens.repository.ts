@@ -8,9 +8,11 @@ export interface StoredRefreshToken {
   expiresAt: Date;
   rotatedAt: Date | null;
   revokedAt: Date | null;
-  venueId: string;
+  venueId: string | null;
   role: Role;
   userIsActive: boolean;
+  /** The venue is suspended by the platform operator: its staff cannot continue a session. */
+  venueSuspended: boolean;
 }
 
 interface StoredRefreshTokenRow {
@@ -20,9 +22,10 @@ interface StoredRefreshTokenRow {
   expires_at: Date;
   rotated_at: Date | null;
   revoked_at: Date | null;
-  venue_id: string;
+  venue_id: string | null;
   role: Role;
   is_active: boolean;
+  venue_suspended: boolean;
 }
 
 /** SQL for table `refresh_tokens`; only the SHA-256 of a token is ever stored or looked up. */
@@ -41,8 +44,8 @@ export const refreshTokensRepository = {
   async findForUpdate(db: Queryable, tokenHash: Buffer): Promise<StoredRefreshToken | undefined> {
     const result = await db.query<StoredRefreshTokenRow>(
       `SELECT t.id, t.user_id, t.family_id, t.expires_at, t.rotated_at, t.revoked_at,
-              u.venue_id, u.role, u.is_active
-       FROM refresh_tokens t JOIN users u ON u.id = t.user_id
+              u.venue_id, u.role, u.is_active, (v.suspended_at IS NOT NULL) AS venue_suspended
+       FROM refresh_tokens t JOIN users u ON u.id = t.user_id LEFT JOIN venues v ON v.id = u.venue_id
        WHERE t.token_hash = $1
        FOR UPDATE OF t`,
       [tokenHash],
@@ -59,6 +62,7 @@ export const refreshTokensRepository = {
       venueId: row.venue_id,
       role: row.role,
       userIsActive: row.is_active,
+      venueSuspended: row.venue_suspended,
     };
   },
 

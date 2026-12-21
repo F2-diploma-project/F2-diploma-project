@@ -2,9 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type StaffRole = 'cashier' | 'admin';
 
-/** Сесія працівника. Роль береться з JWT після `POST /v1/auth/login`. */
+/** Хто увійшов: працівник закладу чи оператор платформи (не належить жодному закладу). */
+export type SessionRole = StaffRole | 'operator';
+
+/** Сесія. Роль береться з JWT після `POST /v1/auth/login`. */
 export interface StaffSession {
-  role: StaffRole;
+  role: SessionRole;
   login: string;
 }
 

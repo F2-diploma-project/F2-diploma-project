@@ -10,7 +10,9 @@ import { ME_ADMIN, tokenPair } from '../__fixtures__/fakeApi';
 import type { AuthErrorCode } from '../auth';
 import type { MenuErrorCode, MenuItemInput, MenuItemPatch } from '../menu';
 import { FIXTURE_CATEGORIES, FIXTURE_LOTS, FIXTURE_MENU, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
+import { createMockPlatformService } from '../mockPlatform';
 import type { PickupErrorCode } from '../pickup';
+import type { PlatformErrorCode } from '../platform';
 import type { CreateCashierRequest, StaffErrorCode, StaffPatch } from '../staff';
 import type { LotCreate, LotErrorCode, LotPatch } from '../types';
 
@@ -217,6 +219,21 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(reviewOp).not.toContain('INVALID_STATE_TRANSITION');
   });
 
+  it('оператор платформи: заклади, картка закладу й ключі заглушки мають форму PlatformVenue, PlatformVenueDetail, ApiKey', async () => {
+    const platform = createMockPlatformService({ delayMs: 0 });
+    // У заглушці фото — вбудоване («mock:…»); в API на цьому місці шлях до фото.
+    const apiPhoto = (url: string | null) => (url === null ? null : '/v1/platform/venues/x/photo?v=y');
+    for (const v of await platform.listVenues()) {
+      const apiVenue = { ...v, photo_url: apiPhoto(v.photo_url) };
+      expect(mismatches(apiVenue, schemaOf('PlatformVenue'))).toEqual([]);
+      expect(extraKeys(apiVenue, 'PlatformVenue')).toEqual([]);
+    }
+    const detail = await platform.getVenue('venue-zhyto');
+    expect(mismatches({ ...detail, photo_url: apiPhoto(detail.photo_url) }, schemaOf('PlatformVenueDetail'))).toEqual([]);
+    for (const k of await platform.listApiKeys()) expect(mismatches(k, schemaOf('ApiKey'))).toEqual([]);
+    expect(mismatches(await platform.createApiKey('Новий'), schemaOf('CreatedApiKey'))).toEqual([]);
+  });
+
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
     // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
     const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, RATE_LIMITED: true };
@@ -226,7 +243,14 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     const lots: Record<Exclude<LotErrorCode, 'NETWORK' | 'NOT_FOUND' | 'INVALID_STATE' | 'VALIDATION'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true, LOT_HAS_ORDERS: true };
     // READ_ONLY — лише заглушка (позиції з каси); каси на сервері ще немає.
     const menu: Record<Exclude<MenuErrorCode, 'NETWORK' | 'NOT_FOUND' | 'VALIDATION' | 'READ_ONLY'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true };
-    const codes = [...Object.keys(pickup), ...Object.keys(auth), ...Object.keys(staff), ...Object.keys(lots), ...Object.keys(menu)];
+    const platform: Record<Exclude<PlatformErrorCode, 'NETWORK' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN'>, true> = {
+      LOGIN_TAKEN: true,
+      VERSION_CONFLICT: true,
+      API_KEY_LIMIT_REACHED: true,
+      INVALID_IMAGE: true,
+      IMAGE_TOO_LARGE: true,
+    };
+    const codes = [...Object.keys(pickup), ...Object.keys(auth), ...Object.keys(staff), ...Object.keys(lots), ...Object.keys(menu), ...Object.keys(platform)];
     expect(codes.filter((c) => !API_ERROR_CODES.includes(c))).toEqual([]);
   });
 });
