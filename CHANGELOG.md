@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-20
 
+### Stop incompatible server update suggestions — 08:22 UTC
+
+**Summary:** The update bot no longer proposes server updates that cannot work with the current setup.
+**Details:** The bot stops suggesting new major versions of TypeScript (the test tool does not support them yet) and of Node type definitions (the server runs on Node 24). Minor and patch updates still arrive weekly. No code change.
+
 ### Add the platform operator role — 08:09 UTC
 
 **Summary:** A platform operator can now connect venues, see them on a map, pause or resume them, manage their admins and issue keys for the buyers app — all from the phone.
