@@ -4,7 +4,7 @@ import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from './orders';
 import { MenuError, type Category, type MenuItem, type MenuService, type PosService, type PosStatus } from './menu';
-import { addDays, isoDate, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type TrendPoint } from './analytics';
+import { addDays, isoDate, JOURNAL_MAX_DAYS, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type SaleRecord, type SaleState, type ShiftReportItem, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
 
 /** Спільне сховище заглушки: лоти, завдання розпізнавання. Замінюється на клієнт API. */
@@ -78,6 +78,26 @@ export const FIXTURE_STAFF: Staff[] = [
 ];
 
 /** Виторг за днем тижня (₴, неділя — 0) для тестової динаміки; усі тижні до поточного — на 15 % слабші. */
+/** Продажі одного дня в журналі заглушки: назва, фото, кількість, ціна (коп.), час покупки, стан. */
+type SaleSeed = [string, keyof typeof P, number, number, string, SaleState];
+const TODAY_SALES: SaleSeed[] = [
+  ['Сирник із родзинками', 'syrtea', 3, 2000, '19:42', 'awaiting'],
+  ['Круасан з мигдалем', 'croissant', 1, 4500, '18:15', 'not_picked_up'],
+  ['Круасан з мигдалем', 'croissant', 2, 4500, '17:58', 'redeemed'],
+  ['Сет «Круасан + кава»', 'set', 2, 6900, '16:30', 'redeemed'],
+];
+const EARLIER_SALES: SaleSeed[] = [
+  ['Круасан з мигдалем', 'croissant', 1, 4500, '20:05', 'not_picked_up'],
+  ['Круасан з мигдалем', 'croissant', 2, 4500, '18:40', 'redeemed'],
+  ['Багет житній', 'bread', 2, 2500, '17:30', 'redeemed'],
+];
+
+/** Звіт за зміну заглушки: позиції дня (сьогодні — одна ще в продажу). */
+const SHIFT_SEED: Omit<ShiftReportItem, 'lot_id' | 'pickup_from' | 'pickup_to'>[] = [
+  { lot_name: 'Круасан з мигдалем', photo_url: P.croissant, pickup_ended: true, withdrawn: false, offered: 10, sold: 6, redeemed: 4, not_picked_up: 2, unsold: 4, on_sale: 0, sold_minor: 30000, unsold_minor: 20000 },
+  { lot_name: 'Багет житній', photo_url: P.bread, pickup_ended: false, withdrawn: false, offered: 3, sold: 1, redeemed: 0, not_picked_up: 0, unsold: 0, on_sale: 2, sold_minor: 4000, unsold_minor: 0 },
+];
+
 const WEEKDAY_REVENUE = [1500, 1300, 1700, 1100, 2200, 2600, 1900];
 
 const token = (seed: string) => `${seed}${'_'.repeat(43)}`.slice(0, 43);
@@ -413,6 +433,37 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     for (let date = from; date <= to; date = addDays(date, 1)) points.push(pointFor(date));
     return points;
   };
+  const atOn = (date: string, hhmm: string) => {
+    const [y, m, d] = date.split('-').map(Number);
+    const [hh, mm] = hhmm.split(':').map(Number);
+    return new Date(y, m - 1, d, hh, mm).toISOString();
+  };
+  /** Продажі журналу за днями `from`…`to`, новіші першими; дні в майбутньому й без продажів пропущено. */
+  const journalBetween = (from: string, to: string): SaleRecord[] => {
+    if (sales === 'none') return [];
+    const today = isoDate(now());
+    const rows: SaleRecord[] = [];
+    for (let date = to; date >= from; date = addDays(date, -1)) {
+      if (date > today) continue;
+      (date === today ? TODAY_SALES : EARLIER_SALES).forEach(([name, photo, quantity, price, time, state], n) => {
+        const purchased = atOn(date, time);
+        rows.push({
+          order_id: `order-${date}-${n}`,
+          lot_name: name,
+          photo_url: P[photo],
+          quantity,
+          unit_price_minor: price,
+          total_minor: quantity * price,
+          purchased_at: purchased,
+          purchased_date: date,
+          pickup_to: atOn(date, '21:00'),
+          state,
+          redeemed_at: state === 'redeemed' ? new Date(new Date(purchased).getTime() + 22 * 60_000).toISOString() : null,
+        });
+      });
+    }
+    return rows;
+  };
   const analyticsWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new Error('NETWORK')) : resolve()), delayMs));
 
   const analyticsService: AnalyticsService = {
@@ -437,6 +488,54 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       await analyticsWait();
       if (to < from || pointsBetween(from, to).length > TREND_MAX_DAYS) throw new Error('VALIDATION_ERROR');
       return { from, to, currency: 'UAH', points: pointsBetween(from, to) };
+    },
+    async sales({ from, to, state, cursor, limit = 50 }) {
+      await analyticsWait();
+      if (to < from || pointsBetween(from, to).length > JOURNAL_MAX_DAYS) throw new Error('VALIDATION_ERROR');
+      const all = journalBetween(from, to);
+      const filtered = state ? all.filter((r) => r.state === state) : all;
+      const start = cursor ? Number(cursor) : 0;
+      const items = filtered.slice(start, start + limit);
+      const days = [...new Set(all.map((r) => r.purchased_date))].map((date) => {
+        const rows = all.filter((r) => r.purchased_date === date);
+        return { date, orders_count: rows.length, items_count: rows.reduce((n, r) => n + r.quantity, 0), revenue_minor: rows.reduce((n, r) => n + r.total_minor, 0) };
+      });
+      return {
+        from,
+        to,
+        currency: 'UAH',
+        totals: {
+          orders_count: all.length,
+          items_count: all.reduce((n, r) => n + r.quantity, 0),
+          revenue_minor: all.reduce((n, r) => n + r.total_minor, 0),
+          redeemed_items_count: all.filter((r) => r.state === 'redeemed').reduce((n, r) => n + r.quantity, 0),
+          not_picked_up_count: all.filter((r) => r.state === 'not_picked_up').length,
+        },
+        days,
+        items,
+        next_cursor: start + limit < filtered.length ? String(start + limit) : null,
+      };
+    },
+    async shiftReport(date) {
+      await analyticsWait();
+      const today = isoDate(now());
+      const day = date ?? today;
+      const seed = sales === 'none' ? [] : day === today ? SHIFT_SEED : SHIFT_SEED.map((i) => ({ ...i, pickup_ended: true, on_sale: 0, unsold: i.unsold + i.on_sale, unsold_minor: i.unsold_minor + i.on_sale * 4000 }));
+      const items: ShiftReportItem[] = seed.map((i, n) => ({ ...i, lot_id: `lot-shift-${day}-${n}`, pickup_from: atOn(day, '17:00'), pickup_to: atOn(day, n === 0 ? '19:00' : '23:00') }));
+      const keys = ['offered', 'sold', 'redeemed', 'not_picked_up', 'unsold', 'on_sale', 'sold_minor', 'unsold_minor'] as const;
+      const totals = Object.fromEntries(keys.map((k) => [k, items.reduce((n, i) => n + i[k], 0)])) as Record<(typeof keys)[number], number>;
+      return { date: day, currency: 'UAH', generated_at: now().toISOString(), totals, items };
+    },
+    async exportCsv(from, to) {
+      await analyticsWait();
+      const money = (minor: number) => (minor / 100).toFixed(2).replace('.', ',');
+      const lines = [['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано']];
+      for (const r of [...journalBetween(from, to)].reverse()) {
+        const time = new Date(r.purchased_at);
+        lines.push([r.purchased_date, `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`, 'Продаж', r.lot_name, String(r.quantity), money(r.unit_price_minor), money(r.total_minor), r.state === 'redeemed' ? 'так' : 'ні']);
+        if (r.state === 'not_picked_up') lines.push([r.purchased_date, '21:00', 'Списання', r.lot_name, '2', money(r.unit_price_minor), money(2 * r.unit_price_minor), '']);
+      }
+      return `\uFEFF${lines.map((l) => l.map((c) => (/[;"\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\r\n')}\r\n`;
     },
   };
 

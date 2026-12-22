@@ -2,7 +2,7 @@
  * Лоти, видача, персонал і меню поверх клієнта API — ті самі інтерфейси, що й у заглушки (`mockStore.ts`).
  * Контракт — `docs/api/openapi.yaml`. Чого в API немає (фото лота, звичайна ціна, одиниця), застосунок не вигадує.
  */
-import type { AnalyticsService, AnalyticsSummary, SalesTrend } from '../analytics';
+import type { AnalyticsService, AnalyticsSummary, SalesJournal, SalesTrend, ShiftReport } from '../analytics';
 import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
@@ -266,5 +266,14 @@ export function createApiAnalyticsService(client: ApiClient): AnalyticsService {
   return {
     summary: (period) => client.get<AnalyticsSummary>(`/v1/venue/analytics/summary?${new URLSearchParams({ period }).toString()}`),
     salesTrend: (from, to) => client.get<SalesTrend>(`/v1/venue/analytics/sales-trend?${new URLSearchParams({ from, to }).toString()}`),
+    sales: ({ from, to, state, cursor, limit }) => {
+      const params = new URLSearchParams({ from, to });
+      if (state) params.set('state', state);
+      if (cursor) params.set('cursor', cursor);
+      if (limit !== undefined) params.set('limit', String(limit));
+      return client.get<SalesJournal>(`/v1/venue/analytics/sales?${params.toString()}`);
+    },
+    shiftReport: (date) => client.get<ShiftReport>(`/v1/venue/analytics/shift-report${date ? `?${new URLSearchParams({ date }).toString()}` : ''}`),
+    exportCsv: (from, to) => client.getText(`/v1/venue/analytics/export?${new URLSearchParams({ from, to }).toString()}`),
   };
 }

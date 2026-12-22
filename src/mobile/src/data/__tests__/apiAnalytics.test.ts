@@ -35,6 +35,25 @@ describe('аналітика через бекенд', () => {
     await expect(t.analytics.salesTrend('2026-12-08', '2026-12-21')).resolves.toEqual(trend);
   });
 
+  it('журнал: період, фільтр стану й наступна сторінка — у запиті', async () => {
+    const page = { from: '2026-12-15', to: '2026-12-21', currency: 'UAH', totals: { orders_count: 0, items_count: 0, revenue_minor: 0, redeemed_items_count: 0, not_picked_up_count: 0 }, days: [], items: [], next_cursor: null };
+    const t = await setup({ 'GET /v1/venue/analytics/sales?from=2026-12-15&to=2026-12-21&state=not_picked_up&cursor=abc': [json(200, page)] });
+    await expect(t.analytics.sales({ from: '2026-12-15', to: '2026-12-21', state: 'not_picked_up', cursor: 'abc' })).resolves.toEqual(page);
+  });
+
+  it('звіт за зміну: без дати — сьогодні, з датою — того дня', async () => {
+    const report = { date: '2026-12-20', currency: 'UAH', generated_at: 'x', totals: {}, items: [] };
+    const t = await setup({ 'GET /v1/venue/analytics/shift-report': [json(200, { ...report, date: '2026-12-21' })], 'GET /v1/venue/analytics/shift-report?date=2026-12-20': [json(200, report)] });
+    await expect(t.analytics.shiftReport()).resolves.toMatchObject({ date: '2026-12-21' });
+    await expect(t.analytics.shiftReport('2026-12-20')).resolves.toEqual(report);
+  });
+
+  it('експорт повертає текст файла CSV', async () => {
+    const csv = 'Дата;Час\r\n2026-12-21;19:42\r\n';
+    const t = await setup({ 'GET /v1/venue/analytics/export?from=2026-12-15&to=2026-12-21': [json(200, csv)] });
+    await expect(t.analytics.exportCsv('2026-12-15', '2026-12-21')).resolves.toBe(csv);
+  });
+
   it('помилку сервера передає екрану', async () => {
     const t = await setup({ 'GET /v1/venue/analytics/summary?period=day': [json(500, { code: 'INTERNAL_ERROR', message: 'x' })] });
     await expect(t.analytics.summary('day')).rejects.toBeDefined();

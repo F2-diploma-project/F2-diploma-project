@@ -42,6 +42,8 @@ export interface ApiClientOptions {
 export interface ApiClient {
   login(login: string, password: string): Promise<void>;
   get<T>(path: string): Promise<T>;
+  /** GET, що повертає текст (напр. файл CSV), а не JSON. */
+  getText(path: string): Promise<string>;
   /** Запит із ключем (POST, PATCH) — з тим самим тихим оновленням, що й `get`. */
   request<T>(method: Method, path: string, body?: unknown): Promise<T>;
   /** Чи є збережений вхід (без звернення до сервера). */
@@ -81,10 +83,10 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
   let refreshing: Promise<void> | null = null;
   const listeners = new Set<() => void>();
 
-  async function send(method: Method, path: string, body?: unknown, accessToken?: string, timeout = timeoutMs): Promise<unknown> {
+  async function send(method: Method, path: string, body?: unknown, accessToken?: string, timeout = timeoutMs, asText = false): Promise<unknown> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: asText ? 'text/csv, application/json' : 'application/json' };
     // Файл (multipart): тип із межею формує сам fetch — JSON-заголовок його зламав би.
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
@@ -97,6 +99,7 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     } finally {
       clearTimeout(timer);
     }
+    if (asText && response.ok) return response.text();
     const data: unknown = await response.json().catch(() => null);
     if (response.ok) return data;
     const code = isRecord(data) && typeof data.code === 'string' ? data.code : `HTTP_${response.status}`;
@@ -146,16 +149,16 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     return access.token;
   }
 
-  async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: Method, path: string, body?: unknown, asText = false): Promise<T> {
     try {
-      return (await send(method, path, body, await validAccessToken())) as T;
+      return (await send(method, path, body, await validAccessToken(), timeoutMs, asText)) as T;
     } catch (e) {
       if (!(e instanceof ApiRequestError) || e.code !== 'UNAUTHORIZED') throw e;
     }
     // Короткий ключ відхилено (напр. годинник телефона спішить) — одна спроба з новим.
     access = null;
     try {
-      return (await send(method, path, body, await validAccessToken())) as T;
+      return (await send(method, path, body, await validAccessToken(), timeoutMs, asText)) as T;
     } catch (e) {
       if (e instanceof ApiRequestError && e.code === 'UNAUTHORIZED') return expire();
       throw e;
@@ -171,7 +174,11 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
       return request<T>('GET', path);
     },
 
-    request,
+    getText(path: string): Promise<string> {
+      return request<string>('GET', path, undefined, true);
+    },
+
+    request: (method, path, body) => request(method, path, body),
 
     async hasSession() {
       return (await storage.getItem(REFRESH_TOKEN_KEY)) !== null;
