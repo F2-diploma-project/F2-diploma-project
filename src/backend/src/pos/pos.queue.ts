@@ -12,10 +12,37 @@ const CONNECTION_TIMEOUT_MS = 1000;
 const ENQUEUE_TIMEOUT_MS = 2000;
 
 export interface PosImportJobData {
-  /** pos_import_runs.id; also the BullMQ job id, so a repeated enqueue is ignored. */
-  runId: string;
+  /**
+   * pos_import_runs.id; also the BullMQ job id, so a repeated enqueue is ignored. Absent in the jobs of the daily
+   * scheduler: the consumer creates the run of the day itself.
+   */
+  runId?: string;
   venueId: string;
 }
+
+/** Name of the jobs the daily scheduler of a venue produces. */
+export const SCHEDULED_JOB_NAME = 'scheduled';
+
+/** The daily import of a venue as BullMQ stores it. */
+export interface PosImportSchedule {
+  /** Venue local time `HH:MM`. */
+  importTime: string;
+  /** IANA timezone of the venue. */
+  timezone: string;
+}
+
+export function schedulerKey(venueId: string): string {
+  return `pos-import:${venueId}`;
+}
+
+/** `HH:MM` → the cron pattern `M H * * *` (minutes and hours without leading zeros). */
+export function cronPattern(importTime: string): string {
+  const [hours = '0', minutes = '0'] = importTime.split(':');
+  return `${String(Number(minutes))} ${String(Number(hours))} * * *`;
+}
+
+/** States of a job that still waits for (or is in) the consumer. */
+const PENDING_STATES = ['waiting', 'delayed', 'prioritized', 'waiting-children'] as const;
 
 async function withinTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
@@ -50,7 +77,7 @@ export class PosImportQueue {
     this.queue.on('error', () => undefined);
   }
 
-  async enqueue(data: PosImportJobData): Promise<void> {
+  async enqueue(data: { runId: string; venueId: string }): Promise<void> {
     await withinTimeout(
       this.queue.add('import', data, {
         jobId: data.runId,
@@ -59,6 +86,71 @@ export class PosImportQueue {
         backoff: { type: 'exponential', delay: POS_IMPORT_BACKOFF_MS },
       }),
     );
+  }
+
+  /** Creates or moves the daily scheduler `pos-import:<venueId>` (the venue's local time and timezone). */
+  async upsertSchedule(venueId: string, schedule: PosImportSchedule): Promise<void> {
+    await withinTimeout(
+      this.queue.upsertJobScheduler(
+        schedulerKey(venueId),
+        { pattern: cronPattern(schedule.importTime), tz: schedule.timezone },
+        {
+          name: SCHEDULED_JOB_NAME,
+          data: { venueId },
+          opts: { removeOnComplete: true, removeOnFail: true },
+        },
+      ),
+    );
+  }
+
+  async removeSchedule(venueId: string): Promise<void> {
+    await withinTimeout(this.queue.removeJobScheduler(schedulerKey(venueId)));
+  }
+
+  /** The schedulers of the queue by venue id, for the maintenance pass. */
+  async listSchedules(): Promise<Map<string, { pattern: string | null; tz: string | null }>> {
+    const schedulers = await withinTimeout(this.queue.getJobSchedulers());
+    const result = new Map<string, { pattern: string | null; tz: string | null }>();
+    for (const scheduler of schedulers) {
+      if (!scheduler.key.startsWith('pos-import:')) continue;
+      result.set(scheduler.key.slice('pos-import:'.length), { pattern: scheduler.pattern ?? null, tz: scheduler.tz ?? null });
+    }
+    return result;
+  }
+
+  /**
+   * Removes the venue's jobs that have not started yet (waiting, delayed, prioritized). A job already in the consumer
+   * finishes on its own and finds no connection.
+   */
+  async removePendingJobs(venueId: string): Promise<number> {
+    const jobs = await withinTimeout(this.queue.getJobs([...PENDING_STATES]));
+    let removed = 0;
+    for (const job of jobs) {
+      if (job.data.venueId !== venueId) continue;
+      try {
+        await withinTimeout(job.remove());
+        removed += 1;
+      } catch {
+        // The job was picked up meanwhile (locked); the consumer handles it.
+      }
+    }
+    return removed;
+  }
+
+  /** True while the run's job waits for or is in the consumer. */
+  async isPending(runId: string): Promise<boolean> {
+    const job = await withinTimeout(this.queue.getJob(runId));
+    if (!job) return false;
+    const state = await withinTimeout(job.getState());
+    return state !== 'completed' && state !== 'failed' && state !== 'unknown';
+  }
+
+  /** Drops a finished job with this id, so the id can be enqueued again. */
+  async discardFinished(runId: string): Promise<void> {
+    const job = await withinTimeout(this.queue.getJob(runId));
+    if (!job) return;
+    const state = await withinTimeout(job.getState());
+    if (state === 'completed' || state === 'failed') await withinTimeout(job.remove());
   }
 
   async close(): Promise<void> {

@@ -121,6 +121,16 @@ export class CatalogService {
     return result;
   }
 
+  /** On a POS disconnect, inside the caller's transaction: POS items become manual ones (UC-3). */
+  async releasePosItems(client: PoolClient, venueId: string): Promise<void> {
+    await catalogRepository.releasePosItems(client, venueId);
+  }
+
+  /** On a change of the POS account, inside the caller's transaction: the old account's ids no longer apply. */
+  async forgetPosIds(client: PoolClient, venueId: string): Promise<void> {
+    await catalogRepository.forgetPosIds(client, venueId);
+  }
+
   private async nameMustBeFree<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();

@@ -11,3 +11,11 @@ export type { PosMenuUpsertResult };
 export interface PosMenuWriter {
   upsertFromPos(client: PoolClient, venueId: string, items: PosMenuProduct[]): Promise<PosMenuUpsertResult>;
 }
+
+/** What the connection management needs from the catalog, inside its own transaction. CatalogService satisfies it. */
+export interface PosCatalogLink {
+  /** On disconnect: POS items become manual ones and keep their POS id. */
+  releasePosItems(client: PoolClient, venueId: string): Promise<void>;
+  /** On a change of the POS account: the old account's ids are forgotten. */
+  forgetPosIds(client: PoolClient, venueId: string): Promise<void>;
+}

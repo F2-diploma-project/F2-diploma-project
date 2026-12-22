@@ -7,8 +7,9 @@ import { describeError } from '../common/describe-error';
 import { WorkerEnv } from '../config/env';
 import { PG_POOL } from '../database/database.module';
 import { PosTokenRejectedError, PosUnavailableError } from '../pos/pos-provider.port';
-import { POS_IMPORT_ATTEMPTS, POS_IMPORT_QUEUE_NAME, PosImportJobData } from '../pos/pos.queue';
+import { POS_IMPORT_ATTEMPTS, POS_IMPORT_QUEUE_NAME, PosImportJobData, PosImportQueue } from '../pos/pos.queue';
 import { PosImportErrorCode, posRepository } from '../pos/pos.repository';
+import { POS_IMPORT_QUEUE } from '../pos/pos.tokens';
 import { ImportMenuUseCase } from './import-menu.use-case';
 
 /** BullMQ consumer of the `pos-import` queue. It has its own Redis connection: a Worker needs maxRetriesPerRequest null. */
@@ -22,6 +23,7 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
     private readonly config: ConfigService<WorkerEnv, true>,
     @Inject(ImportMenuUseCase) private readonly importMenu: ImportMenuUseCase,
     @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(POS_IMPORT_QUEUE) private readonly queue: PosImportQueue,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -43,15 +45,34 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
    * and fail the run after the last attempt. Only fixed error codes reach the journal and the log.
    */
   private async process(job: Job<PosImportJobData>): Promise<void> {
+    const runId = job.data.runId;
+    if (runId === undefined) {
+      await this.startScheduled(job.data.venueId);
+      return;
+    }
     try {
-      await this.importMenu.run(job.data.runId);
+      await this.importMenu.run(runId);
     } catch (error) {
       const code = errorCodeOf(error);
       const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? POS_IMPORT_ATTEMPTS);
       // Only the fixed code goes to BullMQ (stored in Redis); the cause stays in memory.
       if (code !== 'token_rejected' && !lastAttempt) throw new Error(code, { cause: error });
-      await this.fail(job.data.runId, code);
+      await this.fail(runId, code);
       throw new UnrecoverableError(code);
+    }
+  }
+
+  /**
+   * A job of the venue's daily scheduler: records the run of the venue's day (at most one) and queues it as an
+   * ordinary job, so retries and the journal work as for any other run. A failed enqueue is left to pos-maintenance.
+   */
+  private async startScheduled(venueId: string): Promise<void> {
+    const runId = await posRepository.insertScheduledRun(this.pool, venueId);
+    if (runId === null) return; // not connected, the day already has a run, or another import is active
+    try {
+      await this.queue.enqueue({ runId, venueId });
+    } catch (error) {
+      this.logger.warn(JSON.stringify({ event: 'pos.enqueue_failed', run_id: runId, error: describeError(error) }));
     }
   }
 

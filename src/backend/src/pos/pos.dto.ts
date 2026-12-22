@@ -1,21 +1,51 @@
-import { IsString, Length, Matches } from 'class-validator';
-import type { PosConnectionRecord } from './pos.repository';
+import { IsBoolean, IsString, Length, Matches, ValidateIf } from 'class-validator';
+import type { PosConnectionRecord, PosImportRunRecord } from './pos.repository';
 
 export const ACCOUNT_MAX = 63;
 export const POS_TOKEN_MAX = 200;
 
-/** Body of `PUT /v1/venue/pos-connection` (connect, or replace the token). */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME_MESSAGE = 'must be a time HH:MM (00:00-23:59)';
+const present = (_: object, value: unknown): boolean => value !== undefined;
+
+/**
+ * Body of `PUT /v1/venue/pos-connection`: either a key (`account` + `token`: connect, or replace the key) or
+ * settings (`import_time`, `pickup_from`, `pickup_to`, `publish_immediately`), never both. A given field may not be null.
+ */
 export class PutPosConnectionRequest {
+  @ValidateIf((body: PutPosConnectionRequest) => body.account !== undefined || body.token !== undefined)
   @IsString()
   @Length(1, ACCOUNT_MAX)
   @Matches(/^[a-z0-9-]+$/, { message: 'account must contain only lowercase latin letters, digits and hyphens' })
-  account!: string;
+  account?: string;
 
+  @ValidateIf((body: PutPosConnectionRequest) => body.account !== undefined || body.token !== undefined)
   @IsString()
   @Length(1, POS_TOKEN_MAX)
   @Matches(/^\S+$/, { message: 'token must not contain whitespace' })
-  token!: string;
+  token?: string;
+
+  @ValidateIf(present)
+  @IsString()
+  @Matches(TIME, { message: `import_time ${TIME_MESSAGE}` })
+  import_time?: string;
+
+  @ValidateIf(present)
+  @IsString()
+  @Matches(TIME, { message: `pickup_from ${TIME_MESSAGE}` })
+  pickup_from?: string;
+
+  @ValidateIf(present)
+  @IsString()
+  @Matches(TIME, { message: `pickup_to ${TIME_MESSAGE}` })
+  pickup_to?: string;
+
+  @ValidateIf(present)
+  @IsBoolean()
+  publish_immediately?: boolean;
 }
+
+export const SETTINGS_FIELDS = ['import_time', 'pickup_from', 'pickup_to', 'publish_immediately'] as const;
 
 /** `PosConnection` schema of docs/api/openapi.yaml; built explicitly so the token columns never leak. */
 export interface PosConnectionResponse {
@@ -55,5 +85,45 @@ export function toPosConnectionResponse(connection: PosConnectionRecord): PosCon
     version: connection.version,
     created_at: connection.createdAt.toISOString(),
     updated_at: connection.updatedAt.toISOString(),
+  };
+}
+
+/** Error codes the journal may show (fixed list): anything else is shown as `internal_error`. */
+const ERROR_CODES = new Set(['token_rejected', 'pos_unavailable', 'internal_error']);
+/** Warning codes the journal may show; anything else is not shown. */
+const WARNING_CODES = new Set(['discrepancy', 'floor_above_menu', 'pickup_window_passed']);
+
+/** `PosImportRun` schema of docs/api/openapi.yaml. */
+export interface PosImportRunResponse {
+  id: string;
+  kind: string;
+  trigger: string;
+  status: string;
+  created: number;
+  updated: number;
+  skipped: number;
+  floor_applied: number;
+  error_code: string | null;
+  warning_code: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export function toPosImportRunResponse(run: PosImportRunRecord): PosImportRunResponse {
+  return {
+    id: run.id,
+    kind: run.kind,
+    trigger: run.trigger,
+    status: run.status,
+    created: run.created,
+    updated: run.updated,
+    skipped: run.skipped,
+    floor_applied: run.floorApplied,
+    error_code: run.errorCode === null ? null : ERROR_CODES.has(run.errorCode) ? run.errorCode : 'internal_error',
+    warning_code: run.warningCode !== null && WARNING_CODES.has(run.warningCode) ? run.warningCode : null,
+    created_at: run.createdAt.toISOString(),
+    started_at: iso(run.startedAt),
+    finished_at: iso(run.finishedAt),
   };
 }

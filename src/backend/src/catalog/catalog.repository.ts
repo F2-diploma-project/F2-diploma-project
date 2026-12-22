@@ -241,6 +241,30 @@ export const catalogRepository = {
     return row.inserted ? 'created' : 'updated';
   },
 
+  /** POS items become manual ones; they keep their POS id, so reconnecting the same account matches them again. */
+  async releasePosItems(db: Db, venueId: string): Promise<number> {
+    const result = await db.query(
+      `UPDATE menu_items SET source = 'manual', version = version + 1, updated_at = clock_timestamp()
+       WHERE venue_id = $1 AND source = 'pos'`,
+      [venueId],
+    );
+    return result.rowCount ?? 0;
+  },
+
+  /**
+   * Forgets every POS id of the venue (another POS account has other ids): the items become manual ones and the
+   * next import creates the new account's items.
+   */
+  async forgetPosIds(db: Db, venueId: string): Promise<number> {
+    const result = await db.query(
+      `UPDATE menu_items SET source = 'manual', external_id = NULL, external_stock_id = NULL, version = version + 1,
+                             updated_at = clock_timestamp()
+       WHERE venue_id = $1 AND (external_id IS NOT NULL OR external_stock_id IS NOT NULL)`,
+      [venueId],
+    );
+    return result.rowCount ?? 0;
+  },
+
   /** False when the venue has no such item. Lots made from it lose the link (ON DELETE SET NULL). */
   async deleteItem(db: Db, venueId: string, itemId: string): Promise<boolean> {
     const result = await db.query('DELETE FROM menu_items WHERE venue_id = $1 AND id = $2', [venueId, itemId]);

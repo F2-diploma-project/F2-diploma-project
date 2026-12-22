@@ -1343,22 +1343,32 @@ paths:
     put:
       tags: [POS]
       operationId: putPosConnection
-      summary: Підключення каси ключем інтеграції
+      summary: Підключення каси ключем інтеграції або зміна налаштувань імпорту
       description: |
-        Роль: `admin`; заклад — з JWT. Ключ спершу перевіряється запитом до Poster (`menu.getProducts`), потім
-        шифрується (AES-256-GCM) і зберігається; перший імпорт меню ставиться в чергу (`trigger = connect`).
-        Повторний виклик замінює ключ, запис лишається один. Poster відхилив ключ — `400 VALIDATION_ERROR`
-        (поле `token`); Poster недоступний — `503`.
+        Роль: `admin`; заклад — з JWT. Тіло — один із двох варіантів:
+
+        - **Ключ** (`account` + `token`): підключення або заміна ключа. Акаунт, підключений до іншого закладу, —
+          `409 POS_ACCOUNT_TAKEN` (Poster не викликається). Ключ спершу перевіряється запитом до Poster
+          (`menu.getProducts`), потім шифрується (AES-256-GCM) і зберігається; перший імпорт меню ставиться в чергу
+          (`trigger = connect`), щоденний розклад `pos-import:<venueId>` створюється на `import_time` (типово 21:00) за
+          часовим поясом закладу. Повторний виклик замінює ключ, запис лишається один; новий акаунт забуває Poster-ідентифікатори
+          позицій меню. Poster відхилив ключ — `400 VALIDATION_ERROR` (поле `token`), нічого не змінено; Poster недоступний — `503`.
+        - **Налаштування** (`import_time`, `pickup_from`, `pickup_to`, `publish_immediately`, будь-яка непорожня
+          підмножина): Poster не викликається, імпорт не ставиться в чергу; зміна `import_time` переносить розклад.
+          `pickup_to` має бути пізніше за `pickup_from` (з урахуванням збережених значень), інакше `400`.
+          Каса не підключена — `404`.
       x-required-roles: [admin]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PosConnectionInput'
+              oneOf:
+                - $ref: '#/components/schemas/PosConnectionInput'
+                - $ref: '#/components/schemas/PosConnectionSettingsInput'
       responses:
         '200':
-          description: Касу підключено.
+          description: Касу підключено або налаштування змінено.
           content:
             application/json:
               schema:
@@ -1369,6 +1379,115 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Зміна налаштувань, а каса закладу не підключена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: Resource not found.
+        '409':
+          description: Цей акаунт Poster уже підключено до іншого закладу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: POS_ACCOUNT_TAKEN
+                message: POS account is already connected to another venue.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [POS]
+      operationId: deletePosConnection
+      summary: Відключення каси
+      description: |
+        Роль: `admin`. В одній транзакції видаляється підключення разом із ключем, позиції меню з каси стають
+        ручними (`source = manual`, Poster-ідентифікатор лишається для повторного підключення), запуски в черзі
+        пропускаються (`skipped`); потім видаляються щоденний розклад і відкладені завдання закладу в черзі.
+        Лоти не змінюються. Каса не підключена — `404`.
+      x-required-roles: [admin]
+      responses:
+        '204':
+          description: Касу відключено.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/venue/pos-connection/imports:
+    get:
+      tags: [POS]
+      operationId: listPosImports
+      summary: Журнал імпортів з каси
+      description: |
+        Роль: `admin`. До 20 найновіших запусків закладу, новіші зверху (і після відключення каси).
+        `error_code` — лише з фіксованого списку.
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Журнал імпортів.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/PosImportRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [POS]
+      operationId: startPosImport
+      summary: Імпортувати зараз
+      description: |
+        Роль: `admin`. Ставить у чергу імпорт залишків (`kind = stock`, `trigger = manual`) і повертає його
+        ідентифікатор; Poster у цьому запиті не викликається. Якщо імпорт уже в черзі чи виконується — `202` з
+        ідентифікатором наявного запуску, новий не створюється. Каса не підключена — `404`; черга недоступна —
+        `503` (запуск не створено).
+      x-required-roles: [admin]
+      responses:
+        '202':
+          description: Імпорт поставлено в чергу (або вже виконується).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2809,6 +2928,7 @@ components:
             - INVALID_IMAGE
             - IMAGE_TOO_LARGE
             - ITEM_ALREADY_REVIEWED
+            - POS_ACCOUNT_TAKEN
             - VERSION_CONFLICT
             - INVALID_STATE_TRANSITION
             - LOT_HAS_ORDERS
@@ -3358,6 +3478,86 @@ components:
           maxLength: 200
           pattern: '^\S+$'
           description: Ключ інтеграції Poster (Доступ → Інтеграції). Лише для запису; у відповідях не повертається.
+
+    PosConnectionSettingsInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        import_time:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          description: Час щоденного імпорту (місцевий час закладу), `HH:MM`.
+        pickup_from:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          description: Початок вікна видачі імпортованих лотів, `HH:MM`.
+        pickup_to:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          description: Кінець вікна видачі, `HH:MM`; пізніше за `pickup_from` (без переходу через північ).
+        publish_immediately:
+          type: boolean
+          description: Публікувати імпортовані лоти одразу чи створювати чернетки.
+
+    PosImportRun:
+      type: object
+      required:
+        - id
+        - kind
+        - trigger
+        - status
+        - created
+        - updated
+        - skipped
+        - floor_applied
+        - error_code
+        - warning_code
+        - created_at
+        - started_at
+        - finished_at
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [menu, stock, webhook]
+        trigger:
+          type: string
+          enum: [connect, schedule, manual, webhook]
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, skipped]
+        created:
+          type: integer
+          minimum: 0
+        updated:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        floor_applied:
+          type: integer
+          minimum: 0
+          description: Скільки лотів отримали ціну, підняту до порога собівартості (PRD 4.12).
+        error_code:
+          type: [string, 'null']
+          enum: [token_rejected, pos_unavailable, internal_error, null]
+        warning_code:
+          type: [string, 'null']
+          enum: [discrepancy, floor_above_menu, pickup_window_passed, null]
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: [string, 'null']
+          format: date-time
+        finished_at:
+          type: [string, 'null']
+          format: date-time
 
     PosConnection:
       type: object

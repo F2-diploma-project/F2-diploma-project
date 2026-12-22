@@ -31,6 +31,7 @@ export type ErrorCode =
   | 'INVALID_IMAGE'
   | 'IMAGE_TOO_LARGE'
   | 'ITEM_ALREADY_REVIEWED'
+  | 'POS_ACCOUNT_TAKEN'
   | 'INTERNAL_ERROR';
 
 export interface ErrorBody {
@@ -78,6 +79,13 @@ export class ApiError extends HttpException {
     return new ApiError(HttpStatus.CONFLICT, {
       code: 'ITEM_ALREADY_REVIEWED',
       message: 'Item is not in pending_review state.',
+    });
+  }
+
+  static posAccountTaken(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'POS_ACCOUNT_TAKEN',
+      message: 'POS account is already connected to another venue.',
     });
   }
 
