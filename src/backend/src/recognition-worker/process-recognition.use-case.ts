@@ -9,10 +9,11 @@ import { draftPrice, pickupWindow } from '../recognition/domain/draft-defaults';
 import { matchMenuItem, normalizeName } from '../recognition/domain/menu-matcher';
 import { VisionItem, VisionResponseValidator } from '../recognition/domain/vision-response.validator';
 import type { DraftLotWriter } from '../recognition/draft-lot-writer.port';
-import type { ImageStoragePort } from '../recognition/image-storage.port';
+import type { ImageStoragePort } from '../storage/image-storage.port';
 import { type JobErrorCode, type NewItem, recognitionRepository } from '../recognition/recognition.repository';
-import { DRAFT_LOT_WRITER, IMAGE_STORAGE } from '../recognition/recognition.tokens';
-import { ImageSanitizer } from './image-sanitizer';
+import { DRAFT_LOT_WRITER } from '../recognition/recognition.tokens';
+import { IMAGE_STORAGE } from '../storage/storage.tokens';
+import { ImageSanitizer } from '../storage/image-sanitizer';
 import { TenantGuard } from './tenant.guard';
 import { VISION_PORT, type VisionPort } from './vision/vision.port';
 

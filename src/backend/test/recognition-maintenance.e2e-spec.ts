@@ -7,7 +7,7 @@ import { PG_POOL } from '../src/database/database.module';
 import { MAINTENANCE_QUEUE_NAME, MaintenanceUseCase } from '../src/recognition-worker/maintenance.use-case';
 import { FakeVisionAdapter } from '../src/recognition-worker/vision/fake-vision.adapter';
 import { RecognitionQueue } from '../src/recognition/recognition.queue';
-import { S3ImageStorage } from '../src/recognition/s3-image-storage';
+import { S3ImageStorage } from '../src/storage/s3-image-storage';
 import { createTestApp, TestApp } from './support/test-app';
 import { createTestWorker, TestWorker } from './support/test-worker';
 

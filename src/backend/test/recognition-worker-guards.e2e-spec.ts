@@ -1,8 +1,8 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 import { validateWorkerEnv } from '../src/config/env';
-import { ImageStoragePort } from '../src/recognition/image-storage.port';
-import { IMAGE_STORAGE } from '../src/recognition/recognition.tokens';
+import { ImageStoragePort } from '../src/storage/image-storage.port';
+import { IMAGE_STORAGE } from '../src/storage/storage.tokens';
 import { ProcessRecognitionUseCase } from '../src/recognition-worker/process-recognition.use-case';
 import { FakeVisionAdapter } from '../src/recognition-worker/vision/fake-vision.adapter';
 import { VisionPort, VisionRecognizeInput, VisionRecognizeResult } from '../src/recognition-worker/vision/vision.port';

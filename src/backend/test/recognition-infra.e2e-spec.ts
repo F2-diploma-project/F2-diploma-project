@@ -2,10 +2,10 @@ import { GetBucketLifecycleConfigurationCommand, S3Client } from '@aws-sdk/clien
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { validateWorkerEnv } from '../src/config/env';
-import { imageKey } from '../src/recognition/image-storage.port';
+import { imageKey } from '../src/storage/image-storage.port';
 import { RecognitionQueue } from '../src/recognition/recognition.queue';
 import { recognitionRepository } from '../src/recognition/recognition.repository';
-import { S3ImageStorage } from '../src/recognition/s3-image-storage';
+import { S3ImageStorage } from '../src/storage/s3-image-storage';
 import { createTestApp, TestApp } from './support/test-app';
 
 describe('Recognition infrastructure (MinIO, queue, repository)', () => {

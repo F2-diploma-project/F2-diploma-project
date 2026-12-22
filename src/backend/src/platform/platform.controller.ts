@@ -18,7 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { OperatorUser } from '../auth/access-policy';
 import { CurrentOperator, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
-import { MAX_IMAGE_BYTES, UploadErrorInterceptor } from '../recognition/venue-recognition.controller';
+import { MAX_IMAGE_BYTES, UploadErrorInterceptor } from '../storage/upload-error.interceptor';
 import { StaffResponse, toStaffResponse } from '../staff/staff.dto';
 import {
   ApiKeyResponse,

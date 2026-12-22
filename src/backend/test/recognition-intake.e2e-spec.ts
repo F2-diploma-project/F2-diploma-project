@@ -8,9 +8,10 @@ import { runInNewContext } from 'node:vm';
 import { connect, type Server } from 'node:net';
 import sharp from 'sharp';
 import { createApiKey } from '../src/cli/api-key-setup';
-import { ImageStoragePort } from '../src/recognition/image-storage.port';
+import { ImageStoragePort } from '../src/storage/image-storage.port';
 import type { RecognitionQueue } from '../src/recognition/recognition.queue';
-import { IMAGE_STORAGE, RECOGNITION_QUEUE } from '../src/recognition/recognition.tokens';
+import { RECOGNITION_QUEUE } from '../src/recognition/recognition.tokens';
+import { IMAGE_STORAGE } from '../src/storage/storage.tokens';
 import { createTestApp, TestApp } from './support/test-app';
 
 /** Forces a GC so that rss shows what is still held, not garbage that has not been collected yet. */
