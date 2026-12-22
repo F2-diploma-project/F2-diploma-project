@@ -241,12 +241,13 @@ export class AnalyticsRepository {
               l.pickup_to <= now() AS pickup_ended, l.status = 'withdrawn' AS withdrawn, l.quantity AS remaining,
               COALESCE(sum(o.quantity), 0)::text AS sold,
               COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS sold_minor,
-              COALESCE(sum(o.quantity) FILTER (WHERE o.status = 'redeemed'), 0)::text AS redeemed,
-              COALESCE(sum(o.quantity) FILTER (WHERE o.status = 'confirmed'), 0)::text AS waiting
+              COALESCE(sum(o.quantity) FILTER (WHERE r.order_id IS NOT NULL), 0)::text AS redeemed,
+              COALESCE(sum(o.quantity) FILTER (WHERE o.order_id IS NOT NULL AND r.order_id IS NULL), 0)::text AS waiting
        FROM lots l
        JOIN venues v ON v.id = l.venue_id
        LEFT JOIN menu_items m ON m.venue_id = l.venue_id AND m.id = l.menu_item_id
        LEFT JOIN orders o ON o.venue_id = l.venue_id AND o.lot_id = l.id
+       LEFT JOIN redemption_log r ON r.order_id = o.order_id
        WHERE l.venue_id = $1 AND l.status <> 'draft'
          AND l.pickup_to > ($2::date::timestamp AT TIME ZONE v.timezone)
          AND l.pickup_to <= (($2::date + 1)::timestamp AT TIME ZONE v.timezone)
@@ -280,10 +281,11 @@ export class AnalyticsRepository {
       `SELECT kind, to_char(at AT TIME ZONE tz, 'YYYY-MM-DD') AS d, to_char(at AT TIME ZONE tz, 'HH24:MI') AS tm, name, qty, price, redeemed
        FROM (
          SELECT o.purchased_at AS at, 'sale' AS kind, l.name, o.quantity AS qty, o.unit_price_minor AS price,
-                o.status = 'redeemed' AS redeemed, v.timezone AS tz
+                r.order_id IS NOT NULL AS redeemed, v.timezone AS tz
          FROM orders o
          JOIN venues v ON v.id = o.venue_id
          JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
+         LEFT JOIN redemption_log r ON r.order_id = o.order_id
          WHERE ${IN_PERIOD}
          UNION ALL
          SELECT l.pickup_to, 'write_off', l.name, l.quantity, l.base_price_minor, false, v.timezone

@@ -12,8 +12,11 @@ export async function shareCsv(filename: string, csv: string): Promise<void> {
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    // Відкликати не одразу: деякі браузери інакше скасовують завантаження.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     return;
   }
   const file = new File(Paths.cache, filename);

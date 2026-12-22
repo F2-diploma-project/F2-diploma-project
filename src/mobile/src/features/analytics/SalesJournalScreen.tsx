@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, FilterChip, SegmentTabs, Tag, TopBar } from '../../components/ui';
@@ -36,7 +36,7 @@ function SaleCard({ sale }: { sale: SaleRecord }) {
   const c = t.colors;
   const details = `× ${sale.quantity} · ${formatMoney(sale.unit_price_minor)} · куплено о ${formatTime(sale.purchased_at)}`;
   return (
-    <View testID="sale-card" accessible style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+    <View testID="sale-card" accessible accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
       <Thumb photo={sale.photo_url} size={t.size.thumbLg} />
       <View style={[styles.flex, { gap: t.space.sm }]}>
         <View style={[styles.top, { gap: t.space.md }]}>
@@ -60,6 +60,8 @@ export function SalesJournalScreen({ service, onBack, onClose, now = systemNow }
   const [filter, setFilter] = useState<SaleState | 'all'>('all');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  /** Номер запиту: сторінка, що прийшла після зміни періоду чи фільтра, відкидається. */
+  const request = useRef(0);
   const range = ledgerRange(period, now());
   const today = range.to;
 
@@ -81,19 +83,22 @@ export function SalesJournalScreen({ service, onBack, onClose, now = systemNow }
 
   /** Новий період, фільтр чи повтор: показати завантаження й попросити дані заново. */
   const change = (apply: () => void) => {
+    request.current += 1;
     setLoad({ state: 'loading' });
     apply();
   };
 
-  const loadMore = async () => {
-    if (load.state !== 'ready' || load.more === 'loading' || !load.journal.next_cursor) return;
+  const loadMore = async (retry = false) => {
+    if (load.state !== 'ready' || load.more === 'loading' || (load.more === 'failed' && !retry) || !load.journal.next_cursor) return;
     const current = load;
+    const id = request.current;
     setLoad({ ...current, more: 'loading' });
     try {
       const next = await query(current.journal.next_cursor ?? undefined);
+      if (id !== request.current) return;
       setLoad({ state: 'ready', journal: { ...next, totals: current.journal.totals, days: current.journal.days }, items: [...current.items, ...next.items], more: 'idle' });
     } catch {
-      setLoad({ ...current, more: 'failed' });
+      if (id === request.current) setLoad({ ...current, more: 'failed' });
     }
   };
 
@@ -184,13 +189,13 @@ export function SalesJournalScreen({ service, onBack, onClose, now = systemNow }
           )
         }
         ListEmptyComponent={<Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, paddingTop: t.space.sm }]}>Немає продажів у цьому стані.</Text>}
-        onEndReached={loadMore}
+        onEndReached={() => loadMore()}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           load.more === 'loading' ? (
             <ActivityIndicator color={c.primary} />
           ) : load.more === 'failed' ? (
-            <Text accessibilityRole="button" onPress={loadMore} style={[t.type.labelLarge, styles.retry, { color: c.primary }]}>
+            <Text accessibilityRole="button" onPress={() => loadMore(true)} style={[t.type.labelLarge, styles.retry, { color: c.primary }]}>
               Не вдалося завантажити ще. Спробувати ще раз
             </Text>
           ) : undefined
