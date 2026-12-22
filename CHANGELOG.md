@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-22
 
+### Tidy up menu source labels and stabilise a server test — 10:45 UTC
+
+**Summary:** The "З каси" and "Вручну" menu labels now look balanced, and a server test no longer fails at random.
+**Details:** The menu source labels start with a capital letter like all other labels (lowercase text looked pushed down), and "З каси" uses an icon that matches the pencil of "Вручну" in size. In Figma all labels now share one size, padding and text style. The upload-size test now allows for normal memory noise on GitHub while still catching a server that would hold a whole 50 MB upload in memory. No behaviour change.
+
 ### Fix new security warnings in app build tools — 10:23 UTC
 
 **Summary:** The app's automatic security check passes again after new warnings appeared in tools used to build and test the app.

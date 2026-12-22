@@ -5,14 +5,14 @@ import { formatPrice, imageSource } from '../../data/format';
 import type { MenuItem } from '../../data/menu';
 import { opacity, size, useTheme } from '../../theme';
 
-export const SOURCE_LABEL: Record<MenuItem['source'], string> = { pos: 'з каси', manual: 'вручну' };
+export const SOURCE_LABEL: Record<MenuItem['source'], string> = { pos: 'З каси', manual: 'Вручну' };
 
 /**
- * Мітка джерела позиції: «з каси» або «вручну» — компонент «Мітка». Для «з каси» — проста іконка sync:
- * детальна point_of_sale на 14 px зливається (аудит іконок, 2026-12-21).
+ * Мітка джерела позиції: «З каси» або «Вручну» (з великої літери, як інші мітки) — компонент «Мітка». Для «з каси» — іконка cached
+ * (рішення Марії 2026-12-22: оптично рівна олівцю «вручну»; point_of_sale на 14 px зливається).
  */
 export function SourceLabel({ source, text }: { source: MenuItem['source']; text?: string }) {
-  return <Tag testID={`source-label-${source}`} icon={source === 'pos' ? 'sync' : 'edit'} label={text ?? SOURCE_LABEL[source]} tone="info" />;
+  return <Tag testID={`source-label-${source}`} icon={source === 'pos' ? 'cached' : 'edit'} label={text ?? SOURCE_LABEL[source]} tone="info" />;
 }
 
 /** Рядок меню (компонент «Позиція меню / рядок» у Figma): фото, назва, мітка джерела, ціна й шеврон. */
@@ -24,7 +24,7 @@ export function MenuItemCard({ item, onPress }: { item: MenuItem; onPress: () =>
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${price}, ${SOURCE_LABEL[item.source]}`.replace(/ /g, ' ')}
+      accessibilityLabel={`${item.name}, ${price}, ${SOURCE_LABEL[item.source].toLowerCase()}`.replace(/ /g, ' ')}
       style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}
     >
       <View style={[styles.thumb, { borderRadius: t.radius.thumb, backgroundColor: c.surfaceVariant }]}>

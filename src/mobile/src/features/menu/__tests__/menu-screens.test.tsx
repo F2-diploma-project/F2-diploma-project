@@ -93,7 +93,7 @@ describe('Меню', () => {
 describe('Позиція меню', () => {
   it('з каси: назва й ціна лише для читання, пояснення, мітка «з каси Poster»', async () => {
     await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={jest.fn()} onSaved={jest.fn()} />);
-    expect(await screen.findByText('з каси Poster')).toBeOnTheScreen();
+    expect(await screen.findByText('З каси Poster')).toBeOnTheScreen();
     expect(screen.getByText(/Назва й ціна змінюються в Poster/)).toBeOnTheScreen();
     expect(screen.getByLabelText('Назва')).toHaveDisplayValue('Круасан з мигдалем');
     expect(screen.getByLabelText('Назва')).not.toBeEnabled();
@@ -126,7 +126,7 @@ describe('Позиція меню', () => {
     await wrap(<MenuItemScreen itemId="menu-lemonade" {...menuServices(backend)} onBack={jest.fn()} onSaved={onSaved} />);
     const name = await screen.findByLabelText('Назва');
     expect(name).toBeEnabled();
-    expect(screen.getByText('додано вручну')).toBeOnTheScreen();
+    expect(screen.getByText('Додано вручну')).toBeOnTheScreen();
     await user.clear(name);
     await user.press(screen.getByRole('button', { name: 'Зберегти' }));
     expect(await screen.findByText('Вкажіть назву')).toBeOnTheScreen();
