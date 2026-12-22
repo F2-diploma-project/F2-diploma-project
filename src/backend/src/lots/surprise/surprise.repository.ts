@@ -53,6 +53,31 @@ export const surpriseRepository = {
     return result.rows.map((row) => ({ id: row.id, basePriceMinor: row.base_price_minor, allergens: row.allergens }));
   },
 
+  /** The lot's current items, locked in id order after the lot itself (the order every writer uses). */
+  async lockCurrentItems(client: PoolClient, lotId: string): Promise<SurpriseMenuItem[]> {
+    const result = await client.query<{ id: string; base_price_minor: number; allergens: string[] }>(
+      `SELECT m.id, m.base_price_minor, m.allergens FROM lot_surprise_items s
+       JOIN menu_items m ON m.venue_id = s.venue_id AND m.id = s.menu_item_id
+       WHERE s.lot_id = $1 ORDER BY m.id FOR SHARE OF m`,
+      [lotId],
+    );
+    return result.rows.map((row) => ({ id: row.id, basePriceMinor: row.base_price_minor, allergens: row.allergens }));
+  },
+
+  async isSurprise(db: Db, lotId: string): Promise<boolean> {
+    const result = await db.query<{ is_surprise: boolean }>('SELECT is_surprise FROM lots WHERE id = $1', [lotId]);
+    return result.rows[0]?.is_surprise === true;
+  },
+
+  async countItems(db: Db, lotId: string): Promise<number> {
+    const result = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM lot_surprise_items WHERE lot_id = $1', [lotId]);
+    return result.rows[0]?.n ?? 0;
+  },
+
+  async deleteItems(client: PoolClient, lotId: string): Promise<void> {
+    await client.query('DELETE FROM lot_surprise_items WHERE lot_id = $1', [lotId]);
+  },
+
   async markSurprise(client: PoolClient, lotId: string, marks: SurpriseMarks): Promise<void> {
     await client.query(
       `UPDATE lots SET is_surprise = true, estimated_value_minor = $2, surprise_hint = $3,

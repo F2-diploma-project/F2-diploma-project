@@ -7,6 +7,7 @@ import { withTransaction } from '../database/transaction';
 import { decodeFeedCursor, decodeVenueCursor, encodeFeedCursor, encodeVenueCursor } from './lot-cursor';
 import { CreateLotRequest, UpdateLotRequest, VENUE_PAGE_DEFAULT } from './lots.dto';
 import { FeedLotRecord, LotFields, LotRecord, LotStatus, lotsRepository } from './lots.repository';
+import { SurpriseService } from './surprise/surprise.service';
 
 export interface Page<T> {
   items: T[];
@@ -59,7 +60,10 @@ function checkPriceWithinMenu(lotPrice: number, menuPrice: number): void {
 export class LotsService {
   private readonly logger = new Logger('Lots');
 
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly surprises: SurpriseService,
+  ) {}
 
   async create(userId: string, venueId: string, body: CreateLotRequest): Promise<LotRecord> {
     const bundleItems = body.bundle_items ?? [];
@@ -139,6 +143,8 @@ export class LotsService {
 
     return withTransaction(this.pool, async (client) => {
       const lot = await this.lockForChange(client, userId, venueId, lotId);
+      // A surprise keeps its own rules (PRD 4.13.7); its common fields still go through lotsRepository.update.
+      if (await this.surprises.isSurprise(client, lot.id)) return this.surprises.applyUpdate(client, userId, venueId, lot, body);
       if (!EDITABLE.includes(lot.status)) throw ApiError.invalidStateTransition(lot.status);
       if (lot.version !== version) throw ApiError.versionConflict(version, lot.version);
 
@@ -171,7 +177,8 @@ export class LotsService {
 
   /** draft → active: needs something to sell and a pickup window that has not ended. */
   async publish(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
-    return this.transition(userId, venueId, lotId, 'draft', 'active', (lot) => {
+    return this.transition(userId, venueId, lotId, 'draft', 'active', async (lot, client) => {
+      await this.surprises.assertPublishable(client, lot.id);
       const issues: { field: string; issue: string }[] = [];
       if (lot.quantity < 1) issues.push({ field: 'quantity', issue: 'quantity must be at least 1 to publish' });
       if (lot.pickupTo.getTime() <= Date.now()) {

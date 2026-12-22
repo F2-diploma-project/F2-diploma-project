@@ -93,3 +93,78 @@ export interface SurpriseQuoteResponse {
   /** Ticked items with no allergens given: the wizard warns that the buyer sees only the known ones. */
   menu_items_without_allergens: string[];
 }
+
+/** Fields that only a surprise PATCH may carry; any of them routes the body to `UpdateSurpriseRequest`. */
+export const SURPRISE_UPDATE_FIELDS = ['menu_item_ids', 'estimated_value_minor', 'surprise_hint'] as const;
+
+/**
+ * Body of `PATCH /v1/venue/lots/{id}` for a surprise (PRD 4.13.4, 4.13.7). The type of a lot never changes, and the
+ * name and allergens stay the server's, so `is_surprise`, `is_bundle`, `name` and `allergens` are rejected.
+ */
+export class UpdateSurpriseRequest {
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(DESCRIPTION_MAX)
+  description?: string | null;
+
+  @IsOptionalNotNull()
+  @IsInt()
+  @Min(1)
+  @Max(PRICE_MAX)
+  base_price_minor?: number;
+
+  @IsOptionalNotNull()
+  @IsInt()
+  @Min(1)
+  @Max(QUANTITY_MAX)
+  quantity?: number;
+
+  @IsOptionalNotNull()
+  @IsString()
+  @IsDateTimeWithZone()
+  pickup_from?: string;
+
+  @IsOptionalNotNull()
+  @IsString()
+  @IsDateTimeWithZone()
+  pickup_to?: string;
+
+  @IsOptionalNotNull()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(SURPRISE_ITEMS_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  menu_item_ids?: string[];
+
+  @IsOptionalNotNull()
+  @IsInt()
+  @Min(1)
+  @Max(PRICE_MAX)
+  estimated_value_minor?: number;
+
+  @IsOptionalNotNull()
+  @Transform(trim)
+  @IsString()
+  @Length(1, SURPRISE_HINT_MAX)
+  surprise_hint?: string;
+}
+
+/** What an edit of a surprise may carry, whichever DTO validated it (a plain-lot body may still name `name`). */
+export interface SurpriseChanges {
+  version: number;
+  name?: string;
+  allergens?: string[];
+  description?: string | null;
+  base_price_minor?: number;
+  quantity?: number;
+  pickup_from?: string;
+  pickup_to?: string;
+  menu_item_ids?: string[];
+  estimated_value_minor?: number;
+  surprise_hint?: string;
+}

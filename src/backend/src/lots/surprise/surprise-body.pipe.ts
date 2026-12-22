@@ -1,9 +1,10 @@
 import { Injectable, PipeTransform } from '@nestjs/common';
 import { createValidationPipe } from '../../common/validation';
-import { CreateLotRequest } from '../lots.dto';
-import { CreateSurpriseRequest } from './surprise.dto';
+import { CreateLotRequest, UpdateLotRequest } from '../lots.dto';
+import { CreateSurpriseRequest, SURPRISE_UPDATE_FIELDS, UpdateSurpriseRequest } from './surprise.dto';
 
 export type CreateBody = { kind: 'lot'; body: CreateLotRequest } | { kind: 'surprise'; body: CreateSurpriseRequest };
+export type UpdateBody = { kind: 'lot'; body: UpdateLotRequest } | { kind: 'surprise'; body: UpdateSurpriseRequest };
 
 const validation = createValidationPipe();
 
@@ -33,4 +34,20 @@ function withoutSurpriseFlag(value: Record<string, unknown>): Record<string, unk
   const copy = { ...value };
   delete copy.is_surprise;
   return copy;
+}
+
+/**
+ * `PATCH /v1/venue/lots/{id}`: a body with a surprise-only field is validated as `UpdateSurpriseRequest`, any other as
+ * the unchanged `UpdateLotRequest`. Neither DTO knows `is_surprise` or `is_bundle`, so the type of a lot cannot change.
+ */
+@Injectable()
+export class UpdateLotBodyPipe implements PipeTransform<unknown, Promise<UpdateBody>> {
+  async transform(value: unknown): Promise<UpdateBody> {
+    if (isRecord(value) && SURPRISE_UPDATE_FIELDS.some((field) => field in value)) {
+      const body = (await validation.transform(value, { type: 'body', metatype: UpdateSurpriseRequest })) as UpdateSurpriseRequest;
+      return { kind: 'surprise', body };
+    }
+    const body = (await validation.transform(value, { type: 'body', metatype: UpdateLotRequest })) as UpdateLotRequest;
+    return { kind: 'lot', body };
+  }
 }

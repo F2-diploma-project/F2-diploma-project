@@ -1,17 +1,26 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../../common/api-error';
 import { PG_POOL } from '../../database/database.module';
 import { withTransaction } from '../../database/transaction';
 import type { LotResponse, VenueLotResponse } from '../lots.dto';
-import { LotRecord, lotsRepository } from '../lots.repository';
+import { LotFields, LotRecord, LotStatus, lotsRepository } from '../lots.repository';
 import { estimateValue, suggestPrice, surpriseDiscountPercent, surpriseName, unionAllergens } from './surprise-pricing';
 import { LotWithSurprise, VenueLotWithSurprise, withFeedSurpriseFields, withVenueSurpriseFields } from './surprise-response';
-import { CreateSurpriseRequest, SurpriseQuoteResponse } from './surprise.dto';
+import { CreateSurpriseRequest, SurpriseChanges, SurpriseQuoteResponse } from './surprise.dto';
 import { SurpriseMenuItem, surpriseRepository } from './surprise.repository';
 
 /** The smallest price of a surprise: 1 hryvnia (PRD 4.13.8). */
 export const SURPRISE_PRICE_MIN = 100;
+
+/** The same states a plain lot may be edited in (LotsService). */
+const EDITABLE: readonly LotStatus[] = ['draft', 'active'];
+
+function checkPickupWindow(from: Date, to: Date): void {
+  if (to.getTime() <= from.getTime()) {
+    throw ApiError.validation([{ field: 'pickup_to', issue: 'pickup_to must be later than pickup_from' }]);
+  }
+}
 
 function parseTime(value: string, field: string): Date {
   const time = new Date(value);
@@ -32,9 +41,7 @@ export class SurpriseService {
   async create(userId: string, venueId: string, body: CreateSurpriseRequest): Promise<LotRecord> {
     const pickupFrom = parseTime(body.pickup_from, 'pickup_from');
     const pickupTo = parseTime(body.pickup_to, 'pickup_to');
-    if (pickupTo.getTime() <= pickupFrom.getTime()) {
-      throw ApiError.validation([{ field: 'pickup_to', issue: 'pickup_to must be later than pickup_from' }]);
-    }
+    checkPickupWindow(pickupFrom, pickupTo);
 
     const lot = await withTransaction(this.pool, async (client) => {
       const items = await this.ownItems(client, userId, venueId, body.menu_item_ids);
@@ -72,6 +79,99 @@ export class SurpriseService {
     return lot;
   }
 
+  /** PATCH with a surprise-only field: the lot must be a surprise of this venue (a plain lot cannot become one). */
+  async update(userId: string, venueId: string, lotId: string, body: SurpriseChanges): Promise<LotRecord> {
+    return withTransaction(this.pool, async (client) => {
+      const lot = await lotsRepository.findInVenue(client, venueId, lotId, true);
+      if (!lot) throw this.notFound(userId, 'lot', lotId);
+      if (!(await surpriseRepository.isSurprise(client, lot.id))) {
+        throw ApiError.validation([{ field: 'body', issue: 'surprise fields can be set only on a surprise lot' }]);
+      }
+      return this.applyUpdate(client, userId, venueId, lot, body);
+    });
+  }
+
+  /** True when the lot is a surprise; LotsService asks this once the lot row is locked. */
+  isSurprise(client: PoolClient, lotId: string): Promise<boolean> {
+    return surpriseRepository.isSurprise(client, lotId);
+  }
+
+  /**
+   * The edit of a surprise, with the lot row already locked (PRD 4.13.7, architecture review §3): items are locked
+   * next in id order, allergens are always taken again from the current items, and values not typed by the venue are
+   * suggested again. The common fields go through the unchanged lots repository.
+   */
+  async applyUpdate(client: PoolClient, userId: string, venueId: string, lot: LotRecord, body: SurpriseChanges): Promise<LotRecord> {
+    const { version, ...changes } = body;
+    const values: unknown[] = Object.values(changes);
+    if (values.every((value) => value === undefined)) {
+      throw ApiError.validation([{ field: 'body', issue: 'must contain at least one field to change' }]);
+    }
+    if (!EDITABLE.includes(lot.status)) throw ApiError.invalidStateTransition(lot.status);
+    if (lot.version !== version) throw ApiError.versionConflict(version, lot.version);
+    const serverOwned = (['name', 'allergens'] as const).filter((field) => changes[field] !== undefined);
+    if (serverOwned.length > 0) {
+      throw ApiError.validation(serverOwned.map((field) => ({ field, issue: 'is set by the server for a surprise lot' })));
+    }
+    if (changes.quantity !== undefined && changes.quantity < 1) {
+      throw ApiError.validation([{ field: 'quantity', issue: 'must be at least 1' }]);
+    }
+
+    const current = (await surpriseRepository.fieldsFor(client, [lot.id])).get(lot.id);
+    if (!current?.surpriseHint || current.estimatedValueMinor === null) throw new Error('A surprise lot lost its surprise fields');
+    const items = changes.menu_item_ids
+      ? await this.ownItems(client, userId, venueId, changes.menu_item_ids)
+      : await surpriseRepository.lockCurrentItems(client, lot.id);
+    if (items.length === 0) {
+      throw ApiError.validation([{ field: 'menu_item_ids', issue: 'the surprise has no menu items left; choose at least one' }]);
+    }
+
+    const estimatedValueManual = changes.estimated_value_minor !== undefined || current.estimatedValueManual;
+    const priceManual = changes.base_price_minor !== undefined || current.priceManual;
+    const value = changes.estimated_value_minor ?? (current.estimatedValueManual ? current.estimatedValueMinor : estimateValue(items));
+    const price =
+      changes.base_price_minor ?? (current.priceManual ? lot.basePriceMinor : suggestPrice(value, await surpriseDiscountPercent(client, venueId)));
+    checkPrice(price, value);
+
+    const hint = changes.surprise_hint ?? current.surpriseHint;
+    const fields: LotFields = {
+      name: surpriseName(hint),
+      description: changes.description === undefined ? lot.description : changes.description,
+      basePriceMinor: price,
+      quantity: changes.quantity ?? lot.quantity,
+      pickupFrom: changes.pickup_from === undefined ? lot.pickupFrom : parseTime(changes.pickup_from, 'pickup_from'),
+      pickupTo: changes.pickup_to === undefined ? lot.pickupTo : parseTime(changes.pickup_to, 'pickup_to'),
+      allergens: unionAllergens(items),
+      status: lot.status,
+    };
+    checkPickupWindow(fields.pickupFrom, fields.pickupTo);
+
+    // `value > price` is checked per statement and cannot be deferred, so the write that keeps it true goes first:
+    // either the new value is above the old price, or the new price is below the old value (one always holds).
+    const marks = { estimatedValueMinor: value, surpriseHint: hint, estimatedValueManual, priceManual };
+    if (value > lot.basePriceMinor) {
+      await surpriseRepository.markSurprise(client, lot.id, marks);
+      await lotsRepository.update(client, lot.id, fields, false);
+    } else {
+      await lotsRepository.update(client, lot.id, fields, false);
+      await surpriseRepository.markSurprise(client, lot.id, marks);
+    }
+    if (changes.menu_item_ids) {
+      await surpriseRepository.deleteItems(client, lot.id);
+      await surpriseRepository.insertItems(client, venueId, lot.id, changes.menu_item_ids);
+    }
+    const updated = await lotsRepository.findInVenue(client, venueId, lot.id);
+    if (!updated) throw new Error('Lot disappeared inside its own transaction');
+    return updated;
+  }
+
+  /** A surprise is published only while it still has menu items to draw from (TC-7.3); plain lots pass. */
+  async assertPublishable(client: PoolClient, lotId: string): Promise<void> {
+    if ((await surpriseRepository.isSurprise(client, lotId)) && (await surpriseRepository.countItems(client, lotId)) === 0) {
+      throw ApiError.validation([{ field: 'menu_item_ids', issue: 'the surprise has no menu items left; choose at least one' }]);
+    }
+  }
+
   /** The suggestion for the wizard; read-only (PRD 4.4, 4.13.1). */
   async quote(userId: string, venueId: string, menuItemIds: string[]): Promise<SurpriseQuoteResponse> {
     return withTransaction(this.pool, async (client) => {
@@ -91,7 +191,7 @@ export class SurpriseService {
 
   /** Locks the venue's items; any id of another venue or none at all is one 404, logged as a probe. */
   private async ownItems(
-    client: Parameters<typeof surpriseRepository.lockMenuItems>[0],
+    client: PoolClient,
     userId: string,
     venueId: string,
     ids: readonly string[],
@@ -100,10 +200,15 @@ export class SurpriseService {
     if (items.length !== ids.length) {
       const found = new Set(items.map((item) => item.id));
       const missing = ids.find((id) => !found.has(id)) ?? '';
-      this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource: 'menu_item', id: missing, user_id: userId }));
-      throw ApiError.notFound();
+      throw this.notFound(userId, 'menu_item', missing);
     }
     return items;
+  }
+
+  /** Another venue's id answers like a missing one, and the attempt goes to the security log. */
+  private notFound(userId: string, resource: string, id: string): ApiError {
+    this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource, id, user_id: userId }));
+    return ApiError.notFound();
   }
 
   /** Adds the surprise fields to staff responses; one query for the whole list. */

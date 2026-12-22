@@ -2,10 +2,10 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patc
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
-import { ListVenueLotsQuery, toVenueLotResponse, UpdateLotRequest } from './lots.dto';
+import { ListVenueLotsQuery, toVenueLotResponse } from './lots.dto';
 import { LotsService } from './lots.service';
-import type { CreateBody } from './surprise/surprise-body.pipe';
-import { CreateLotBodyPipe } from './surprise/surprise-body.pipe';
+import type { CreateBody, UpdateBody } from './surprise/surprise-body.pipe';
+import { CreateLotBodyPipe, UpdateLotBodyPipe } from './surprise/surprise-body.pipe';
 import type { VenueLotWithSurprise } from './surprise/surprise-response';
 import { SurpriseService } from './surprise/surprise.service';
 
@@ -55,9 +55,13 @@ export class VenueLotsController {
   async update(
     @CurrentUser() user: AuthenticatedUser,
     @Param('lotId', lotIdPipe) lotId: string,
-    @Body() body: UpdateLotRequest,
+    @Body(UpdateLotBodyPipe) input: UpdateBody,
   ): Promise<VenueLotWithSurprise> {
-    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.update(user.userId, user.venueId, lotId, body)));
+    const lot =
+      input.kind === 'surprise'
+        ? await this.surprises.update(user.userId, user.venueId, lotId, input.body)
+        : await this.lots.update(user.userId, user.venueId, lotId, input.body);
+    return this.surprises.decorateVenueOne(toVenueLotResponse(lot));
   }
 
   @Post(':lotId/publish')
