@@ -1,3 +1,4 @@
+import type { PhotoSource } from './types';
 /**
  * Замовлення для персоналу — відповідають `docs/api/openapi.yaml` (`VenueOrder`, `GET /v1/venue/orders`).
  * Код підтвердження й QR-токен сюди не потрапляють ніколи: видача — лише через код від покупця.
@@ -8,7 +9,7 @@ export interface VenueOrder {
   order_id: string;
   lot_name: string;
   /** У API — `photo_url`; число — вбудоване тестове фото заглушки. */
-  photo: string | number | null;
+  photo: PhotoSource | null;
   quantity: number;
   unit_price_minor: number;
   total_minor: number;

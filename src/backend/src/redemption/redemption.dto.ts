@@ -31,6 +31,9 @@ export interface OrderPreview {
   confirmation_code: string;
   lot_name: string;
   photo_url: string | null;
+  /** A surprise is given out as «Сюрприз» and its category only, never its contents (PRD 4.13.2). */
+  is_surprise: boolean;
+  surprise_hint: string | null;
   quantity: number;
   unit_price_minor: number;
   total_minor: number;

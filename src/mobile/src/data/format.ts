@@ -1,4 +1,4 @@
-import type { StaffLot } from './types';
+import type { PhotoSource, StaffLot } from './types';
 
 const UAH = ' ₴';
 
@@ -64,7 +64,7 @@ export function lotSubtitle(lot: StaffLot): string {
 }
 
 /** Джерело зображення: локальний ресурс (число з `require`) або адреса знімка. */
-export function imageSource(photo: number | string): number | { uri: string } {
+export function imageSource(photo: PhotoSource): number | { uri: string; headers?: Record<string, string> } {
   return typeof photo === 'string' ? { uri: photo } : photo;
 }
 

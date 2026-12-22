@@ -1,3 +1,4 @@
+import type { PhotoSource } from './types';
 /** Типи й правила «Видачі» — відповідають `docs/api/openapi.yaml` (Redemptions). */
 
 export type OrderStatus = 'awaiting_pickup' | 'picked_up';
@@ -8,7 +9,10 @@ export interface OrderPreview {
   confirmation_code: string;
   lot_name: string;
   /** У API — `photo_url`; число — вбудоване тестове фото заглушки. */
-  photo: string | number | null;
+  photo: PhotoSource | null;
+  /** Сюрприз видають як «Сюрприз · <категорія>», без складу пакунка (PRD 4.13.2). */
+  is_surprise: boolean;
+  surprise_hint: string | null;
   quantity: number;
   unit_price_minor: number;
   total_minor: number;

@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Env } from '../../config/env';
 import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../../common/api-error';
 import { PG_POOL } from '../../database/database.module';
@@ -36,7 +38,10 @@ function parseTime(value: string, field: string): Date {
 export class SurpriseService {
   private readonly logger = new Logger('Lots');
 
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   async create(userId: string, venueId: string, body: CreateSurpriseRequest): Promise<LotRecord> {
     const pickupFrom = parseTime(body.pickup_from, 'pickup_from');
@@ -232,7 +237,7 @@ export class SurpriseService {
       this.pool,
       lots.map((lot) => lot.id),
     );
-    return lots.map((lot) => withFeedSurpriseFields(lot, fields.get(lot.id)));
+    return lots.map((lot) => withFeedSurpriseFields(lot, fields.get(lot.id), this.config.get('PUBLIC_BASE_URL', { infer: true })));
   }
 }
 

@@ -64,6 +64,8 @@ export interface VenueOrderRecord {
   redeemedAt: Date | null;
   today: boolean;
   expired: boolean;
+  lotId: string;
+  photoKey: string | null;
 }
 
 interface VenueOrderRow {
@@ -79,13 +81,15 @@ interface VenueOrderRow {
   used_at: Date | null;
   today: boolean;
   expired: boolean;
+  lot_id: string;
+  photo_key: string | null;
 }
 
 // "Today" is the venue's own day (venues.timezone): the window overlaps it when it starts before the next local midnight.
 const VENUE_ORDER_SELECT = `SELECT o.order_id, l.name AS lot_name, o.quantity, o.unit_price_minor, o.currency,
          l.pickup_from, l.pickup_to, o.purchased_at, o.status, q.used_at,
          l.pickup_from < (date_trunc('day', now() AT TIME ZONE v.timezone) + interval '1 day') AT TIME ZONE v.timezone AS today,
-         l.pickup_to <= now() AS expired
+         l.pickup_to <= now() AS expired, l.id AS lot_id, l.photo_key
   FROM orders o
   JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
   JOIN venues v ON v.id = o.venue_id
@@ -105,6 +109,8 @@ function toVenueOrder(row: VenueOrderRow): VenueOrderRecord {
     redeemedAt: row.used_at,
     today: row.today,
     expired: row.expired,
+    lotId: row.lot_id,
+    photoKey: row.photo_key,
   };
 }
 

@@ -1,3 +1,4 @@
+import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { IsInt, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { IsDateTimeWithZone, PRICE_MAX, QUANTITY_MAX } from '../lots/lots.dto';
 import type { LotResponse } from '../lots/lots.dto';
@@ -77,8 +78,8 @@ export function toVenueOrder(order: VenueOrderRecord): VenueOrder {
   return {
     order_id: order.orderId,
     lot_name: order.lotName,
-    // Lots have no photo yet (as in the redemption preview), so the nullable field is null.
-    photo_url: null,
+    // Staff address of a surprise pack photo (R10); plain lots have none.
+    photo_url: staffLotPhotoUrl(order.lotId, order.photoKey),
     quantity: order.quantity,
     unit_price_minor: order.unitPriceMinor,
     total_minor: order.unitPriceMinor * order.quantity,

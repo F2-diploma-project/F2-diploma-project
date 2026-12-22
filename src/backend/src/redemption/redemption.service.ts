@@ -1,3 +1,4 @@
+import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool } from 'pg';
 import type { AuthenticatedUser } from '../auth/access-policy';
@@ -39,8 +40,9 @@ export class RedemptionService {
       order_id: order.orderId,
       confirmation_code: order.confirmationCode,
       lot_name: order.lotName,
-      // Lots have no photo yet (design doc table 2.42), so the contract's nullable field is null.
-      photo_url: null,
+      photo_url: staffLotPhotoUrl(order.lotId, order.photoKey),
+      is_surprise: order.isSurprise,
+      surprise_hint: order.surpriseHint,
       quantity: order.quantity,
       unit_price_minor: order.unitPriceMinor,
       total_minor: order.unitPriceMinor * order.quantity,

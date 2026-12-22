@@ -102,6 +102,15 @@ export const surpriseRepository = {
     return result.rows[0]?.photo_key ?? null;
   },
 
+  /** The photo of a lot the B2C module can see (not a draft, see `lotsRepository.findPublished`), surprises only. */
+  async publicPhotoKeyOf(db: Db, lotId: string): Promise<string | null> {
+    const result = await db.query<{ photo_key: string | null }>(
+      "SELECT photo_key FROM lots WHERE id = $1 AND is_surprise AND status <> 'draft'",
+      [lotId],
+    );
+    return result.rows[0]?.photo_key ?? null;
+  },
+
   async markSurprise(client: PoolClient, lotId: string, marks: SurpriseMarks): Promise<void> {
     await client.query(
       `UPDATE lots SET is_surprise = true, estimated_value_minor = $2, surprise_hint = $3,

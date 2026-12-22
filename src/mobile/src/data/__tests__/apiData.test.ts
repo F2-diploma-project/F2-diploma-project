@@ -82,6 +82,19 @@ async function setup(routes: Parameters<typeof createFakeApi>[0]) {
   return { ...fake, requests, lots: createApiLotsService(client), pickup: createApiPickupService(client), staff: createApiStaffService(client), menu: createApiMenuService(client) };
 }
 
+describe('службове фото пакунка сюрпризу (Зріз 6, R10)', () => {
+  it('на видачі — адреса API з токеном, сюрприз позначено, склад не приходить', async () => {
+    const t = await setup({
+      'POST /v1/venue/redemptions/lookup': [
+        json(200, preview({ lot_name: 'Сюрприз · Випічка', photo_url: '/v1/venue/lots/l1/photo?v=f1', is_surprise: true, surprise_hint: 'Випічка' })),
+      ],
+    });
+    const order = await t.pickup.lookup({ token: 'K7Q4M2K7Q4M2K7Q4M2K7Q4M2K7Q4M2K7Q4M2K7Q4' });
+    expect(order).toMatchObject({ is_surprise: true, surprise_hint: 'Випічка' });
+    expect(order.photo).toEqual({ uri: `${BASE}/v1/venue/lots/l1/photo?v=f1`, headers: { Authorization: 'Bearer access-1' } });
+  });
+});
+
 describe('лоти через бекенд', () => {
   it('список вкладки збирає всі сторінки й переводить лот у вигляд застосунку', async () => {
     const t = await setup({

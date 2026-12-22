@@ -7,7 +7,7 @@ import { MenuError, type Category, type MenuItem, type MenuService } from '../me
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
 import { StaffError, type Staff, type StaffService } from '../staff';
-import { LotError, type AllergenCode, type LotsService, type StaffLot, type VenueLotStatus } from '../types';
+import { LotError, type AllergenCode, type LotsService, type PhotoSource, type StaffLot, type VenueLotStatus } from '../types';
 import { ApiRequestError, type ApiClient } from './client';
 
 /** `VenueLot` з API (лише поля, які потрібні застосунку). */
@@ -31,6 +31,20 @@ interface VenueLot {
 interface VenueLotsPage {
   items: VenueLot[];
   next_cursor: string | null;
+}
+
+/**
+ * Фото з відповіді API: службова адреса (`/v1/...`, фото пакунка сюрпризу) — з токеном персоналу, як фото закладу
+ * в `platform.ts`; повна адреса — як є. Помилка токена — без фото, а не помилка екрана.
+ */
+export async function photoFromApi(client: ApiClient, url: string | null | undefined): Promise<PhotoSource | null> {
+  if (!url) return null;
+  if (!url.startsWith('/')) return url;
+  try {
+    return await client.authorized(url);
+  } catch {
+    return null;
+  }
 }
 
 /** Найбільша сторінка, яку дозволяє API. */
@@ -153,7 +167,7 @@ export function createApiPickupService(client: ApiClient): PickupService {
     lookup: (ref) =>
       pickupCall(async () => {
         const { photo_url, ...rest } = await client.request<Omit<OrderPreview, 'photo'> & { photo_url: string | null }>('POST', '/v1/venue/redemptions/lookup', refBody(ref));
-        return { ...rest, photo: photo_url };
+        return { ...rest, photo: await photoFromApi(client, photo_url) };
       }),
     redeem: (ref, { allowLate = false } = {}) =>
       pickupCall(() => client.request<Redemption>('POST', '/v1/venue/redemptions', { ...refBody(ref), ...(allowLate ? { allow_late: true } : {}) })),
@@ -247,7 +261,7 @@ export function createApiMenuService(client: ApiClient): MenuService {
 }
 
 type ApiVenueOrder = Omit<VenueOrder, 'photo'> & { photo_url: string | null };
-const fromApiOrder = ({ photo_url, ...rest }: ApiVenueOrder): VenueOrder => ({ ...rest, photo: photo_url });
+const fromApiOrder = async (client: ApiClient, { photo_url, ...rest }: ApiVenueOrder): Promise<VenueOrder> => ({ ...rest, photo: await photoFromApi(client, photo_url) });
 
 async function ordersCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -260,8 +274,8 @@ async function ordersCall<T>(fn: () => Promise<T>): Promise<T> {
 /** Замовлення для персоналу: список «Очікують видачі» (його ж опитуємо) і деталі — без коду й токена. */
 export function createApiOrdersService(client: ApiClient): OrdersService {
   return {
-    list: () => ordersCall(async () => (await client.get<{ orders: ApiVenueOrder[] }>('/v1/venue/orders')).orders.map(fromApiOrder)),
-    get: (orderId) => ordersCall(async () => fromApiOrder(await client.get<ApiVenueOrder>(`/v1/venue/orders/${encodeURIComponent(orderId)}`))),
+    list: () => ordersCall(async () => Promise.all((await client.get<{ orders: ApiVenueOrder[] }>('/v1/venue/orders')).orders.map((o) => fromApiOrder(client, o)))),
+    get: (orderId) => ordersCall(async () => fromApiOrder(client, await client.get<ApiVenueOrder>(`/v1/venue/orders/${encodeURIComponent(orderId)}`))),
   };
 }
 

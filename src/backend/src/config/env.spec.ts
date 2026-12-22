@@ -18,6 +18,7 @@ const valid = {
   S3_BUCKET: 'b2b-photos',
   S3_ACCESS_KEY_ID: 'access-id',
   S3_SECRET_ACCESS_KEY: 'secret-access-key',
+  PUBLIC_BASE_URL: 'https://api.example.org',
 };
 
 describe('validateEnv', () => {
@@ -27,6 +28,14 @@ describe('validateEnv', () => {
 
   it('rejects a QR token secret shorter than 32 characters', () => {
     expect(() => validateEnv({ ...valid, QR_TOKEN_SECRET: 'short' })).toThrow('QR_TOKEN_SECRET');
+  });
+
+  it('takes PUBLIC_BASE_URL only as an absolute http(s) address without a trailing slash (surprise photos, R9)', () => {
+    expect(validateEnv(valid).PUBLIC_BASE_URL).toBe('https://api.example.org');
+    expect(validateEnv({ ...valid, PUBLIC_BASE_URL: 'http://localhost:3000' }).PUBLIC_BASE_URL).toBe('http://localhost:3000');
+    for (const bad of ['api.example.org', 'ftp://api.example.org', 'https://api.example.org/', 'not a url', '']) {
+      expect(() => validateEnv({ ...valid, PUBLIC_BASE_URL: bad })).toThrow('PUBLIC_BASE_URL');
+    }
   });
 
   it('parses PORT as a number', () => {
@@ -43,6 +52,7 @@ describe('validateEnv', () => {
     'S3_BUCKET',
     'S3_ACCESS_KEY_ID',
     'S3_SECRET_ACCESS_KEY',
+    'PUBLIC_BASE_URL',
   ])('rejects missing %s', (name) => {
     const env = Object.fromEntries(Object.entries(valid).filter(([key]) => key !== name));
 

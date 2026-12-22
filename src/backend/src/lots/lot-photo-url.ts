@@ -20,3 +20,12 @@ export function staffLotPhotoUrl(lotId: string, photoKey: string | null): string
   const fileId = photoKey === null ? null : photoFileId(photoKey);
   return fileId === null ? null : `/v1/venue/lots/${lotId}/photo?v=${fileId}`;
 }
+
+/**
+ * The public address of a published surprise's photo, for the B2C module and buyers: our own host
+ * (`PUBLIC_BASE_URL`), never a storage address or a signed link.
+ */
+export function publicLotPhotoUrl(baseUrl: string, lotId: string, photoKey: string | null): string | null {
+  const fileId = photoKey === null ? null : photoFileId(photoKey);
+  return fileId === null ? null : `${baseUrl}/v1/media/lots/${lotId}/${fileId}.jpg`;
+}

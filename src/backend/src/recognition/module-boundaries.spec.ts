@@ -40,6 +40,10 @@ describe('module boundaries', () => {
     expect(offenders(['platform'], /(^|\/)recognition(-worker)?(\/|$)/)).toEqual([]);
   });
 
+  it('orders, redemption and analytics take only photo addresses from lots, never the surprise internals (R4, TC-15.35)', () => {
+    expect(offenders(['orders', 'redemption', 'analytics'], /(^|\/)lots\/surprise(\/|$)/)).toEqual([]);
+  });
+
   it('the scanner sees the source tree (guards against a vacuous pass)', () => {
     expect(sourceFiles(join(SRC, 'recognition')).length).toBeGreaterThan(5);
     expect(sourceFiles(join(SRC, 'recognition-worker')).length).toBeGreaterThan(3);

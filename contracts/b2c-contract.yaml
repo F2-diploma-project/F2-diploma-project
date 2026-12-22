@@ -717,7 +717,10 @@ components:
         photo_url:
           type: [string, 'null']
           format: uri
-          description: Публічне посилання на фото лота.
+          description: |
+            Публічне посилання на фото лота. [ДО УЗГОДЖЕННЯ з Темою 1] Для лота-сюрпризу — фото пакунка на хості
+            B2B API (`/v1/media/lots/{lotId}/{fileId}.jpg`, без ключа, кешується назавжди: нове фото — нова адреса);
+            `null`, якщо фото немає.
         is_surprise:
           type: boolean
           description: |

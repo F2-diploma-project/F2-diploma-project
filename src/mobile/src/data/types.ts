@@ -2,6 +2,12 @@
 export type VenueLotStatus = 'draft' | 'active' | 'sold_out' | 'withdrawn';
 
 /** Коди алергенів (масив рядків `Allergens` в API). */
+/**
+ * Фото, як його показує `Image`: вбудоване (число), звичайна адреса або службова адреса API з токеном
+ * (фото пакунка сюрпризу, PRD 4.4: його віддає лише сервер закладу).
+ */
+export type PhotoSource = number | string | { uri: string; headers: Record<string, string> };
+
 export type AllergenCode = 'gluten' | 'nuts' | 'milk' | 'eggs' | 'soy' | 'fish';
 
 /**
@@ -26,7 +32,7 @@ export interface StaffLot {
   is_surprise?: boolean;
   allergens: AllergenCode[];
   version: number;
-  photo: number | string | null;
+  photo: PhotoSource | null;
   note?: string;
 }
 

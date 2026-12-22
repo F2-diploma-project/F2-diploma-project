@@ -257,6 +257,8 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     token: o.token,
     lot_name: o.lot_name,
     photo: o.photo,
+    is_surprise: false,
+    surprise_hint: null,
     quantity: o.quantity,
     unit_price_minor: o.unit_price_minor,
     total_minor: o.unit_price_minor * o.quantity,

@@ -1136,6 +1136,39 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/media/lots/{lotId}/{file}:
+    get:
+      tags: [Venue lots]
+      operationId: getPublicLotPhoto
+      summary: Публічне фото пакунка лота-сюрпризу
+      description: |
+        Без автентифікації: адресу дає `Lot.photo_url` стрічки й деталі B2C-модуля. Віддається лише поточне фото
+        лота-сюрпризу, видимого через `GET /v1/lots/{lotId}`; чернетка, старий файл, чужий шлях — `404`.
+        Обмеження частоти — 120 запитів на хвилину з одного клієнта.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LotId'
+        - name: file
+          in: path
+          required: true
+          description: '`{fileId}.jpg`, де `fileId` — UUID файлу.'
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Фото (JPEG); заголовки `X-Content-Type-Options: nosniff`, `Cache-Control: public, immutable`.'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/lots/{lotId}/publish:
     post:
       tags: [Venue lots]
@@ -3206,7 +3239,7 @@ components:
           type: string
         photo_url:
           type: [string, 'null']
-          format: uri
+          description: Службова адреса фото пакунка лота-сюрпризу (з токеном персоналу, як `VenueLot.photo_url`); `null`, якщо фото немає.
         quantity:
           type: integer
           minimum: 1
@@ -3975,7 +4008,7 @@ components:
 
     OrderPreview:
       type: object
-      required: [order_id, confirmation_code, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, status]
+      required: [order_id, confirmation_code, lot_name, photo_url, is_surprise, surprise_hint, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, status]
       properties:
         order_id:
           type: string
@@ -3986,8 +4019,13 @@ components:
           type: string
         photo_url:
           type: [string, 'null']
-          format: uri
-          description: Фото лота (як у `Lot.photo_url` фіду B2C-модуля); `null`, якщо фото немає.
+          description: Службова адреса фото пакунка лота-сюрпризу (з токеном персоналу, як `VenueLot.photo_url`); `null`, якщо фото немає.
+        is_surprise:
+          type: boolean
+          description: Лот-сюрприз — касир бачить «Сюрприз» і категорію, без складу пакунка (PRD 4.13.2).
+        surprise_hint:
+          type: [string, 'null']
+          maxLength: 100
         quantity:
           type: integer
           minimum: 1
@@ -4428,7 +4466,10 @@ components:
         photo_url:
           type: [string, 'null']
           format: uri
-          description: Публічне посилання на фото лота.
+          description: |
+            Публічне посилання на фото лота. Для лота-сюрпризу — фото пакунка на хості цього API
+            (`/v1/media/lots/{lotId}/{fileId}.jpg`, без токена, кешується назавжди: нове фото — нова адреса);
+            `null`, якщо фото немає.
         is_surprise:
           type: boolean
           description: |

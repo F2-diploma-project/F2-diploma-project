@@ -1,4 +1,4 @@
-import { lotPhotoKey, photoFileId, staffLotPhotoUrl } from './lot-photo-url';
+import { lotPhotoKey, photoFileId, publicLotPhotoUrl, staffLotPhotoUrl } from './lot-photo-url';
 
 const VENUE = '0193a0c2-0000-7000-8000-000000000001';
 const LOT = '0193a0c2-0000-7000-8000-000000000002';
@@ -15,5 +15,12 @@ describe('lot photo keys and addresses', () => {
     expect(staffLotPhotoUrl(LOT, lotPhotoKey(VENUE, FILE))).toBe(`/v1/venue/lots/${LOT}/photo?v=${FILE}`);
     expect(staffLotPhotoUrl(LOT, null)).toBeNull();
     expect(photoFileId(lotPhotoKey(VENUE, FILE))).toBe(FILE);
+  });
+
+  it('gives the public address on our own host, or null without a photo (TC-15.20)', () => {
+    expect(publicLotPhotoUrl('https://api.example.org', LOT, lotPhotoKey(VENUE, FILE))).toBe(
+      `https://api.example.org/v1/media/lots/${LOT}/${FILE}.jpg`,
+    );
+    expect(publicLotPhotoUrl('https://api.example.org', LOT, null)).toBeNull();
   });
 });

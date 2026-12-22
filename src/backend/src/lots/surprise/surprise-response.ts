@@ -1,4 +1,4 @@
-import { staffLotPhotoUrl } from '../lot-photo-url';
+import { publicLotPhotoUrl, staffLotPhotoUrl } from '../lot-photo-url';
 import type { LotResponse, VenueLotResponse } from '../lots.dto';
 import type { FeedSurpriseFields, SurpriseFields } from './surprise.repository';
 
@@ -34,9 +34,11 @@ export function withVenueSurpriseFields(lot: VenueLotResponse, fields: SurpriseF
   };
 }
 
-export function withFeedSurpriseFields(lot: LotResponse, fields: FeedSurpriseFields | undefined): LotWithSurprise {
+/** `baseUrl` is `PUBLIC_BASE_URL`: a surprise's photo is served by our media route, plain lots keep theirs. */
+export function withFeedSurpriseFields(lot: LotResponse, fields: FeedSurpriseFields | undefined, baseUrl: string): LotWithSurprise {
   return {
     ...lot,
+    photo_url: fields?.isSurprise ? publicLotPhotoUrl(baseUrl, lot.id, fields.photoKey) : lot.photo_url,
     is_surprise: fields?.isSurprise ?? false,
     estimated_value_minor: fields?.estimatedValueMinor ?? null,
     surprise_hint: fields?.surpriseHint ?? null,
