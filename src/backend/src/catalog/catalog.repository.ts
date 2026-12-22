@@ -17,6 +17,10 @@ export interface MenuItemRecord {
   /** Id of the item in the POS; kept after a disconnect so a reconnect matches the item again. */
   externalId: string | null;
   basePriceMinor: number;
+  /** Prime cost in minor units; null when unknown (no «Не в збиток» floor). */
+  costPriceMinor: number | null;
+  /** The item's own lot discount; null means the venue discount applies. */
+  discountPercent: number | null;
   allergens: string[];
   photoUrl: string | null;
   version: number;
@@ -36,6 +40,12 @@ export interface PosMenuItemInput {
   costPriceMinor: number | null;
 }
 
+/** The venue's lot pricing settings (PRD 4.12), shared by Snap & Sell and the POS import. */
+export interface VenuePricing {
+  venueDiscountPercent: number;
+  minMarkupPercent: number;
+}
+
 export interface MenuItemFields {
   categoryId: string;
   name: string;
@@ -50,6 +60,8 @@ interface MenuItemRow {
   source: MenuItemSource;
   external_id: string | null;
   base_price_minor: number;
+  cost_price_minor: number | null;
+  discount_percent: number | null;
   allergens: string[];
   photo_url: string | null;
   version: number;
@@ -65,6 +77,8 @@ function toMenuItem(row: MenuItemRow): MenuItemRecord {
     source: row.source,
     externalId: row.external_id,
     basePriceMinor: row.base_price_minor,
+    costPriceMinor: row.cost_price_minor,
+    discountPercent: row.discount_percent,
     allergens: row.allergens,
     photoUrl: row.photo_url,
     version: row.version,
@@ -73,7 +87,8 @@ function toMenuItem(row: MenuItemRow): MenuItemRecord {
   };
 }
 
-const ITEM_COLUMNS = 'id, category_id, name, source, external_id, base_price_minor, allergens, photo_url, version, created_at, updated_at';
+const ITEM_COLUMNS =
+  'id, category_id, name, source, external_id, base_price_minor, cost_price_minor, discount_percent, allergens, photo_url, version, created_at, updated_at';
 
 // Fixed SQL text: queries never receive interpolated strings (design doc, section 2.8).
 const SELECT_ITEM = `SELECT ${ITEM_COLUMNS} FROM menu_items WHERE venue_id = $1 AND id = $2`;
@@ -99,6 +114,16 @@ const LIST_ITEMS = `SELECT ${ITEM_COLUMNS} FROM menu_items
 
 /** SQL of the `catalog` module (the only writer of categories and menu_items). */
 export const catalogRepository = {
+  async venuePricing(db: Db, venueId: string): Promise<VenuePricing> {
+    const result = await db.query<{ lot_discount_percent: number; min_markup_percent: number }>(
+      'SELECT lot_discount_percent, min_markup_percent FROM venues WHERE id = $1',
+      [venueId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Venue does not exist');
+    return { venueDiscountPercent: row.lot_discount_percent, minMarkupPercent: row.min_markup_percent };
+  },
+
   async listCategories(db: Db, venueId: string): Promise<CategoryRecord[]> {
     const result = await db.query<CategoryRecord>('SELECT id, name FROM categories WHERE venue_id = $1 ORDER BY id', [venueId]);
     return result.rows;

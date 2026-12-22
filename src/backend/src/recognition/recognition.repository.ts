@@ -280,10 +280,17 @@ export const recognitionRepository = {
     );
   },
 
-  /** Auto-accepted items with the menu data a set is built from (menu item name, price, category). */
+  /** Auto-accepted items with the menu data a set is built from (menu item name, price, cost, discount, category). */
   async autoAcceptedComponents(db: Db, jobId: string): Promise<BundleComponent[]> {
-    const result = await db.query<{ name: string; category_id: string; quantity: number; base_price_minor: number }>(
-      `SELECT m.name, m.category_id, i.quantity, m.base_price_minor
+    const result = await db.query<{
+      name: string;
+      category_id: string;
+      quantity: number;
+      base_price_minor: number;
+      cost_price_minor: number | null;
+      discount_percent: number | null;
+    }>(
+      `SELECT m.name, m.category_id, i.quantity, m.base_price_minor, m.cost_price_minor, m.discount_percent
        FROM recognition_items i JOIN menu_items m ON m.id = i.menu_item_id AND m.venue_id = i.venue_id
        WHERE i.job_id = $1 AND i.review_status = 'auto_accepted' AND m.category_id IS NOT NULL
        ORDER BY i.position`,
@@ -294,6 +301,8 @@ export const recognitionRepository = {
       categoryId: row.category_id,
       quantity: row.quantity,
       menuPriceMinor: row.base_price_minor,
+      costPriceMinor: row.cost_price_minor,
+      itemDiscountPercent: row.discount_percent,
     }));
   },
 
