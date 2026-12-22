@@ -55,6 +55,35 @@ describe('Екран «Лоти» касира', () => {
     expect(screen.getByText(/Чернетки з фото вітрини/)).toBeOnTheScreen();
   });
 
+  describe('«Новий сюрприз» — останній рядок списку (PRD 4.15.3, TC-14.5, TC-14.6)', () => {
+    it('на «Активних» і «Чернетках» кнопка стоїть після лотів і відкриває майстер', async () => {
+      const user = userEvent.setup();
+      const onNewSurprise = jest.fn();
+      await show({ onNewSurprise });
+      await screen.findByText('Круасан з мигдалем');
+      await user.press(screen.getByRole('button', { name: 'Новий сюрприз' }));
+      expect(onNewSurprise).toHaveBeenCalledTimes(1);
+      await user.press(screen.getByRole('tab', { name: 'Чернетки · 2' }));
+      await screen.findByText('Сирник із родзинками');
+      expect(screen.getByRole('button', { name: 'Новий сюрприз' })).toBeOnTheScreen();
+    });
+
+    it('у порожньому стані — під текстом; на «Розпроданих» і без обробника кнопки немає', async () => {
+      const user = userEvent.setup();
+      await render(<ThemeProvider><LotsScreen service={createMockLotsService({ delayMs: 0, lots: [] })} onNewSurprise={jest.fn()} /></ThemeProvider>);
+      expect(await screen.findByText('Активних лотів немає')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Новий сюрприз' })).toBeOnTheScreen();
+      await user.press(screen.getByRole('tab', { name: 'Розпродані' }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Новий сюрприз' })).toBeNull());
+    });
+
+    it('без обробника кнопки немає', async () => {
+      await show();
+      await screen.findByText('Круасан з мигдалем');
+      expect(screen.queryByRole('button', { name: 'Новий сюрприз' })).toBeNull();
+    });
+  });
+
   it('порожній список', async () => {
     await render(<ThemeProvider><LotsScreen service={createMockLotsService({ delayMs: 0, lots: [] })} /></ThemeProvider>);
     expect(await screen.findByText('Активних лотів немає')).toBeOnTheScreen();

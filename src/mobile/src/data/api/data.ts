@@ -7,7 +7,7 @@ import { MenuError, type Category, type MenuItem, type MenuService } from '../me
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
 import { StaffError, type Staff, type StaffService } from '../staff';
-import { LotError, type AllergenCode, type LotsService, type PhotoSource, type StaffLot, type VenueLotStatus } from '../types';
+import { LotError, type AllergenCode, type LotsService, type PhotoSource, type StaffLot, type SurpriseQuote, type VenueLotStatus } from '../types';
 import { ApiRequestError, type ApiClient } from './client';
 
 /** `VenueLot` з API (лише поля, які потрібні застосунку). */
@@ -26,6 +26,12 @@ interface VenueLot {
   /** Лот-сюрприз (PRD 4); старі відповіді без поля — звичайний лот. */
   is_surprise?: boolean;
   surprise_hint?: string | null;
+  estimated_value_minor?: number | null;
+  menu_item_ids?: string[];
+  estimated_value_manual?: boolean;
+  price_manual?: boolean;
+  /** Службова адреса фото пакунка (з токеном). */
+  photo_url?: string | null;
 }
 
 interface VenueLotsPage {
@@ -50,8 +56,11 @@ export async function photoFromApi(client: ApiClient, url: string | null | undef
 /** Найбільша сторінка, яку дозволяє API. */
 const PAGE_LIMIT = 100;
 
-/** У `VenueLot` немає звичайної ціни, одиниці й фото: без знижки, «шт.»/«набір», без фото. */
-export function toStaffLot(v: VenueLot): StaffLot {
+/**
+ * У `VenueLot` немає звичайної ціни й одиниці: без знижки, «шт.»/«набір». Фото є лише в сюрпризу — службова адреса,
+ * тож її передають уже з токеном (`photoFromApi`, R25).
+ */
+export function toStaffLot(v: VenueLot, photo: PhotoSource | null = null): StaffLot {
   return {
     id: v.id,
     name: v.name,
@@ -64,10 +73,19 @@ export function toStaffLot(v: VenueLot): StaffLot {
     status: v.status,
     is_bundle: v.is_bundle,
     ...(v.is_bundle ? { bundle_items: v.bundle_items } : {}),
-    ...(v.is_surprise === true ? { is_surprise: true } : {}),
+    ...(v.is_surprise === true
+      ? {
+          is_surprise: true,
+          ...(v.surprise_hint ? { surprise_hint: v.surprise_hint } : {}),
+          ...(typeof v.estimated_value_minor === 'number' ? { estimated_value_minor: v.estimated_value_minor } : {}),
+          menu_item_ids: v.menu_item_ids ?? [],
+          estimated_value_manual: v.estimated_value_manual === true,
+          price_manual: v.price_manual === true,
+        }
+      : {}),
     allergens: v.allergens,
     version: v.version,
-    photo: null,
+    photo,
   };
 }
 
@@ -76,6 +94,8 @@ function toLotError(e: unknown): LotError {
     if (e.code === 'VERSION_CONFLICT') return new LotError('VERSION_CONFLICT');
     if (e.code === 'INVALID_STATE_TRANSITION') return new LotError('INVALID_STATE');
     if (e.code === 'LOT_HAS_ORDERS') return new LotError('LOT_HAS_ORDERS');
+    if (e.code === 'INVALID_IMAGE') return new LotError('INVALID_IMAGE');
+    if (e.code === 'IMAGE_TOO_LARGE') return new LotError('IMAGE_TOO_LARGE');
     if (e.status === 400) return new LotError('VALIDATION');
     if (e.status === 403) return new LotError('FORBIDDEN');
     if (e.status === 404) return new LotError('NOT_FOUND');
@@ -92,13 +112,14 @@ async function lotCall<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export function createApiLotsService(client: ApiClient): LotsService {
+  const staffLot = async (v: VenueLot): Promise<StaffLot> => toStaffLot(v, await photoFromApi(client, v.photo_url));
   const all = async (status?: VenueLotStatus): Promise<StaffLot[]> => {
     const items: StaffLot[] = [];
     let cursor: string | null = null;
     do {
       const query = [status && `status=${status}`, `limit=${PAGE_LIMIT}`, cursor && `cursor=${encodeURIComponent(cursor)}`].filter(Boolean).join('&');
       const page: VenueLotsPage = await client.get<VenueLotsPage>(`/v1/venue/lots?${query}`);
-      items.push(...page.items.map(toStaffLot));
+      items.push(...(await Promise.all(page.items.map(staffLot))));
       cursor = page.next_cursor;
     } while (cursor);
     return items;
@@ -113,7 +134,7 @@ export function createApiLotsService(client: ApiClient): LotsService {
         for (const l of await all()) c[l.status] += 1;
         return c;
       }),
-    get: (id) => lotCall(async () => toStaffLot(await client.get<VenueLot>(lotPath(id)))),
+    get: (id) => lotCall(async () => staffLot(await client.get<VenueLot>(lotPath(id)))),
     create: (input) =>
       lotCall(async () => {
         const body = {
@@ -126,14 +147,25 @@ export function createApiLotsService(client: ApiClient): LotsService {
           ...(input.allergens ? { allergens: input.allergens } : {}),
           ...(input.bundle_items ? { bundle_items: input.bundle_items } : {}),
         };
-        return toStaffLot(await client.request<VenueLot>('POST', '/v1/venue/lots', body));
+        return staffLot(await client.request<VenueLot>('POST', '/v1/venue/lots', body));
       }),
-    update: (id, patch) => lotCall(async () => toStaffLot(await client.request<VenueLot>('PATCH', lotPath(id), patch))),
-    publish: (id) => lotCall(async () => toStaffLot(await client.request<VenueLot>('POST', `${lotPath(id)}/publish`))),
+    update: (id, patch) => lotCall(async () => staffLot(await client.request<VenueLot>('PATCH', lotPath(id), patch))),
+    publish: (id) => lotCall(async () => staffLot(await client.request<VenueLot>('POST', `${lotPath(id)}/publish`))),
     // «Скасувати» після публікації: назад у чернетки, поки лот ніхто не купив (інакше LOT_HAS_ORDERS).
     unpublish: (id) =>
       lotCall(async () => {
         await client.request<VenueLot>('POST', `${lotPath(id)}/unpublish`);
+      }),
+    quoteSurprise: (ids) => lotCall(() => client.request<SurpriseQuote>('POST', '/v1/venue/lots/surprise-quote', { menu_item_ids: ids })),
+    // Назву й алергени сюрпризу складає сервер; тип лота визначає `is_surprise: true`.
+    createSurprise: (input) => lotCall(async () => staffLot(await client.request<VenueLot>('POST', '/v1/venue/lots', { is_surprise: true, ...input }))),
+    updateSurprise: (id, patch) => lotCall(async () => staffLot(await client.request<VenueLot>('PATCH', lotPath(id), patch))),
+    uploadPhoto: (id, photo) =>
+      lotCall(async () => {
+        const form = new FormData();
+        // React Native приймає файл як { uri, name, type }; тип сервер визначає за вмістом, імʼя не використовує.
+        form.append('image', { uri: photo.uri, name: 'surprise.jpg', type: photo.mimeType } as unknown as Blob);
+        return staffLot(await client.request<VenueLot>('PUT', `${lotPath(id)}/photo`, form));
       }),
   };
 }

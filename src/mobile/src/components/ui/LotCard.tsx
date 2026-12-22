@@ -13,11 +13,15 @@ export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffL
   const t = useTheme();
   const c = t.colors;
   const price = formatPrice(lot.base_price_minor);
-  const old = lot.regular_price_minor ? formatPrice(lot.regular_price_minor) : null;
-  const discount = formatDiscount(lot.base_price_minor, lot.regular_price_minor);
+  // Сюрприз: замість старої ціни — орієнтовна вартість вмісту «~260 ₴» і знижка від неї (макет «Лоти · сюрприз»).
+  const surpriseValue = lot.is_surprise && lot.estimated_value_minor ? lot.estimated_value_minor : null;
+  const compareMinor = surpriseValue ?? lot.regular_price_minor;
+  const old = surpriseValue ? `~${formatPrice(surpriseValue)}` : lot.regular_price_minor ? formatPrice(lot.regular_price_minor) : null;
+  const discount = formatDiscount(lot.base_price_minor, compareMinor);
   const low = isLowStock(lot);
   const subtitle = lotSubtitle(lot);
-  const label = [lot.name, old ? `${price} замість ${old}` : price, subtitle].join(', ').replace(/ /g, ' ');
+  const priceLabel = surpriseValue ? `${price}, орієнтовна вартість ${formatPrice(surpriseValue)}` : old ? `${price} замість ${old}` : price;
+  const label = [lot.name, priceLabel, subtitle].join(', ').replace(/ /g, ' ');
 
   return (
     <Pressable

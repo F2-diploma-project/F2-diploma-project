@@ -95,6 +95,47 @@ describe('службове фото пакунка сюрпризу (Зріз 6,
   });
 });
 
+describe('сюрприз через бекенд (Зріз 8a)', () => {
+  const surpriseLot = (over: Record<string, unknown> = {}) =>
+    venueLot({
+      name: 'Сюрприз · Випічка', is_surprise: true, surprise_hint: 'Випічка', estimated_value_minor: 10000, base_price_minor: 5000,
+      menu_item_ids: ['m1', 'm2'], estimated_value_manual: false, price_manual: false, photo_url: `/v1/venue/lots/${LOT_ID}/photo?v=f1`, ...over,
+    });
+
+  it('підказка, створення й зміна — поля контракту; фото пакунка — з токеном (TC-5.4, R25)', async () => {
+    const quote = { estimated_value_minor: 10000, suggested_price_minor: 5000, discount_percent: 50, allergens: ['gluten', 'milk', 'eggs'], menu_items_without_allergens: [] };
+    const t = await setup({
+      'POST /v1/venue/lots/surprise-quote': [json(200, quote)],
+      'POST /v1/venue/lots': [json(201, surpriseLot())],
+      [`PATCH /v1/venue/lots/${LOT_ID}`]: [json(200, surpriseLot({ quantity: 3, version: 2 }))],
+    });
+    await expect(t.lots.quoteSurprise(['m1', 'm2'])).resolves.toEqual(quote);
+    expect(t.requests()[0]?.body).toEqual({ menu_item_ids: ['m1', 'm2'] });
+
+    const created = await t.lots.createSurprise({ surprise_hint: 'Випічка', menu_item_ids: ['m1', 'm2'], quantity: 5, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z' });
+    expect(t.requests()[1]?.body).toEqual({ is_surprise: true, surprise_hint: 'Випічка', menu_item_ids: ['m1', 'm2'], quantity: 5, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z' });
+    expect(created).toMatchObject({ is_surprise: true, surprise_hint: 'Випічка', estimated_value_minor: 10000, menu_item_ids: ['m1', 'm2'], price_manual: false });
+    expect(created.photo).toEqual({ uri: `${BASE}/v1/venue/lots/${LOT_ID}/photo?v=f1`, headers: { Authorization: 'Bearer access-1' } });
+
+    await t.lots.updateSurprise(LOT_ID, { version: 1, quantity: 3 });
+    expect(t.requests()[2]).toMatchObject({ method: 'PATCH', body: { version: 1, quantity: 3 } });
+  });
+
+  it('фото пакунка: multipart PUT; не фото й завеликий файл — свої помилки (TC-4.12)', async () => {
+    const t = await setup({
+      [`PUT /v1/venue/lots/${LOT_ID}/photo`]: [
+        json(200, surpriseLot()),
+        json(400, { code: 'INVALID_IMAGE', message: 'x' }),
+        json(413, { code: 'IMAGE_TOO_LARGE', message: 'x', details: { max_bytes: 5242880 } }),
+      ],
+    });
+    await t.lots.uploadPhoto(LOT_ID, { uri: 'file://a.jpg', mimeType: 'image/jpeg' });
+    expect(t.requests()[0]?.method).toBe('PUT');
+    await expect(t.lots.uploadPhoto(LOT_ID, { uri: 'file://a.txt', mimeType: 'text/plain' })).rejects.toMatchObject({ code: 'INVALID_IMAGE' });
+    await expect(t.lots.uploadPhoto(LOT_ID, { uri: 'file://big.jpg', mimeType: 'image/jpeg' })).rejects.toMatchObject({ code: 'IMAGE_TOO_LARGE' });
+  });
+});
+
 describe('лоти через бекенд', () => {
   it('список вкладки збирає всі сторінки й переводить лот у вигляд застосунку', async () => {
     const t = await setup({

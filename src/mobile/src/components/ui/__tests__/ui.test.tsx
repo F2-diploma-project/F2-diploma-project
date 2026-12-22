@@ -42,6 +42,13 @@ describe('LotCard', () => {
     expect(screen.getByTestId('surprise-tag')).toHaveTextContent('Сюрприз');
     expect(screen.getByTestId('icon-shopping_bag', { includeHiddenElements: true })).toBeOnTheScreen();
   });
+  it('сюрприз показує орієнтовну вартість «~» і знижку від неї, як у макеті «Лоти · сюрприз»', async () => {
+    await wrap(<LotCard lot={{ ...lot, name: 'Сюрприз · Випічка', base_price_minor: 13000, regular_price_minor: null, estimated_value_minor: 26000, is_surprise: true, quantity: 5 }} showSurpriseTag />);
+    expect(screen.getByText('130 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('~260 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('−50 %')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Сюрприз · Випічка, 130 ₴, орієнтовна вартість 260 ₴/)).toBeOnTheScreen();
+  });
   it('без властивості мітки «Сюрприз» немає — звичайний лот і набір (TC-14.4)', async () => {
     await wrap(<LotCard lot={{ ...lot, quantity: 5 }} />);
     expect(screen.queryByTestId('surprise-tag')).toBeNull();

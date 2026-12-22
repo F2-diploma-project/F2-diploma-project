@@ -1,3 +1,4 @@
+import { surpriseQuote } from './surprise';
 import { LotError, type LotsService, type StaffLot, type VenueLotStatus } from './types';
 import type { BundleSuggestion, PickedImage, RecognitionItem, RecognitionJob, RecognitionService } from './recognition';
 import type { Me, ProfileService } from './profile';
@@ -193,7 +194,76 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       if (Object.values(FIXTURE_ORDERS).some((o) => o.lot_name === lot.name)) throw new LotError('LOT_HAS_ORDERS');
       save({ ...lot, status: 'draft', version: lot.version + 1 });
     },
+    // Сюрприз — як на сервері: підказка з позицій меню заглушки, назва «Сюрприз · <категорія>», алергени — обʼєднання.
+    async quoteSurprise(ids) {
+      await wait();
+      return surpriseQuote(surpriseItems(ids));
+    },
+    async createSurprise(input) {
+      await wait();
+      const items = surpriseItems(input.menu_item_ids);
+      const quote = surpriseQuote(items);
+      const value = input.estimated_value_minor ?? quote.estimated_value_minor;
+      const price = input.base_price_minor ?? surpriseQuote(items).suggested_price_minor;
+      if (price === null || price < 100 || price >= value) throw new LotError('VALIDATION');
+      return createLot({
+        name: `Сюрприз · ${input.surprise_hint}`,
+        base_price_minor: price,
+        quantity: input.quantity,
+        pickup_from: input.pickup_from,
+        pickup_to: input.pickup_to,
+        allergens: quote.allergens,
+        is_surprise: true,
+        surprise_hint: input.surprise_hint,
+        estimated_value_minor: value,
+        menu_item_ids: [...input.menu_item_ids],
+        estimated_value_manual: input.estimated_value_minor !== undefined,
+        price_manual: input.base_price_minor !== undefined,
+      });
+    },
+    async updateSurprise(id, patch) {
+      await wait();
+      const lot = find(id);
+      if (!lot.is_surprise) throw new LotError('VALIDATION');
+      if (patch.version !== lot.version) throw new LotError('VERSION_CONFLICT');
+      const ids = patch.menu_item_ids ?? lot.menu_item_ids ?? [];
+      const quote = surpriseQuote(surpriseItems(ids));
+      const valueManual = patch.estimated_value_minor !== undefined || lot.estimated_value_manual === true;
+      const priceManual = patch.base_price_minor !== undefined || lot.price_manual === true;
+      const value = patch.estimated_value_minor ?? (valueManual ? (lot.estimated_value_minor ?? quote.estimated_value_minor) : quote.estimated_value_minor);
+      const price = patch.base_price_minor ?? (priceManual ? lot.base_price_minor : surpriseQuote(surpriseItems(ids)).suggested_price_minor);
+      if (price === null || price < 100 || price >= value) throw new LotError('VALIDATION');
+      const hint = patch.surprise_hint ?? lot.surprise_hint ?? '';
+      return save({
+        ...lot,
+        name: `Сюрприз · ${hint}`,
+        surprise_hint: hint,
+        base_price_minor: price,
+        estimated_value_minor: value,
+        estimated_value_manual: valueManual,
+        price_manual: priceManual,
+        menu_item_ids: [...ids],
+        allergens: quote.allergens,
+        ...(patch.quantity !== undefined ? { quantity: patch.quantity } : {}),
+        ...(patch.pickup_from !== undefined ? { pickup_from: patch.pickup_from } : {}),
+        ...(patch.pickup_to !== undefined ? { pickup_to: patch.pickup_to } : {}),
+        version: lot.version + 1,
+      });
+    },
+    async uploadPhoto(id, photo) {
+      await wait();
+      const lot = find(id);
+      if (!lot.is_surprise) throw new LotError('INVALID_STATE');
+      return save({ ...lot, photo: photo.uri });
+    },
   };
+  // Позиції меню заглушки за id; чужих тут немає, тож невідомий id — як 404 сервера.
+  const surpriseItems = (ids: readonly string[]) =>
+    ids.map((id) => {
+      const item = menu.find((m) => m.id === id);
+      if (!item) throw new LotError('NOT_FOUND');
+      return item;
+    });
 
   const recognitionService: RecognitionService = {
     async createJob(image: PickedImage) {

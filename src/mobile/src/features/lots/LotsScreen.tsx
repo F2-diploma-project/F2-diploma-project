@@ -18,6 +18,8 @@ export interface LotsScreenProps {
   publishedCount?: number;
   initialTab?: 'active' | 'draft' | 'sold_out';
   onOpenLot?: (lotId: string) => void;
+  /** «Новий сюрприз» — останній рядок «Активних» і «Чернеток» та дія порожнього стану (PRD 4.15.3). */
+  onNewSurprise?: () => void;
   /** Відступ знизу під висячу навігацію. */
   bottomInset?: number;
 }
@@ -28,7 +30,7 @@ const EMPTY_TEXT: Record<Tab, [string, string]> = {
   sold_out: ['Розпроданих лотів немає', 'Тут будуть лоти, які вже купили повністю.'],
 };
 
-export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, bottomInset: bottomInsetProp }: LotsScreenProps) {
+export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onNewSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
   const navInset = useBottomNavInset();
   const bottomInset = bottomInsetProp ?? navInset;
   const t = useTheme();
@@ -97,6 +99,10 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
     reload();
   };
 
+  // Кнопка дизайн-системи «Button» (Outlined, «+»), як «Додати позицію вручну» в «Меню»; на «Розпроданих» її немає.
+  const surpriseButton =
+    onNewSurprise && tab !== 'sold_out' ? <AppButton variant="outlined" icon="add" label="Новий сюрприз" onPress={onNewSurprise} /> : null;
+
   const label = (name: string, n?: number) => (n ? `${name} · ${n}` : name);
   const tabs = [
     { value: 'active' as const, label: label('Активні', counts?.active) },
@@ -149,10 +155,11 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
                   }
                 />
               ) : (
-                <EmptyState icon="sell" title={EMPTY_TEXT[tab][0]} text={EMPTY_TEXT[tab][1]} />
+                <EmptyState icon="sell" title={EMPTY_TEXT[tab][0]} text={EMPTY_TEXT[tab][1]} actions={surpriseButton ?? undefined} />
               )}
             </View>
           }
+          ListFooterComponent={shown.length > 0 && surpriseButton ? <View style={{ marginTop: t.space.sm }}>{surpriseButton}</View> : undefined}
           contentContainerStyle={[styles.list, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}
         />
       )}
