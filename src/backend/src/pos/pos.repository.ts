@@ -8,8 +8,26 @@ export type PosImportTrigger = 'connect' | 'schedule' | 'manual' | 'webhook';
 /** Error codes the import journal may hold: a fixed list, so no provider text reaches the database. */
 export type PosImportErrorCode = 'token_rejected' | 'pos_unavailable' | 'internal_error';
 
-/** Warnings of a succeeded run: the pickup window of the day had already passed, so no lots were made. */
-export type PosImportWarningCode = 'pickup_window_passed';
+/**
+ * Warnings of a succeeded run: the pickup window of the day had already passed, so no lots were made; or a stock
+ * webhook reported less than the unredeemed orders of the lot (discrepancy).
+ */
+export type PosImportWarningCode = 'pickup_window_passed' | 'discrepancy';
+
+/** What a stock webhook run carries: only the parsed fields of Poster's `data`. */
+export interface PosStockWebhookPayload {
+  /** Poster stock key: ingredient id of a product, product id of a dish. */
+  elementId: string;
+  /** Poster leftover after the change, whole pieces (rounded down). */
+  valueAbsolute: number;
+}
+
+function toStockPayload(value: unknown): PosStockWebhookPayload | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { element_id: elementId, value_absolute: valueAbsolute } = value as Record<string, unknown>;
+  if (typeof elementId !== 'string' || typeof valueAbsolute !== 'number' || !Number.isSafeInteger(valueAbsolute)) return null;
+  return { elementId, valueAbsolute };
+}
 
 export interface PosRunCounts {
   created: number;
@@ -319,6 +337,35 @@ export const posRepository = {
       [venueId, now],
     );
     return result.rows[0]?.id ?? null;
+  },
+
+  /** The venue connected to this Poster account, if any (one account = one venue). */
+  async findVenueByPosterAccount(db: Db, account: string): Promise<string | null> {
+    const result = await db.query<{ venue_id: string }>(
+      `SELECT venue_id FROM pos_connections WHERE provider = 'poster' AND account = $1`,
+      [account],
+    );
+    return result.rows[0]?.venue_id ?? null;
+  },
+
+  /**
+   * A queued stock webhook run of a connected venue; null when the venue is no longer connected or the same delivery
+   * was already recorded (the idempotency key).
+   */
+  async insertWebhookRun(db: Db, venueId: string, idempotencyKey: string, payload: PosStockWebhookPayload): Promise<string | null> {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO pos_import_runs (venue_id, kind, trigger, idempotency_key, payload)
+       SELECT $1, 'webhook', 'webhook', $2, $3::jsonb WHERE EXISTS (SELECT 1 FROM pos_connections WHERE venue_id = $1)
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [venueId, idempotencyKey, JSON.stringify({ element_id: payload.elementId, value_absolute: payload.valueAbsolute })],
+    );
+    return result.rows[0]?.id ?? null;
+  },
+
+  /** The parsed data of a stock webhook run; null when the run has none (or it is not readable). */
+  async findWebhookPayload(db: Db, runId: string): Promise<PosStockWebhookPayload | null> {
+    const result = await db.query<{ payload: unknown }>(`SELECT payload FROM pos_import_runs WHERE id = $1`, [runId]);
+    return toStockPayload(result.rows[0]?.payload);
   },
 
   /** The venue's import that is queued or running (webhooks aside), if any. */

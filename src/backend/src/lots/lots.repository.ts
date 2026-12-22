@@ -292,6 +292,19 @@ export const lotsRepository = {
     await client.query(`UPDATE lots SET quantity = $2, version = version + 1 WHERE id = $1`, [lotId, quantity]);
   },
 
+  async setQuantityAndStatus(client: PoolClient, lotId: string, quantity: number, status: LotStatus): Promise<void> {
+    await client.query(`UPDATE lots SET quantity = $2, status = $3, version = version + 1 WHERE id = $1`, [lotId, quantity, status]);
+  },
+
+  /** Pieces of the lot bought and not yet handed out (confirmed, not redeemed orders). */
+  async unredeemedQuantity(db: Db, lotId: string): Promise<number> {
+    const result = await db.query<{ total: number }>(
+      `SELECT COALESCE(SUM(quantity), 0)::int AS total FROM orders WHERE lot_id = $1 AND status = 'confirmed'`,
+      [lotId],
+    );
+    return result.rows[0]?.total ?? 0;
+  },
+
   /** A lot of the venue; `forUpdate` locks the row until the end of the transaction. */
   async findInVenue(db: Db, venueId: string, lotId: string, forUpdate = false): Promise<LotRecord | null> {
     const result = await db.query<LotRow>(

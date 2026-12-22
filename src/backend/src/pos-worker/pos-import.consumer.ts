@@ -11,6 +11,7 @@ import { POS_IMPORT_ATTEMPTS, POS_IMPORT_QUEUE_NAME, PosImportJobData, PosImport
 import { PosImportErrorCode, posRepository } from '../pos/pos.repository';
 import { POS_CLOCK, POS_IMPORT_QUEUE } from '../pos/pos.tokens';
 import type { PosClock } from '../pos/pos.tokens';
+import { ApplyStockWebhookUseCase } from './apply-stock-webhook.use-case';
 import { ImportMenuUseCase } from './import-menu.use-case';
 import { ImportStockUseCase } from './import-stock.use-case';
 import { classifyPosFailure } from './pos-retry.policy';
@@ -26,6 +27,7 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
     private readonly config: ConfigService<WorkerEnv, true>,
     @Inject(ImportMenuUseCase) private readonly importMenu: ImportMenuUseCase,
     @Inject(ImportStockUseCase) private readonly importStock: ImportStockUseCase,
+    @Inject(ApplyStockWebhookUseCase) private readonly applyWebhook: ApplyStockWebhookUseCase,
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(POS_IMPORT_QUEUE) private readonly queue: PosImportQueue,
     @Inject(POS_CLOCK) private readonly clock: PosClock,
@@ -59,6 +61,7 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
       const run = await posRepository.startRun(this.pool, runId);
       if (!run) return; // already finished, or the venue's data is gone
       if (run.kind === 'stock') await this.importStock.run(runId, run.venueId);
+      else if (run.kind === 'webhook') await this.applyWebhook.run(runId, run.venueId);
       else await this.importMenu.run(runId, run.venueId);
     } catch (error) {
       const decision = classifyPosFailure(error, {

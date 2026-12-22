@@ -5,6 +5,8 @@ import { CatalogService } from '../catalog/catalog.service';
 import { Env } from '../config/env';
 import { DatabaseModule } from '../database/database.module';
 import { PosterClient } from './poster/poster.client';
+import { PosterWebhookController } from './poster-webhook.controller';
+import { PosterWebhookService } from './poster-webhook.service';
 import type { PosProvider } from './pos-provider.port';
 import { PosImportQueue } from './pos.queue';
 import { PosService } from './pos.service';
@@ -12,12 +14,13 @@ import { POS_CATALOG_LINK, POS_IMPORT_QUEUE, POS_PROVIDER, TOKEN_CIPHER } from '
 import { TokenCipher } from './token-cipher';
 import { VenuePosController } from './venue-pos.controller';
 
-/** The POS integration in the API process: connection endpoints and the producer of the `pos-import` queue. */
+/** The POS integration in the API process: connection endpoints, the Poster webhook and the producer of the `pos-import` queue. */
 @Module({
   imports: [DatabaseModule, CatalogModule],
-  controllers: [VenuePosController],
+  controllers: [VenuePosController, PosterWebhookController],
   providers: [
     PosService,
+    PosterWebhookService,
     { provide: POS_CATALOG_LINK, useExisting: CatalogService },
     {
       provide: POS_PROVIDER,

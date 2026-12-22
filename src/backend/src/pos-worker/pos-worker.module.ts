@@ -11,6 +11,7 @@ import type { PosProvider } from '../pos/pos-provider.port';
 import { PosImportQueue } from '../pos/pos.queue';
 import { POS_CLOCK, POS_IMPORT_QUEUE, POS_LOT_WRITER, POS_MENU_WRITER, POS_PROVIDER, TOKEN_CIPHER } from '../pos/pos.tokens';
 import { TokenCipher } from '../pos/token-cipher';
+import { ApplyStockWebhookUseCase } from './apply-stock-webhook.use-case';
 import { ImportMenuUseCase } from './import-menu.use-case';
 import { ImportStockUseCase } from './import-stock.use-case';
 import { PosImportConsumer } from './pos-import.consumer';
@@ -23,6 +24,7 @@ import { PosMaintenanceScheduler, PosMaintenanceUseCase } from './pos-maintenanc
 @Module({
   imports: [DatabaseModule, CatalogModule, LotsModule],
   providers: [
+    ApplyStockWebhookUseCase,
     ImportMenuUseCase,
     ImportStockUseCase,
     PosImportConsumer,

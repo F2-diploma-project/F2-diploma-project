@@ -1496,6 +1496,60 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /v1/pos/poster/webhooks:
+    post:
+      tags: [POS]
+      operationId: receivePosterWebhook
+      summary: Вебхук Poster (зміна залишку)
+      description: |
+        Публічний: Poster викликає його без JWT, справжність перевіряє підпис
+        `verify = md5(account;object;object_id;action;[data;]time;secret)` із секретом застосунку Poster
+        (`data` — рядок саме в тому вигляді, як прийшов). Ліміт — 60 запитів за хвилину з однієї IP-адреси.
+        Обробляється лише `object = stock`: доступна кількість лота дня зменшується до
+        `min(лот, max(value_absolute − невидані замовлення, 0))` асинхронно, у Worker; повтор тієї самої доставки
+        нічого не змінює. Інші об'єкти, невідомий чи відключений акаунт і нечитабельне `data` — `200` без змін.
+        Секрет застосунку не налаштовано — `404`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account, object, object_id, action, time, verify]
+              properties:
+                account:
+                  type: string
+                object:
+                  type: string
+                  example: stock
+                object_id:
+                  type: string
+                action:
+                  type: string
+                  example: changed
+                data:
+                  type: string
+                  description: JSON-рядок, наприклад `{"element_id":"5001","value_absolute":6}`.
+                time:
+                  type: string
+                verify:
+                  type: string
+                  description: MD5-підпис (32 шістнадцяткові символи).
+      responses:
+        '200':
+          description: Доставку прийнято (або проігноровано).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/pricing-settings:
     get:
       tags: [Staff]

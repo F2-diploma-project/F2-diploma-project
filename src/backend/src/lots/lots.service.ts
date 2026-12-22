@@ -57,6 +57,24 @@ export interface PosLotOutcome {
   floorAboveMenu: boolean;
 }
 
+/** A Poster stock change for one menu item on the venue's day (stock webhook, PRD 4.13). */
+export interface PosStockInput {
+  menuItemId: string;
+  /** Venue local day, `YYYY-MM-DD`. */
+  importDate: string;
+  /** Poster leftover after the change, whole pieces; may be negative. */
+  valueAbsolute: number;
+}
+
+/**
+ * updated: the lot got less; unchanged: nothing to lower; skipped: the lot is withdrawn or sold out; none: the item has
+ * no POS lot today. `discrepancy`: Poster has fewer pieces than the unredeemed orders of the lot.
+ */
+export interface PosStockOutcome {
+  outcome: 'updated' | 'unchanged' | 'skipped' | 'none';
+  discrepancy: boolean;
+}
+
 export const FEED_PAGE_DEFAULT = 100;
 
 /** Statuses whose fields may still be changed (contract: PATCH is allowed for draft and active). */
@@ -177,6 +195,27 @@ export class LotsService {
     });
     await lotsRepository.insertStatusChange(client, lotId, null, status, null);
     return { outcome: 'created', floorApplied: price.floorApplied, floorAboveMenu: price.floorAboveMenu };
+  }
+
+  /**
+   * A Poster stock change inside the caller's transaction: the POS lot of the day is locked (the same row lock as a
+   * purchase, so the two run one after another), and what is available becomes
+   * `min(lot, max(poster − unredeemed orders, 0))`. The quantity only goes down; at 0 an active lot is sold out,
+   * a draft stays a draft. Withdrawn and sold out lots are left as they are.
+   */
+  async applyPosStock(client: PoolClient, venueId: string, input: PosStockInput): Promise<PosStockOutcome> {
+    const lot = await lotsRepository.findPosDayLot(client, venueId, input.menuItemId, input.importDate);
+    if (!lot) return { outcome: 'none', discrepancy: false };
+    if (!EDITABLE.includes(lot.status)) return { outcome: 'skipped', discrepancy: false };
+    const available = input.valueAbsolute - (await lotsRepository.unredeemedQuantity(client, lot.id));
+    const discrepancy = available < 0;
+    const quantity = Math.min(lot.quantity, Math.max(available, 0));
+    if (quantity >= lot.quantity) return { outcome: 'unchanged', discrepancy };
+    const status: LotStatus = lot.status === 'active' && quantity === 0 ? 'sold_out' : lot.status;
+    await lotsRepository.setQuantityAndStatus(client, lot.id, quantity, status);
+    // The change comes from the POS, not from an employee, so the history has no author.
+    if (status !== lot.status) await lotsRepository.insertStatusChange(client, lot.id, lot.status, status, null);
+    return { outcome: 'updated', discrepancy };
   }
 
   async get(userId: string, venueId: string, lotId: string): Promise<LotRecord> {
