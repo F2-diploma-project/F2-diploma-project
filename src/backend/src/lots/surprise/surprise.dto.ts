@@ -73,3 +73,23 @@ export class CreateSurpriseRequest {
   @IsDateTimeWithZone()
   pickup_to!: string;
 }
+
+/** Body of `POST /v1/venue/lots/surprise-quote`: the items the venue ticked in the wizard. */
+export class SurpriseQuoteRequest {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(SURPRISE_ITEMS_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  menu_item_ids!: string[];
+}
+
+/** The system's suggestion for the wizard (PRD 4.4, 4.13.1): nothing is written. */
+export interface SurpriseQuoteResponse {
+  estimated_value_minor: number;
+  suggested_price_minor: number | null;
+  discount_percent: number;
+  allergens: string[];
+  /** Ticked items with no allergens given: the wizard warns that the buyer sees only the known ones. */
+  menu_items_without_allergens: string[];
+}

@@ -93,6 +93,7 @@ describe('Access policy (deny by default)', () => {
       'GET /v1/venue/me/today',
       'GET /v1/venue/lots',
       'POST /v1/venue/lots',
+      'POST /v1/venue/lots/surprise-quote',
       'GET /v1/venue/lots/:lotId',
       'PATCH /v1/venue/lots/:lotId',
       'POST /v1/venue/lots/:lotId/publish',

@@ -913,6 +913,43 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/lots/surprise-quote:
+    post:
+      tags: [Venue lots]
+      operationId: quoteSurpriseLot
+      summary: Підказка вартості й ціни лота-сюрпризу
+      description: |
+        Роль: `admin` або `cashier`. Нічого не записує. Вартість — сума цін позицій меню (по одній кожної),
+        пропонована ціна — вартість мінус знижка закладу (50 % до підключення налаштування POS), округлено вниз
+        до гривні; `null`, якщо так виходить менше 1 ₴ або не менше за вартість. Алергени — «може містити»
+        (обʼєднання алергенів позицій). Позиція меню іншого закладу — `404` (PRD 4.4, 4.13.1).
+      x-required-roles: [admin, cashier]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SurpriseQuoteRequest'
+      responses:
+        '200':
+          description: Підказка системи.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SurpriseQuote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/lots/{lotId}:
     get:
       tags: [Venue lots]
@@ -3668,6 +3705,44 @@ components:
         pickup_to:
           type: string
           format: date-time
+
+    SurpriseQuoteRequest:
+      type: object
+      required: [menu_item_ids]
+      additionalProperties: false
+      properties:
+        menu_item_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+
+    SurpriseQuote:
+      type: object
+      required: [estimated_value_minor, suggested_price_minor, discount_percent, allergens, menu_items_without_allergens]
+      additionalProperties: false
+      properties:
+        estimated_value_minor:
+          type: integer
+          minimum: 1
+        suggested_price_minor:
+          type: [integer, 'null']
+          minimum: 100
+        discount_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        menu_items_without_allergens:
+          type: array
+          description: Позиції без вказаних алергенів — застосунок попереджає, що покупець побачить лише відомі (PRD 4.13.1).
+          items:
+            type: string
+            format: uuid
 
     UpdateLotRequest:
       type: object

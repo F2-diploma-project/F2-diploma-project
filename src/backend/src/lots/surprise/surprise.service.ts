@@ -7,8 +7,8 @@ import type { LotResponse, VenueLotResponse } from '../lots.dto';
 import { LotRecord, lotsRepository } from '../lots.repository';
 import { estimateValue, suggestPrice, surpriseDiscountPercent, surpriseName, unionAllergens } from './surprise-pricing';
 import { LotWithSurprise, VenueLotWithSurprise, withFeedSurpriseFields, withVenueSurpriseFields } from './surprise-response';
-import { CreateSurpriseRequest } from './surprise.dto';
-import { surpriseRepository } from './surprise.repository';
+import { CreateSurpriseRequest, SurpriseQuoteResponse } from './surprise.dto';
+import { SurpriseMenuItem, surpriseRepository } from './surprise.repository';
 
 /** The smallest price of a surprise: 1 hryvnia (PRD 4.13.8). */
 export const SURPRISE_PRICE_MIN = 100;
@@ -37,13 +37,7 @@ export class SurpriseService {
     }
 
     const lot = await withTransaction(this.pool, async (client) => {
-      const items = await surpriseRepository.lockMenuItems(client, venueId, body.menu_item_ids);
-      if (items.length !== body.menu_item_ids.length) {
-        const found = new Set(items.map((item) => item.id));
-        const missing = body.menu_item_ids.find((id) => !found.has(id)) ?? '';
-        this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource: 'menu_item', id: missing, user_id: userId }));
-        throw ApiError.notFound();
-      }
+      const items = await this.ownItems(client, userId, venueId, body.menu_item_ids);
       const estimatedValueManual = body.estimated_value_minor !== undefined;
       const priceManual = body.base_price_minor !== undefined;
       const value = body.estimated_value_minor ?? estimateValue(items);
@@ -76,6 +70,40 @@ export class SurpriseService {
     });
     this.logger.log(JSON.stringify({ event: 'lot.created', lot_id: lot.id, user_id: userId, surprise: true }));
     return lot;
+  }
+
+  /** The suggestion for the wizard; read-only (PRD 4.4, 4.13.1). */
+  async quote(userId: string, venueId: string, menuItemIds: string[]): Promise<SurpriseQuoteResponse> {
+    return withTransaction(this.pool, async (client) => {
+      const items = await this.ownItems(client, userId, venueId, menuItemIds);
+      const value = estimateValue(items);
+      const discount = await surpriseDiscountPercent(client, venueId);
+      const byId = new Map(items.map((item) => [item.id, item]));
+      return {
+        estimated_value_minor: value,
+        suggested_price_minor: suggestPrice(value, discount),
+        discount_percent: discount,
+        allergens: unionAllergens(menuItemIds.map((id) => byId.get(id) ?? { allergens: [] })),
+        menu_items_without_allergens: menuItemIds.filter((id) => (byId.get(id)?.allergens.length ?? 0) === 0),
+      };
+    });
+  }
+
+  /** Locks the venue's items; any id of another venue or none at all is one 404, logged as a probe. */
+  private async ownItems(
+    client: Parameters<typeof surpriseRepository.lockMenuItems>[0],
+    userId: string,
+    venueId: string,
+    ids: readonly string[],
+  ): Promise<SurpriseMenuItem[]> {
+    const items = await surpriseRepository.lockMenuItems(client, venueId, ids);
+    if (items.length !== ids.length) {
+      const found = new Set(items.map((item) => item.id));
+      const missing = ids.find((id) => !found.has(id)) ?? '';
+      this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource: 'menu_item', id: missing, user_id: userId }));
+      throw ApiError.notFound();
+    }
+    return items;
   }
 
   /** Adds the surprise fields to staff responses; one query for the whole list. */

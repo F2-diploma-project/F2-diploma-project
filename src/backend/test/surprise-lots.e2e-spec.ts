@@ -175,4 +175,75 @@ describe('Surprise lots: create, publish, B2C feed (tracer)', () => {
     const list = await t.http().get('/v1/venue/lots').set(...bearer()).expect(200);
     expect((list.body as { items: SurpriseBody[] }).items[0]).toMatchObject({ is_surprise: true, surprise_hint: 'Випічка' });
   });
+
+  describe('POST /v1/venue/lots/surprise-quote (TC-3.x)', () => {
+    it('suggests the value, price, discount and allergens without writing anything (TC-3.2, TC-3.3)', async () => {
+      const empty = await menuItem(venueId, 'Еклер', 3000, []);
+      const quote = await t
+        .http()
+        .post('/v1/venue/lots/surprise-quote')
+        .set(...bearer())
+        .send({ menu_item_ids: [m1, m2] })
+        .expect(200);
+      expect(quote.body).toEqual({
+        estimated_value_minor: 10000,
+        suggested_price_minor: 5000,
+        discount_percent: 50,
+        allergens: ['gluten', 'milk', 'eggs'],
+        menu_items_without_allergens: [],
+      });
+      const withEmpty = await t
+        .http()
+        .post('/v1/venue/lots/surprise-quote')
+        .set(...bearer())
+        .send({ menu_item_ids: [m1, empty] })
+        .expect(200);
+      expect(withEmpty.body).toMatchObject({ estimated_value_minor: 9000, suggested_price_minor: 4500, menu_items_without_allergens: [empty] });
+      expect(await count('lots')).toBe(0);
+    });
+
+    it('answers 404 for a menu item of another venue, 400 for an empty list, 401 without a token (TC-3.6, TC-9.1, TC-9.2)', async () => {
+      await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [foreignItem] }).expect(404);
+      await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [] }).expect(400);
+      await t.http().post('/v1/venue/lots/surprise-quote').send({ menu_item_ids: [m1] }).expect(401);
+    });
+  });
+
+  describe('create rules (TC-2.x, TC-8.x)', () => {
+    it('keeps typed values manual and suggests the rest from them (TC-2.4, TC-2.5)', async () => {
+      const valueOnly = await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ estimated_value_minor: 12000 })).expect(201);
+      expect(valueOnly.body).toMatchObject({ estimated_value_minor: 12000, base_price_minor: 6000, estimated_value_manual: true, price_manual: false });
+      const both = await t
+        .http()
+        .post('/v1/venue/lots')
+        .set(...bearer())
+        .send(surprise({ estimated_value_minor: 12000, base_price_minor: 7000 }))
+        .expect(201);
+      expect(both.body).toMatchObject({ base_price_minor: 7000, estimated_value_manual: true, price_manual: true });
+    });
+
+    it('takes a price from 1 hryvnia strictly below the value (TC-2.9, TC-2.10, TC-2.12)', async () => {
+      await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ base_price_minor: 10000 })).expect(400);
+      await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ base_price_minor: 99 })).expect(400);
+      await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ base_price_minor: 9999 })).expect(201);
+    });
+
+    it('rejects fields the server owns next to is_surprise (TC-2.13 – TC-2.16, TC-8.3)', async () => {
+      for (const extra of [{ name: 'Мій сюрприз' }, { allergens: ['milk'] }, { menu_item_id: m1 }, { venue_id: otherVenueId }]) {
+        await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise(extra)).expect(400);
+      }
+      await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ surprise_hint: '   ' })).expect(400);
+      await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ quantity: 0 })).expect(400);
+      await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ pickup_to: inHours(0.5) })).expect(400);
+      expect(await count('lots')).toBe(0);
+    });
+
+    it('keeps plain lots as they were: surprise fields are unknown there, is_surprise false is fine (TC-8.10, R18)', async () => {
+      const plain = { name: 'Круасан', base_price_minor: 4500, quantity: 2, pickup_from: inHours(1), pickup_to: inHours(3) };
+      await t.http().post('/v1/venue/lots').set(...bearer()).send({ ...plain, surprise_hint: 'Випічка' }).expect(400);
+      await t.http().post('/v1/venue/lots').set(...bearer()).send({ ...plain, menu_item_ids: [m1] }).expect(400);
+      const ok = await t.http().post('/v1/venue/lots').set(...bearer()).send({ ...plain, is_surprise: false }).expect(201);
+      expect(ok.body).toMatchObject({ is_surprise: false });
+    });
+  });
 });
