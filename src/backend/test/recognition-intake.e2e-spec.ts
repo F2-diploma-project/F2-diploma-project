@@ -140,7 +140,7 @@ describe('Recognition intake: upload validation, failures and access', () => {
     });
 
     /** Streams `total` bytes of a photo field from one small chunk, so the client never holds them itself. */
-    async function streamUpload(total: number): Promise<number> {
+    async function streamUpload(total: number): Promise<{ status: number }> {
       const port = await listenPort();
       const boundary = 'xxbound';
       const head = Buffer.from(
@@ -148,7 +148,7 @@ describe('Recognition intake: upload validation, failures and access', () => {
       );
       const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
       const chunk = Buffer.alloc(64 * 1024, 0x41);
-      return new Promise<number>((resolve, reject) => {
+      return new Promise<{ status: number }>((resolve, reject) => {
         const req = request({
           port,
           host: '127.0.0.1',
@@ -162,7 +162,7 @@ describe('Recognition intake: upload validation, failures and access', () => {
         });
         req.on('response', (res) => {
           res.resume();
-          resolve(res.statusCode ?? 0);
+          resolve({ status: res.statusCode ?? 0 });
           req.destroy();
         });
         req.on('error', (error) => {
@@ -185,15 +185,19 @@ describe('Recognition intake: upload validation, failures and access', () => {
       });
     }
 
-    it('refuses 50 MB with 413 and does not buffer it (rss grows < 30 MB)', async () => {
-      expect(await streamUpload(50 * 1024 * 1024)).toBe(413); // warm-up: allocator, parsers, sockets
+    it('refuses 50 MB with 413 and does not buffer it (rss grows < 45 MB)', async () => {
+      // Holding the whole 50 MB body would grow rss by at least 50 MB. rss is noisy in CI (coverage
+      // instrumentation, other suites in the same process, allocator pages kept after GC: up to 36 MB seen),
+      // so the limit sits between that noise and the 50 MB a buffered body would need.
+      const total = 50 * 1024 * 1024;
+      expect((await streamUpload(total)).status).toBe(413); // warm-up: allocator, parsers, sockets
       collectGarbage();
       const before = process.memoryUsage().rss;
 
-      expect(await streamUpload(50 * 1024 * 1024)).toBe(413);
+      expect((await streamUpload(total)).status).toBe(413);
 
       collectGarbage();
-      expect(process.memoryUsage().rss - before).toBeLessThan(30 * 1024 * 1024);
+      expect(process.memoryUsage().rss - before).toBeLessThan(45 * 1024 * 1024);
       await expectNothingStored();
     });
   });

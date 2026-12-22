@@ -15,10 +15,12 @@ const anonymized: Staff = { id: 's', login: 'anonymized-x', display_name: 'Зн�
 
 /** Аудит іконок (навичка icon-design, рішення Марії 2026-12-21). */
 describe('Іконки: розміри з токенів і прості форми в мітках', () => {
-  it('мітка джерела «з каси» — проста іконка sync (point_of_sale на 14 px зливається), компонент «Мітка»', async () => {
+  it('мітка джерела «з каси» — іконка cached (рішення Марії 2026-12-22: оптично рівна олівцю «вручну»), компонент «Мітка»', async () => {
     await wrap(<SourceLabel source="pos" />);
-    expect(screen.getByTestId('icon-sync', { includeHiddenElements: true })).toHaveStyle({ width: size.iconChip, height: size.iconChip });
+    expect(screen.getByTestId('icon-cached', { includeHiddenElements: true })).toHaveStyle({ width: size.iconChip, height: size.iconChip });
     expect(screen.queryByTestId('icon-point_of_sale', { includeHiddenElements: true })).toBeNull();
+    // З великої літери, як інші мітки: малі літери нижчі й виглядають опущеними (правка Марії 2026-12-22).
+    expect(screen.getByText('З каси')).toBeOnTheScreen();
     expect(screen.getByTestId('source-label-pos')).toHaveStyle({ paddingLeft: size.tagChipPadLeft, paddingRight: size.tagChipPadRight });
   });
 
