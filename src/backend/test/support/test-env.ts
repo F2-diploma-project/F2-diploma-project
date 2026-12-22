@@ -22,6 +22,8 @@ const suffix = (separator: string): string => (isolation === undefined ? '' : `$
 export const TEST_DB_SCHEMA = `b2b_test${suffix('_')}`;
 export const TEST_S3_BUCKET = `b2b-test${suffix('-')}`;
 const TEST_REDIS_DB = BASE_REDIS_DB - (isolation ?? 0);
+/** The in-process fake Poster (test/support/fake-poster.ts) listens here; one port per isolated run. */
+export const FAKE_POSTER_PORT = 18700 + (isolation ?? 0);
 
 /**
  * Points the app at an isolated test schema, Redis database and storage bucket.
@@ -57,4 +59,9 @@ export function loadTestEnv(): void {
   process.env.JWT_PRIVATE_KEY = privateKey;
   process.env.JWT_PUBLIC_KEY = publicKey;
   process.env.QR_TOKEN_SECRET = randomBytes(32).toString('base64url');
+
+  // POS: a fresh token-encryption key per run; Poster calls go to the fake server, never to joinposter.com.
+  process.env.POS_TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
+  process.env.POSTER_API_BASE_URL = `http://127.0.0.1:${String(FAKE_POSTER_PORT)}/api`;
+  delete process.env.POSTER_APPLICATION_SECRET;
 }

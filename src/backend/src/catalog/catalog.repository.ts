@@ -7,16 +7,33 @@ export interface CategoryRecord {
   name: string;
 }
 
+export type MenuItemSource = 'manual' | 'pos';
+
 export interface MenuItemRecord {
   id: string;
   categoryId: string;
   name: string;
+  source: MenuItemSource;
+  /** Id of the item in the POS; kept after a disconnect so a reconnect matches the item again. */
+  externalId: string | null;
   basePriceMinor: number;
   allergens: string[];
   photoUrl: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** A menu item as the POS describes it (already filtered and in minor units). */
+export interface PosMenuItemInput {
+  externalId: string;
+  /** Key of the item in the POS stock leftovers, when it differs from externalId. */
+  externalStockId: string | null;
+  name: string;
+  categoryName: string;
+  basePriceMinor: number;
+  /** Prime cost in minor units; null when the POS has none. */
+  costPriceMinor: number | null;
 }
 
 export interface MenuItemFields {
@@ -30,6 +47,8 @@ interface MenuItemRow {
   id: string;
   category_id: string;
   name: string;
+  source: MenuItemSource;
+  external_id: string | null;
   base_price_minor: number;
   allergens: string[];
   photo_url: string | null;
@@ -43,6 +62,8 @@ function toMenuItem(row: MenuItemRow): MenuItemRecord {
     id: row.id,
     categoryId: row.category_id,
     name: row.name,
+    source: row.source,
+    externalId: row.external_id,
     basePriceMinor: row.base_price_minor,
     allergens: row.allergens,
     photoUrl: row.photo_url,
@@ -52,11 +73,25 @@ function toMenuItem(row: MenuItemRow): MenuItemRecord {
   };
 }
 
-const ITEM_COLUMNS = 'id, category_id, name, base_price_minor, allergens, photo_url, version, created_at, updated_at';
+const ITEM_COLUMNS = 'id, category_id, name, source, external_id, base_price_minor, allergens, photo_url, version, created_at, updated_at';
 
 // Fixed SQL text: queries never receive interpolated strings (design doc, section 2.8).
 const SELECT_ITEM = `SELECT ${ITEM_COLUMNS} FROM menu_items WHERE venue_id = $1 AND id = $2`;
 const SELECT_ITEM_FOR_UPDATE = `${SELECT_ITEM} FOR UPDATE`;
+// A POS item is matched by its POS id; a row changes (and its version grows) only when a POS field differs.
+const UPSERT_POS_ITEM = `INSERT INTO menu_items
+         (venue_id, category_id, name, base_price_minor, source, external_id, external_stock_id, cost_price_minor)
+       VALUES ($1, $2, $3, $4, 'pos', $5, $6, $7)
+       ON CONFLICT (venue_id, external_id) WHERE external_id IS NOT NULL DO UPDATE
+         SET category_id = EXCLUDED.category_id, name = EXCLUDED.name, base_price_minor = EXCLUDED.base_price_minor,
+             source = 'pos', external_stock_id = EXCLUDED.external_stock_id, cost_price_minor = EXCLUDED.cost_price_minor,
+             version = menu_items.version + 1, updated_at = clock_timestamp()
+         WHERE (menu_items.category_id, menu_items.name, menu_items.base_price_minor, menu_items.source,
+                menu_items.external_stock_id, menu_items.cost_price_minor)
+               IS DISTINCT FROM
+               (EXCLUDED.category_id, EXCLUDED.name, EXCLUDED.base_price_minor, EXCLUDED.source,
+                EXCLUDED.external_stock_id, EXCLUDED.cost_price_minor)
+       RETURNING (xmax = 0) AS inserted`;
 // uuidv7 ids grow with creation time, so ordering by id lists rows in the order they were added.
 const LIST_ITEMS = `SELECT ${ITEM_COLUMNS} FROM menu_items
        WHERE venue_id = $1 AND ($2::uuid IS NULL OR category_id = $2::uuid)
@@ -151,6 +186,34 @@ export const catalogRepository = {
     const row = result.rows[0];
     if (!row) throw new Error('Menu item disappeared inside its own transaction');
     return toMenuItem(row);
+  },
+
+  /** The id of the venue's category with this name, creating it when missing. */
+  async ensureCategory(db: Db, venueId: string, name: string): Promise<string> {
+    await db.query('INSERT INTO categories (venue_id, name) VALUES ($1, $2) ON CONFLICT (venue_id, name) DO NOTHING', [
+      venueId,
+      name,
+    ]);
+    const result = await db.query<{ id: string }>('SELECT id FROM categories WHERE venue_id = $1 AND name = $2', [venueId, name]);
+    const row = result.rows[0];
+    if (!row) throw new Error('Category was not found after its insert');
+    return row.id;
+  },
+
+  /** Inserts or updates one POS item; `created`, `updated` or `unchanged`. */
+  async upsertPosItem(db: Db, venueId: string, categoryId: string, item: PosMenuItemInput): Promise<'created' | 'updated' | 'unchanged'> {
+    const result = await db.query<{ inserted: boolean }>(UPSERT_POS_ITEM, [
+      venueId,
+      categoryId,
+      item.name,
+      item.basePriceMinor,
+      item.externalId,
+      item.externalStockId,
+      item.costPriceMinor,
+    ]);
+    const row = result.rows[0];
+    if (!row) return 'unchanged';
+    return row.inserted ? 'created' : 'updated';
   },
 
   /** False when the venue has no such item. Lots made from it lose the link (ON DELETE SET NULL). */

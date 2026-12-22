@@ -9,7 +9,15 @@ export interface StorageEnv {
   S3_SECRET_ACCESS_KEY: string;
 }
 
-export interface Env extends StorageEnv {
+/** POS integration settings shared by the API (encrypts the token) and the Worker (decrypts it to import). */
+export interface PosEnv {
+  /** Base64 of exactly 32 bytes (AES-256-GCM key of POS tokens). Never logged or put into error messages. */
+  POS_TOKEN_ENCRYPTION_KEY: string;
+  /** Poster API base; undefined means https://joinposter.com/api. Only from the environment, never from users. */
+  POSTER_API_BASE_URL: string | undefined;
+}
+
+export interface Env extends StorageEnv, PosEnv {
   PORT: number;
   DATABASE_URL: string;
   DB_SCHEMA: string;
@@ -18,13 +26,15 @@ export interface Env extends StorageEnv {
   JWT_PUBLIC_KEY: string;
   /** Server key K_qr: QR tokens are HMAC-SHA256 of the order id with it (design doc, section 2.3.3.3). */
   QR_TOKEN_SECRET: string;
+  /** Secret of the Poster application for webhook signatures; undefined turns the webhook off. API only. */
+  POSTER_APPLICATION_SECRET: string | undefined;
 }
 
 export const VISION_PROVIDERS = ['fake', 'gemini'] as const;
 export type VisionProvider = (typeof VISION_PROVIDERS)[number];
 
 /** The recognition Worker: no JWT keys, but storage and the Vision provider. */
-export interface WorkerEnv extends StorageEnv {
+export interface WorkerEnv extends StorageEnv, PosEnv {
   DATABASE_URL: string;
   DB_SCHEMA: string;
   REDIS_URL: string;
@@ -42,6 +52,8 @@ const BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const DEFAULT_SCHEMA = 'b2b';
 const QR_SECRET_MIN_LENGTH = 32;
 const SCHEMA_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
+const POS_KEY_BYTES = 32;
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function requireString(raw: Record<string, unknown>, name: string): string {
   const value = raw[name];
@@ -139,6 +151,35 @@ function parseDailyLimit(value: unknown): number {
   return limit;
 }
 
+/** The key must decode to exactly 32 bytes; the message never contains the value. */
+function parsePosKey(raw: Record<string, unknown>): string {
+  const value = requireString(raw, 'POS_TOKEN_ENCRYPTION_KEY').trim();
+  const bytes = BASE64_PATTERN.test(value) ? Buffer.from(value, 'base64') : Buffer.alloc(0);
+  if (bytes.length !== POS_KEY_BYTES || bytes.toString('base64') !== value) {
+    throw new Error(`Environment variable POS_TOKEN_ENCRYPTION_KEY must be base64 of exactly ${String(POS_KEY_BYTES)} bytes`);
+  }
+  return value;
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+function parsePosterBaseUrl(value: unknown): string | undefined {
+  const url = optionalString(value);
+  if (url !== undefined && (!URL.canParse(url) || !['http:', 'https:'].includes(new URL(url).protocol))) {
+    throw new Error('Environment variable POSTER_API_BASE_URL must be an http(s) URL');
+  }
+  return url;
+}
+
+function readPosEnv(raw: Record<string, unknown>): PosEnv {
+  return {
+    POS_TOKEN_ENCRYPTION_KEY: parsePosKey(raw),
+    POSTER_API_BASE_URL: parsePosterBaseUrl(raw.POSTER_API_BASE_URL),
+  };
+}
+
 /** The database part of the environment, for command-line tools that do not sign tokens. */
 export function readDatabaseEnv(raw: Record<string, unknown>): Pick<Env, 'DATABASE_URL' | 'DB_SCHEMA'> {
   return { DATABASE_URL: requireString(raw, 'DATABASE_URL'), DB_SCHEMA: parseSchema(raw.DB_SCHEMA) };
@@ -163,6 +204,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     JWT_PUBLIC_KEY: publicPem,
     QR_TOKEN_SECRET: parseQrSecret(raw),
     ...readStorageEnv(raw),
+    ...readPosEnv(raw),
+    POSTER_APPLICATION_SECRET: optionalString(raw.POSTER_APPLICATION_SECRET),
   };
 }
 
@@ -177,6 +220,7 @@ export function validateWorkerEnv(raw: Record<string, unknown>): WorkerEnv {
     ...readDatabaseEnv(raw),
     REDIS_URL: requireString(raw, 'REDIS_URL'),
     ...readStorageEnv(raw),
+    ...readPosEnv(raw),
     VISION_PROVIDER: provider,
     GEMINI_API_KEY: provider === 'gemini' ? requireString(raw, 'GEMINI_API_KEY') : undefined,
     GEMINI_DAILY_LIMIT: geminiDailyLimit,

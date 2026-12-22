@@ -1,10 +1,17 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { CreateMenuItemRequest, UpdateMenuItemRequest } from './catalog.dto';
-import { CategoryRecord, catalogRepository, MenuItemFields, MenuItemRecord } from './catalog.repository';
+import { CategoryRecord, catalogRepository, MenuItemFields, MenuItemRecord, PosMenuItemInput } from './catalog.repository';
+
+export type { PosMenuItemInput };
+
+export interface PosMenuUpsertResult {
+  created: number;
+  updated: number;
+}
 
 /** Venue menu: categories and menu items. Reading is open to staff, changes to the admin (checked by the controllers). */
 @Injectable()
@@ -92,6 +99,26 @@ export class CatalogService {
   async deleteItem(userId: string, venueId: string, itemId: string): Promise<void> {
     if (!(await catalogRepository.deleteItem(this.pool, venueId, itemId))) throw this.notFound(userId, 'menu_item', itemId);
     this.logger.log(JSON.stringify({ event: 'menu_item.deleted', menu_item_id: itemId, user_id: userId }));
+  }
+
+  /**
+   * Writes the POS menu inside the caller's transaction: items are matched by their POS id, a missing category is
+   * created by name, manual items are never touched. Satisfies the `PosMenuWriter` port of the pos modules.
+   */
+  async upsertFromPos(client: PoolClient, venueId: string, items: PosMenuItemInput[]): Promise<PosMenuUpsertResult> {
+    const categories = new Map<string, string>();
+    const result: PosMenuUpsertResult = { created: 0, updated: 0 };
+    for (const item of items) {
+      let categoryId = categories.get(item.categoryName);
+      if (categoryId === undefined) {
+        categoryId = await catalogRepository.ensureCategory(client, venueId, item.categoryName);
+        categories.set(item.categoryName, categoryId);
+      }
+      const outcome = await catalogRepository.upsertPosItem(client, venueId, categoryId, item);
+      if (outcome === 'created') result.created += 1;
+      if (outcome === 'updated') result.updated += 1;
+    }
+    return result;
   }
 
   private async nameMustBeFree<T>(work: () => Promise<T>): Promise<T> {

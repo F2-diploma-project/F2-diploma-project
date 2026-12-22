@@ -1,0 +1,110 @@
+import type { PosMenu, PosMenuProduct, PosProvider } from '../pos-provider.port';
+import { PosTokenRejectedError, PosUnavailableError } from '../pos-provider.port';
+
+export const DEFAULT_POSTER_API_BASE_URL = 'https://joinposter.com/api';
+const REQUEST_TIMEOUT_MS = 5000;
+/** Poster's "Bad access token". */
+const TOKEN_REJECTED_CODE = 11;
+/** `type` of menu.getProducts: 1 semi-finished (never sold), 2 dish, 3 goods. */
+const IMPORTED_TYPES = new Set(['2', '3']);
+const NAME_MAX = 200;
+const CATEGORY_NAME_MAX = 100;
+const PRICE_MAX = 10_000_000;
+const FALLBACK_CATEGORY = 'Без категорії';
+
+type Json = Record<string, unknown>;
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Poster sends numbers as strings; only a whole, non-negative number of minor units is accepted. */
+function minorUnits(value: unknown): number | null {
+  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof text !== 'string' || !/^\d+(\.0+)?$/.test(text.trim())) return null;
+  const amount = Number(text);
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+/** A POS id fits menu_items.external_id (varchar 64). */
+function idOf(value: unknown): string | null {
+  const text = typeof value === 'number' ? String(value) : value;
+  return typeof text === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(text) ? text : null;
+}
+
+function textOf(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim().slice(0, max);
+  return text === '' ? null : text;
+}
+
+/** Price of the first spot (point of sale) where the product is visible. */
+function firstVisiblePrice(spots: unknown): number | null {
+  if (!Array.isArray(spots)) return null;
+  const spot = spots.find((s): s is Json => isObject(s) && String(s.visible) === '1');
+  return spot ? minorUnits(spot.price) : null;
+}
+
+/**
+ * One menu.getProducts item → a catalog item, or null when it is not imported:
+ * only dishes and goods, not sold by weight, with a visible price within the catalog limits.
+ */
+export function toPosMenuProduct(raw: unknown): PosMenuProduct | null {
+  if (!isObject(raw)) return null;
+  if (!IMPORTED_TYPES.has(String(raw.type)) || String(raw.weight_flag) === '1') return null;
+  const externalId = idOf(raw.product_id);
+  const name = textOf(raw.product_name, NAME_MAX);
+  const price = firstVisiblePrice(raw.spots);
+  if (externalId === null || name === null || price === null || price < 1 || price > PRICE_MAX) return null;
+  const cost = raw.cost === undefined || raw.cost === null || raw.cost === '' ? null : minorUnits(raw.cost);
+  return {
+    externalId,
+    externalStockId: idOf(raw.ingredient_id),
+    name,
+    categoryName: textOf(raw.category_name, CATEGORY_NAME_MAX) ?? FALLBACK_CATEGORY,
+    basePriceMinor: price,
+    costPriceMinor: cost,
+  };
+}
+
+/**
+ * Poster web API client (https://dev.joinposter.com/docs/v3/web). The token travels only in the query string
+ * (`GET <base>/<method>?token=...`), so the URL is never logged or put into an error.
+ */
+export class PosterClient implements PosProvider {
+  private readonly baseUrl: string;
+
+  constructor(baseUrl: string | undefined) {
+    this.baseUrl = (baseUrl ?? DEFAULT_POSTER_API_BASE_URL).replace(/\/+$/, '');
+  }
+
+  async fetchMenu(token: string): Promise<PosMenu> {
+    const response = await this.call('menu.getProducts', token);
+    if (!Array.isArray(response)) throw new PosUnavailableError('bad_response');
+    const products = response.map(toPosMenuProduct).filter((p): p is PosMenuProduct => p !== null);
+    return { products, skipped: response.length - products.length };
+  }
+
+  private async call(method: string, token: string): Promise<unknown> {
+    const url = new URL(`${this.baseUrl}/${method}`);
+    url.searchParams.set('token', token);
+    let body: unknown;
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      if (!response.ok) throw new PosUnavailableError('http');
+      body = await response.json();
+    } catch (error) {
+      if (error instanceof PosUnavailableError) throw error;
+      // The cause is dropped on purpose: fetch errors can name the URL, and the URL holds the token.
+      const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
+      throw new PosUnavailableError(timedOut ? 'timeout' : error instanceof SyntaxError ? 'bad_response' : 'network');
+    }
+    if (!isObject(body)) throw new PosUnavailableError('bad_response');
+    if (isObject(body.error)) {
+      if (Number(body.error.code) === TOKEN_REJECTED_CODE) throw new PosTokenRejectedError();
+      throw new PosUnavailableError('api_error');
+    }
+    if (!('response' in body)) throw new PosUnavailableError('bad_response');
+    return body.response;
+  }
+}

@@ -83,6 +83,9 @@ export interface MenuItemResponse {
   category_id: string;
   base_price_minor: number;
   allergens: string[];
+  /** `manual` (added in the app) or `pos` (imported from the POS). */
+  source: string;
+  external_id: string | null;
   photo_url: string | null;
   version: number;
   created_at: string;
@@ -96,6 +99,8 @@ export function toMenuItemResponse(item: MenuItemRecord): MenuItemResponse {
     category_id: item.categoryId,
     base_price_minor: item.basePriceMinor,
     allergens: item.allergens,
+    source: item.source,
+    external_id: item.externalId,
     photo_url: item.photoUrl,
     version: item.version,
     created_at: item.createdAt.toISOString(),

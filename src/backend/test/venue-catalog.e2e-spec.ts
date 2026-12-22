@@ -28,9 +28,11 @@ const MENU_ITEM_KEYS = [
   'base_price_minor',
   'category_id',
   'created_at',
+  'external_id',
   'id',
   'name',
   'photo_url',
+  'source',
   'updated_at',
   'version',
 ];
