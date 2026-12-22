@@ -38,6 +38,7 @@ function shiftItem(row: ShiftLotRow): ShiftReportItem {
   return {
     lot_id: row.lotId,
     lot_name: row.lotName,
+    photo_url: row.photoUrl,
     pickup_from: row.pickupFrom.toISOString(),
     pickup_to: row.pickupTo.toISOString(),
     pickup_ended: row.pickupEnded,
@@ -107,12 +108,14 @@ export class AnalyticsService {
   }
 
   /** The sales journal (Maria, 2026-12-15): every sale of the period, live data, totals of the whole period. */
-  async sales(venueId: string, from: string, to: string, cursor: string | undefined, limit = JOURNAL_PAGE_DEFAULT): Promise<SalesJournal> {
+  async sales(venueId: string, query: { from: string; to: string; state?: SaleState; cursor?: string; limit?: number }): Promise<SalesJournal> {
+    const { from, to, cursor, limit = JOURNAL_PAGE_DEFAULT } = query;
     checkPeriod(from, to, JOURNAL_MAX_DAYS);
     const after = cursor === undefined ? null : decodeVenueCursor(cursor);
-    const [totals, rows] = await Promise.all([
+    const [totals, days, rows] = await Promise.all([
       this.repository.salesTotals(venueId, from, to),
-      this.repository.salesPage(venueId, from, to, after, limit + 1),
+      this.repository.salesDays(venueId, from, to),
+      this.repository.salesPage(venueId, from, to, query.state ?? null, after, limit + 1),
     ]);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
@@ -120,7 +123,14 @@ export class AnalyticsService {
       from,
       to,
       currency: 'UAH',
-      totals: { orders_count: totals.ordersCount, items_count: totals.itemsCount, revenue_minor: totals.revenueMinor },
+      totals: {
+        orders_count: totals.ordersCount,
+        items_count: totals.itemsCount,
+        revenue_minor: totals.revenueMinor,
+        redeemed_items_count: totals.redeemedItemsCount,
+        not_picked_up_count: totals.notPickedUpCount,
+      },
+      days: days.map((day) => ({ date: day.date, orders_count: day.ordersCount, items_count: day.itemsCount, revenue_minor: day.revenueMinor })),
       items: page.map((row) => ({
         order_id: row.orderId,
         lot_name: row.lotName,
@@ -128,6 +138,8 @@ export class AnalyticsService {
         unit_price_minor: row.unitPriceMinor,
         total_minor: row.quantity * row.unitPriceMinor,
         purchased_at: row.purchasedAt.toISOString(),
+        purchased_date: row.purchasedDate,
+        photo_url: row.photoUrl,
         pickup_to: row.pickupTo.toISOString(),
         state: saleState(row),
         redeemed_at: row.redeemedAt?.toISOString() ?? null,

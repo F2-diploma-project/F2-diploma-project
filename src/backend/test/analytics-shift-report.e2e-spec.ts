@@ -1,4 +1,4 @@
-import { DAY, HOUR, insertLot, insertOrder, SECOND, venueMidnight } from './support/analytics-fixtures';
+import { DAY, HOUR, insertLot, insertMenuItem, insertOrder, SECOND, venueMidnight } from './support/analytics-fixtures';
 import { createTestApp, TestApp } from './support/test-app';
 
 interface Counts {
@@ -15,6 +15,7 @@ interface Counts {
 interface ReportItem extends Counts {
   lot_id: string;
   lot_name: string;
+  photo_url: string | null;
   pickup_ended: boolean;
   withdrawn: boolean;
 }
@@ -100,6 +101,15 @@ describe('Shift report: GET /v1/venue/analytics/shift-report', () => {
     const body = (await get(`?date=${await localDate(1)}`).expect(200)).body as ReportBody;
     expect(body.items.map((i) => i.lot_id)).toEqual([lots.g]);
     expect(body.items[0]).toMatchObject({ offered: 1, unsold: 1, unsold_minor: 1000 });
+  });
+
+  it('shows the photo of the menu item the lot was made from', async () => {
+    const midnight = await venueMidnight(t.pool, 'Europe/Kyiv');
+    const item = await insertMenuItem(t.pool, venueId, 'https://cdn.example/bread.jpg');
+    await insertLot(t.pool, { venueId, name: 'A', quantity: 1, menuItemId: item, pickupFrom: midnight, pickupTo: new Date(midnight.getTime() + DAY - SECOND) });
+    await insertLot(t.pool, { venueId, name: 'B', quantity: 1, pickupFrom: midnight, pickupTo: new Date(midnight.getTime() + DAY - SECOND) });
+    const body = (await get().expect(200)).body as ReportBody;
+    expect(body.items.map((i) => i.photo_url)).toEqual(['https://cdn.example/bread.jpg', null]);
   });
 
   it('returns an empty report for a day without lots', async () => {

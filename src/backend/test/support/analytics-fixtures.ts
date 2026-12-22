@@ -12,14 +12,27 @@ export interface LotSeed {
   status?: 'draft' | 'active' | 'sold_out' | 'withdrawn';
   pickupFrom: Date;
   pickupTo: Date;
+  menuItemId?: string;
+}
+
+/** A menu item (with its own category) whose photo lots made from it show. */
+export async function insertMenuItem(pool: Pool, venueId: string, photoUrl: string | null): Promise<string> {
+  const category = await pool.query<{ id: string }>(`INSERT INTO categories (venue_id, name) VALUES ($1, $2) RETURNING id`, [venueId, `Категорія ${randomUUID()}`]);
+  const result = await pool.query<{ id: string }>(
+    `INSERT INTO menu_items (venue_id, category_id, name, base_price_minor, photo_url) VALUES ($1, $2, 'Страва', 5000, $3) RETURNING id`,
+    [venueId, category.rows[0]?.id, photoUrl],
+  );
+  const row = result.rows[0];
+  if (!row) throw new Error('Menu item was not created');
+  return row.id;
 }
 
 export async function insertLot(pool: Pool, seed: LotSeed): Promise<string> {
   const status = seed.status ?? 'active';
   const result = await pool.query<{ id: string }>(
-    `INSERT INTO lots (venue_id, name, base_price_minor, quantity, pickup_from, pickup_to, status, published_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::lot_status, CASE WHEN $7::lot_status = 'draft' THEN NULL ELSE $5::timestamptz END) RETURNING id`,
-    [seed.venueId, seed.name ?? 'Круасан з маслом', seed.priceMinor ?? 5000, seed.quantity, seed.pickupFrom, seed.pickupTo, status],
+    `INSERT INTO lots (venue_id, name, base_price_minor, quantity, pickup_from, pickup_to, status, published_at, menu_item_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::lot_status, CASE WHEN $7::lot_status = 'draft' THEN NULL ELSE $5::timestamptz END, $8) RETURNING id`,
+    [seed.venueId, seed.name ?? 'Круасан з маслом', seed.priceMinor ?? 5000, seed.quantity, seed.pickupFrom, seed.pickupTo, status, seed.menuItemId ?? null],
   );
   const row = result.rows[0];
   if (!row) throw new Error('Lot was not created');

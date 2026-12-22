@@ -3,11 +3,27 @@ import type { Pool } from 'pg';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import type { LotPosition } from '../lots/lots.repository';
+import type { SaleState } from './analytics.dto';
 
 export interface DaySales {
   date: string;
   revenueMinor: number;
   itemsCount: number;
+}
+
+export interface JournalTotals {
+  ordersCount: number;
+  itemsCount: number;
+  revenueMinor: number;
+  redeemedItemsCount: number;
+  notPickedUpCount: number;
+}
+
+export interface JournalDay {
+  date: string;
+  ordersCount: number;
+  itemsCount: number;
+  revenueMinor: number;
 }
 
 export interface SalesTotals {
@@ -23,6 +39,8 @@ export interface SaleRow {
   quantity: number;
   unitPriceMinor: number;
   purchasedAt: Date;
+  purchasedDate: string;
+  photoUrl: string | null;
   pickupTo: Date;
   redeemedAt: Date | null;
   pickupEnded: boolean;
@@ -32,6 +50,7 @@ export interface SaleRow {
 export interface ShiftLotRow {
   lotId: string;
   lotName: string;
+  photoUrl: string | null;
   priceMinor: number;
   pickupFrom: Date;
   pickupTo: Date;
@@ -58,6 +77,16 @@ export interface ExportRow {
 const IN_PERIOD = `o.venue_id = $1
   AND o.purchased_at >= ($2::date::timestamp AT TIME ZONE v.timezone)
   AND o.purchased_at < (($3::date + 1)::timestamp AT TIME ZONE v.timezone)`;
+
+/** Journal rows: the order, its lot, the lot's menu photo and the give-out record. */
+const JOURNAL_FROM = `orders o
+       JOIN venues v ON v.id = o.venue_id
+       JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
+       LEFT JOIN menu_items m ON m.venue_id = l.venue_id AND m.id = l.menu_item_id
+       LEFT JOIN redemption_log r ON r.order_id = o.order_id`;
+
+/** Pickup state of a journal row, as the service names it (redeemed / not picked up / awaiting). */
+const STATE_OF_ROW = `CASE WHEN r.order_id IS NOT NULL THEN 'redeemed' WHEN l.pickup_to <= now() THEN 'not_picked_up' ELSE 'awaiting' END`;
 
 /** Read-only SQL over orders and lots; days are the venue's own (venues.timezone). */
 @Injectable()
@@ -103,43 +132,67 @@ export class AnalyticsRepository {
     return result.rows.map((row) => ({ date: row.date, revenueMinor: Number(row.revenue), itemsCount: Number(row.items) }));
   }
 
-  async salesTotals(venueId: string, from: string, to: string): Promise<{ ordersCount: number; itemsCount: number; revenueMinor: number }> {
-    const result = await this.pool.query<{ orders: string; items: string; revenue: string }>(
+  /** Totals of the whole period, whatever the list filter. */
+  async salesTotals(venueId: string, from: string, to: string): Promise<JournalTotals> {
+    const result = await this.pool.query<{ orders: string; items: string; revenue: string; redeemed_items: string; not_picked_up: string }>(
       `SELECT count(*)::text AS orders, COALESCE(sum(o.quantity), 0)::text AS items,
-              COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS revenue
-       FROM orders o JOIN venues v ON v.id = o.venue_id
+              COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS revenue,
+              COALESCE(sum(o.quantity) FILTER (WHERE r.order_id IS NOT NULL), 0)::text AS redeemed_items,
+              count(*) FILTER (WHERE ${STATE_OF_ROW} = 'not_picked_up')::text AS not_picked_up
+       FROM ${JOURNAL_FROM}
        WHERE ${IN_PERIOD}`,
       [venueId, from, to],
     );
     const row = result.rows[0];
-    return { ordersCount: Number(row?.orders ?? 0), itemsCount: Number(row?.items ?? 0), revenueMinor: Number(row?.revenue ?? 0) };
+    return {
+      ordersCount: Number(row?.orders ?? 0),
+      itemsCount: Number(row?.items ?? 0),
+      revenueMinor: Number(row?.revenue ?? 0),
+      redeemedItemsCount: Number(row?.redeemed_items ?? 0),
+      notPickedUpCount: Number(row?.not_picked_up ?? 0),
+    };
+  }
+
+  /** Each venue-local day of the period with sales, newest first, whatever the list filter. */
+  async salesDays(venueId: string, from: string, to: string): Promise<JournalDay[]> {
+    const result = await this.pool.query<{ d: string; orders: string; items: string; revenue: string }>(
+      `SELECT to_char(o.purchased_at AT TIME ZONE v.timezone, 'YYYY-MM-DD') AS d, count(*)::text AS orders,
+              sum(o.quantity)::text AS items, sum(o.quantity::bigint * o.unit_price_minor)::text AS revenue
+       FROM orders o JOIN venues v ON v.id = o.venue_id
+       WHERE ${IN_PERIOD}
+       GROUP BY 1
+       ORDER BY 1 DESC`,
+      [venueId, from, to],
+    );
+    return result.rows.map((row) => ({ date: row.d, ordersCount: Number(row.orders), itemsCount: Number(row.items), revenueMinor: Number(row.revenue) }));
   }
 
   /** One page of the journal, newest first, ordered by (purchased_at, order_id) descending; `after` continues a page. */
-  async salesPage(venueId: string, from: string, to: string, after: LotPosition | null, limit: number): Promise<SaleRow[]> {
+  async salesPage(venueId: string, from: string, to: string, state: SaleState | null, after: LotPosition | null, limit: number): Promise<SaleRow[]> {
     const result = await this.pool.query<{
       order_id: string;
       lot_name: string;
       quantity: number;
       unit_price_minor: number;
       purchased_at: Date;
+      purchased_date: string;
+      photo_url: string | null;
       pickup_to: Date;
       redeemed_at: Date | null;
       pickup_ended: boolean;
       position_at: string;
     }>(
       `SELECT o.order_id, l.name AS lot_name, o.quantity, o.unit_price_minor, o.purchased_at, l.pickup_to,
+              to_char(o.purchased_at AT TIME ZONE v.timezone, 'YYYY-MM-DD') AS purchased_date, m.photo_url,
               r.redeemed_at, l.pickup_to <= now() AS pickup_ended,
               to_char(o.purchased_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at
-       FROM orders o
-       JOIN venues v ON v.id = o.venue_id
-       JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
-       LEFT JOIN redemption_log r ON r.order_id = o.order_id
+       FROM ${JOURNAL_FROM}
        WHERE ${IN_PERIOD}
+         AND ($7::text IS NULL OR ${STATE_OF_ROW} = $7::text)
          AND ($4::timestamptz IS NULL OR (o.purchased_at, o.order_id) < ($4::timestamptz, $5::uuid))
        ORDER BY o.purchased_at DESC, o.order_id DESC
        LIMIT $6`,
-      [venueId, from, to, after?.at ?? null, after?.id ?? null, limit],
+      [venueId, from, to, after?.at ?? null, after?.id ?? null, limit, state],
     );
     return result.rows.map((row) => ({
       orderId: row.order_id,
@@ -147,6 +200,8 @@ export class AnalyticsRepository {
       quantity: row.quantity,
       unitPriceMinor: row.unit_price_minor,
       purchasedAt: row.purchased_at,
+      purchasedDate: row.purchased_date,
+      photoUrl: row.photo_url,
       pickupTo: row.pickup_to,
       redeemedAt: row.redeemed_at,
       pickupEnded: row.pickup_ended,
@@ -170,6 +225,7 @@ export class AnalyticsRepository {
     const result = await this.pool.query<{
       lot_id: string;
       lot_name: string;
+      photo_url: string | null;
       price_minor: number;
       pickup_from: Date;
       pickup_to: Date;
@@ -181,7 +237,7 @@ export class AnalyticsRepository {
       redeemed: string;
       waiting: string;
     }>(
-      `SELECT l.id AS lot_id, l.name AS lot_name, l.base_price_minor AS price_minor, l.pickup_from, l.pickup_to,
+      `SELECT l.id AS lot_id, l.name AS lot_name, m.photo_url, l.base_price_minor AS price_minor, l.pickup_from, l.pickup_to,
               l.pickup_to <= now() AS pickup_ended, l.status = 'withdrawn' AS withdrawn, l.quantity AS remaining,
               COALESCE(sum(o.quantity), 0)::text AS sold,
               COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS sold_minor,
@@ -189,17 +245,19 @@ export class AnalyticsRepository {
               COALESCE(sum(o.quantity) FILTER (WHERE o.status = 'confirmed'), 0)::text AS waiting
        FROM lots l
        JOIN venues v ON v.id = l.venue_id
+       LEFT JOIN menu_items m ON m.venue_id = l.venue_id AND m.id = l.menu_item_id
        LEFT JOIN orders o ON o.venue_id = l.venue_id AND o.lot_id = l.id
        WHERE l.venue_id = $1 AND l.status <> 'draft'
          AND l.pickup_to > ($2::date::timestamp AT TIME ZONE v.timezone)
          AND l.pickup_to <= (($2::date + 1)::timestamp AT TIME ZONE v.timezone)
-       GROUP BY l.id
+       GROUP BY l.id, m.photo_url
        ORDER BY l.pickup_to, l.name, l.id`,
       [venueId, date],
     );
     return result.rows.map((row) => ({
       lotId: row.lot_id,
       lotName: row.lot_name,
+      photoUrl: row.photo_url,
       priceMinor: row.price_minor,
       pickupFrom: row.pickup_from,
       pickupTo: row.pickup_to,

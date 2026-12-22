@@ -53,7 +53,15 @@ export const JOURNAL_MAX_DAYS = 31;
 export const JOURNAL_PAGE_DEFAULT = 50;
 export const JOURNAL_PAGE_MAX = 100;
 
+export const SALE_STATES = ['awaiting', 'not_picked_up', 'redeemed'] as const;
+export type SaleState = (typeof SALE_STATES)[number];
+
 export class SalesQuery extends PeriodQuery {
+  /** Only the sales in this pickup state; totals and day sums still cover the whole period. */
+  @IsOptional()
+  @IsIn(SALE_STATES)
+  state?: SaleState;
+
   @IsOptional()
   @IsString()
   @MaxLength(512)
@@ -67,8 +75,6 @@ export class SalesQuery extends PeriodQuery {
   limit?: number;
 }
 
-export type SaleState = 'redeemed' | 'awaiting' | 'not_picked_up';
-
 export interface SaleRecord {
   order_id: string;
   lot_name: string;
@@ -76,6 +82,9 @@ export interface SaleRecord {
   unit_price_minor: number;
   total_minor: number;
   purchased_at: string;
+  /** Venue-local day of the purchase, for the journal's day headings. */
+  purchased_date: string;
+  photo_url: string | null;
   pickup_to: string;
   state: SaleState;
   redeemed_at: string | null;
@@ -85,7 +94,9 @@ export interface SalesJournal {
   from: string;
   to: string;
   currency: 'UAH';
-  totals: { orders_count: number; items_count: number; revenue_minor: number };
+  totals: { orders_count: number; items_count: number; revenue_minor: number; redeemed_items_count: number; not_picked_up_count: number };
+  /** Sales of each venue-local day of the period that had any, newest first. */
+  days: { date: string; orders_count: number; items_count: number; revenue_minor: number }[];
   items: SaleRecord[];
   next_cursor: string | null;
 }
@@ -113,6 +124,7 @@ export interface ShiftCounts {
 export interface ShiftReportItem extends ShiftCounts {
   lot_id: string;
   lot_name: string;
+  photo_url: string | null;
   pickup_from: string;
   pickup_to: string;
   pickup_ended: boolean;

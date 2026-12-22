@@ -23,7 +23,7 @@ export class AnalyticsController {
 
   @Get('sales')
   sales(@CurrentUser() user: AuthenticatedUser, @Query() query: SalesQuery): Promise<SalesJournal> {
-    return this.analytics.sales(user.venueId, query.from, query.to, query.cursor, query.limit);
+    return this.analytics.sales(user.venueId, query);
   }
 
   @Get('shift-report')
