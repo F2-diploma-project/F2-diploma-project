@@ -66,6 +66,7 @@ const VENUE_LOT_KEYS = [
   'menu_item_id',
   'menu_item_ids',
   'name',
+  'photo_url',
   'pickup_from',
   'pickup_to',
   'price_manual',

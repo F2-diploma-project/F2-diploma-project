@@ -78,6 +78,30 @@ export const surpriseRepository = {
     await client.query('DELETE FROM lot_surprise_items WHERE lot_id = $1', [lotId]);
   },
 
+  /** The lot row for a photo change, locked; null when it is not this venue's. */
+  async lockForPhoto(
+    client: PoolClient,
+    venueId: string,
+    lotId: string,
+  ): Promise<{ isSurprise: boolean; status: string; photoKey: string | null } | null> {
+    const result = await client.query<{ is_surprise: boolean; status: string; photo_key: string | null }>(
+      'SELECT is_surprise, status, photo_key FROM lots WHERE venue_id = $1 AND id = $2 FOR UPDATE',
+      [venueId, lotId],
+    );
+    const row = result.rows[0];
+    return row ? { isSurprise: row.is_surprise, status: row.status, photoKey: row.photo_key } : null;
+  },
+
+  /** A new photo is a change the B2C module must see, so `updated_at` moves; the version does not (no field edit). */
+  async setPhoto(client: PoolClient, lotId: string, photoKey: string): Promise<void> {
+    await client.query('UPDATE lots SET photo_key = $2, updated_at = clock_timestamp() WHERE id = $1', [lotId, photoKey]);
+  },
+
+  async photoKeyOf(db: Db, venueId: string, lotId: string): Promise<string | null> {
+    const result = await db.query<{ photo_key: string | null }>('SELECT photo_key FROM lots WHERE venue_id = $1 AND id = $2', [venueId, lotId]);
+    return result.rows[0]?.photo_key ?? null;
+  },
+
   async markSurprise(client: PoolClient, lotId: string, marks: SurpriseMarks): Promise<void> {
     await client.query(
       `UPDATE lots SET is_surprise = true, estimated_value_minor = $2, surprise_hint = $3,

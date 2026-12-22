@@ -1,15 +1,17 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module';
+import { StorageModule } from '../storage/storage.module';
 import { B2cLotsController } from './b2c-lots.controller';
 import { LotsService } from './lots.service';
+import { SurprisePhotoService } from './surprise/surprise-photo.service';
 import { SurpriseService } from './surprise/surprise.service';
 import { VenueSurpriseController } from './surprise/venue-surprise.controller';
 import { VenueLotsController } from './venue-lots.controller';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, StorageModule],
   controllers: [VenueSurpriseController, VenueLotsController, B2cLotsController],
-  providers: [LotsService, SurpriseService],
+  providers: [LotsService, SurpriseService, SurprisePhotoService],
   exports: [LotsService],
 })
 export class LotsModule {}

@@ -31,4 +31,29 @@ describe('detectImageType', () => {
     const jpeg = await sharp(base).jpeg().toBuffer();
     expect(detectImageType(Buffer.concat([jpeg, Buffer.alloc(3)]))).toBe('image/jpeg');
   });
+
+  describe('WebP, only where the caller allows it (surprise photos, PRD 4.13.8)', () => {
+    const SURPRISE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+    it('detects a WebP by RIFF…WEBP with a size that fits the file (TC-4.3)', async () => {
+      const webp = await sharp(base).webp().toBuffer();
+      expect(detectImageType(webp, SURPRISE_TYPES)).toBe('image/webp');
+    });
+
+    it('is not allowed by default, so recognition and venue photos stay JPEG and PNG (TC-4.21)', async () => {
+      const webp = await sharp(base).webp().toBuffer();
+      expect(detectImageType(webp)).toBeNull();
+      const jpeg = await sharp(base).jpeg().toBuffer();
+      expect(detectImageType(jpeg, ['image/png'])).toBeNull();
+    });
+
+    it('refuses a RIFF WAVE, a cut-off WebP and a bare header (TC-4.6)', async () => {
+      const webp = await sharp(base).webp().toBuffer();
+      const wave = Buffer.from(webp);
+      wave.write('WAVE', 8, 'latin1');
+      expect(detectImageType(wave, SURPRISE_TYPES)).toBeNull();
+      expect(detectImageType(webp.subarray(0, webp.length - 10), SURPRISE_TYPES)).toBeNull();
+      expect(detectImageType(Buffer.from('RIFF\x04\x00\x00\x00WEBP', 'latin1'), SURPRISE_TYPES)).toBeNull();
+    });
+  });
 });
