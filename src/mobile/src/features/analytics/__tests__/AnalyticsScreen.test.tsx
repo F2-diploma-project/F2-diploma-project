@@ -63,6 +63,7 @@ describe('Аналітика', () => {
     const real = service();
     let broken = false;
     const flaky: AnalyticsService = {
+      ...real,
       summary: (p) => (broken ? Promise.reject(new Error('NETWORK')) : real.summary(p)),
       salesTrend: (f, t) => (broken ? Promise.reject(new Error('NETWORK')) : real.salesTrend(f, t)),
     };
@@ -74,6 +75,26 @@ describe('Аналітика', () => {
     expect(await screen.findByText('Не вдалося оновити дані. Показуємо збережені о 20:05.')).toBeOnTheScreen();
     expect(screen.getByText('12 300 ₴')).toBeOnTheScreen();
     expect(screen.queryByText(/^Оновлено/)).toBeNull();
+  });
+
+  it('облік залишків: три рядки з сьогоднішніми цифрами відкривають свої екрани', async () => {
+    const onOpen = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<AnalyticsScreen service={service()} now={now} onOpen={onOpen} />);
+    expect(await screen.findByRole('button', { name: 'Журнал продажів, Сьогодні 4 продажі · 1 не забрали' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Звіт за зміну, Сьогодні списано 4 шт · 200,00 ₴' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Експорт для бухгалтера, Таблиця продажів і списань для Excel' }));
+    expect(onOpen).toHaveBeenCalledWith('export');
+    await user.press(screen.getByRole('button', { name: /^Журнал продажів/ }));
+    expect(onOpen).toHaveBeenCalledWith('sales');
+  });
+
+  it('сьогоднішні цифри не завантажились — загальні підписи', async () => {
+    const real = service();
+    const offline: AnalyticsService = { ...real, shiftReport: () => Promise.reject(new Error('NETWORK')) };
+    await wrap(<AnalyticsScreen service={offline} now={now} onOpen={jest.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Журнал продажів, Кожен продаж і чи його видано' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Звіт за зміну, Виставлено, продано, списано за день' })).toBeOnTheScreen();
   });
 
   it('немає зв’язку з першого разу — повтор', async () => {
