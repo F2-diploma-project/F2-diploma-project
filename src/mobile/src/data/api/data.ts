@@ -23,6 +23,9 @@ interface VenueLot {
   bundle_items: { name: string; quantity: number }[];
   status: VenueLotStatus;
   version: number;
+  /** Лот-сюрприз (PRD 4); старі відповіді без поля — звичайний лот. */
+  is_surprise?: boolean;
+  surprise_hint?: string | null;
 }
 
 interface VenueLotsPage {
@@ -47,6 +50,7 @@ export function toStaffLot(v: VenueLot): StaffLot {
     status: v.status,
     is_bundle: v.is_bundle,
     ...(v.is_bundle ? { bundle_items: v.bundle_items } : {}),
+    ...(v.is_surprise === true ? { is_surprise: true } : {}),
     allergens: v.allergens,
     version: v.version,
     photo: null,

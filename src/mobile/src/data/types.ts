@@ -22,6 +22,8 @@ export interface StaffLot {
   status: VenueLotStatus;
   is_bundle: boolean;
   bundle_items?: { name: string; quantity: number }[];
+  /** Лот-сюрприз (PRD 4): склад прихований від покупця; немає — звичайний лот. */
+  is_surprise?: boolean;
   allergens: AllergenCode[];
   version: number;
   photo: number | string | null;

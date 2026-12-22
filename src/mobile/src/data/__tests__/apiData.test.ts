@@ -99,6 +99,23 @@ describe('лоти через бекенд', () => {
     expect(t.requests()[0].headers.Authorization).toBe('Bearer access-1');
   });
 
+  it('сюрприз із бекенду стає лотом-сюрпризом застосунку, звичайний — ні (TC-14.1)', async () => {
+    const t = await setup({
+      'GET /v1/venue/lots?status=active&limit=100': [
+        json(200, {
+          items: [
+            venueLot({ id: 'lot-s', status: 'active', name: 'Сюрприз · Випічка', is_surprise: true, surprise_hint: 'Випічка', estimated_value_minor: 10000 }),
+            venueLot({ status: 'active', is_surprise: false }),
+          ],
+          next_cursor: null,
+        }),
+      ],
+    });
+    const [surpriseLot, plain] = await t.lots.list('active');
+    expect(surpriseLot).toMatchObject({ id: 'lot-s', is_surprise: true });
+    expect(plain).not.toHaveProperty('is_surprise');
+  });
+
   it('лічильники вкладок — з повного переліку лотів', async () => {
     const t = await setup({
       'GET /v1/venue/lots?limit=100': [json(200, { items: [venueLot({ status: 'active' }), venueLot({ status: 'draft' }), venueLot({ status: 'draft' }), venueLot({ status: 'withdrawn' })], next_cursor: null })],

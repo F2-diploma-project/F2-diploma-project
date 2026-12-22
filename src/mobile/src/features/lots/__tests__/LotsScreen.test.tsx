@@ -27,6 +27,20 @@ describe('Екран «Лоти» касира', () => {
     expect(StyleSheet.flatten(screen.getByTestId('lots-footer').props.style).bottom).toBe(24 + 70 + 12);
   });
 
+  it('сюрприз у списку має мітку «Сюрприз», звичайні лоти — ні (TC-14.1, TC-14.4)', async () => {
+    const base = createMockLotsService({ delayMs: 0 });
+    const service = {
+      ...base,
+      list: async (status: Parameters<typeof base.list>[0]) => {
+        const lots = await base.list(status);
+        return lots.map((lot, i) => (i === 0 ? { ...lot, name: 'Сюрприз · Випічка', is_surprise: true } : lot));
+      },
+    };
+    await render(<ThemeProvider><LotsScreen service={service} /></ThemeProvider>);
+    expect(await screen.findByText('Сюрприз · Випічка')).toBeOnTheScreen();
+    expect(screen.getAllByTestId('surprise-tag')).toHaveLength(1);
+  });
+
   it('кількість у вкладках', async () => {
     await show();
     expect(await screen.findByRole('tab', { name: 'Активні · 4' })).toBeSelected();

@@ -1,0 +1,118 @@
+import { Pool, PoolClient } from 'pg';
+
+type Db = Pool | PoolClient;
+
+export interface SurpriseMenuItem {
+  id: string;
+  basePriceMinor: number;
+  allergens: string[];
+}
+
+/** The surprise columns of a lot; `menuItemIds` is staff-only and never reaches the B2C module. */
+export interface SurpriseFields {
+  isSurprise: boolean;
+  estimatedValueMinor: number | null;
+  surpriseHint: string | null;
+  estimatedValueManual: boolean;
+  priceManual: boolean;
+  photoKey: string | null;
+  menuItemIds: string[];
+}
+
+export type FeedSurpriseFields = Pick<SurpriseFields, 'isSurprise' | 'estimatedValueMinor' | 'surpriseHint' | 'photoKey'>;
+
+export interface SurpriseMarks {
+  estimatedValueMinor: number;
+  surpriseHint: string;
+  estimatedValueManual: boolean;
+  priceManual: boolean;
+}
+
+interface FieldsRow {
+  id: string;
+  is_surprise: boolean;
+  estimated_value_minor: number | null;
+  surprise_hint: string | null;
+  estimated_value_manual: boolean;
+  price_manual: boolean;
+  photo_key: string | null;
+  menu_item_ids: string[];
+}
+
+export const surpriseRepository = {
+  /**
+   * Locks the venue's menu items in id order (FOR SHARE: they may not be deleted or repriced until commit).
+   * Items of another venue are simply not returned, so the caller sees fewer rows than ids.
+   */
+  async lockMenuItems(client: PoolClient, venueId: string, ids: readonly string[]): Promise<SurpriseMenuItem[]> {
+    const result = await client.query<{ id: string; base_price_minor: number; allergens: string[] }>(
+      `SELECT id, base_price_minor, allergens FROM menu_items
+       WHERE venue_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE`,
+      [venueId, ids],
+    );
+    return result.rows.map((row) => ({ id: row.id, basePriceMinor: row.base_price_minor, allergens: row.allergens }));
+  },
+
+  async markSurprise(client: PoolClient, lotId: string, marks: SurpriseMarks): Promise<void> {
+    await client.query(
+      `UPDATE lots SET is_surprise = true, estimated_value_minor = $2, surprise_hint = $3,
+         estimated_value_manual = $4, price_manual = $5
+       WHERE id = $1`,
+      [lotId, marks.estimatedValueMinor, marks.surpriseHint, marks.estimatedValueManual, marks.priceManual],
+    );
+  },
+
+  async insertItems(client: PoolClient, venueId: string, lotId: string, menuItemIds: readonly string[]): Promise<void> {
+    await client.query(
+      `INSERT INTO lot_surprise_items (venue_id, lot_id, menu_item_id) SELECT $1, $2, unnest($3::uuid[])`,
+      [venueId, lotId, menuItemIds],
+    );
+  },
+
+  /** Surprise columns of the given lots, one query for a whole page. */
+  async fieldsFor(db: Db, lotIds: readonly string[]): Promise<Map<string, SurpriseFields>> {
+    if (lotIds.length === 0) return new Map();
+    const result = await db.query<FieldsRow>(
+      `SELECT l.id, l.is_surprise, l.estimated_value_minor, l.surprise_hint, l.estimated_value_manual, l.price_manual,
+         l.photo_key,
+         COALESCE((SELECT array_agg(s.menu_item_id ORDER BY s.menu_item_id) FROM lot_surprise_items s WHERE s.lot_id = l.id),
+           '{}') AS menu_item_ids
+       FROM lots l WHERE l.id = ANY($1::uuid[])`,
+      [lotIds],
+    );
+    return new Map(
+      result.rows.map((row) => [
+        row.id,
+        {
+          isSurprise: row.is_surprise,
+          estimatedValueMinor: row.estimated_value_minor,
+          surpriseHint: row.surprise_hint,
+          estimatedValueManual: row.estimated_value_manual,
+          priceManual: row.price_manual,
+          photoKey: row.photo_key,
+          menuItemIds: row.menu_item_ids,
+        },
+      ]),
+    );
+  },
+
+  /** What the B2C feed may know: no link to the menu items, so the contents stay hidden (PRD 4.4). */
+  async feedFieldsFor(db: Db, lotIds: readonly string[]): Promise<Map<string, FeedSurpriseFields>> {
+    if (lotIds.length === 0) return new Map();
+    const result = await db.query<Omit<FieldsRow, 'menu_item_ids' | 'estimated_value_manual' | 'price_manual'>>(
+      `SELECT id, is_surprise, estimated_value_minor, surprise_hint, photo_key FROM lots WHERE id = ANY($1::uuid[])`,
+      [lotIds],
+    );
+    return new Map(
+      result.rows.map((row) => [
+        row.id,
+        {
+          isSurprise: row.is_surprise,
+          estimatedValueMinor: row.estimated_value_minor,
+          surpriseHint: row.surprise_hint,
+          photoKey: row.photo_key,
+        },
+      ]),
+    );
+  },
+};

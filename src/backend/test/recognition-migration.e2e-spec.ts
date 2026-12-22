@@ -7,7 +7,7 @@ import { createTestApp, TestApp } from './support/test-app';
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_recmig`;
 const RECOGNITION_TABLES = ['category_pairs', 'recognition_items', 'recognition_jobs'];
 const RECOGNITION_TYPES = ['item_review_status', 'job_error_code', 'job_status'];
-const MIGRATIONS_AFTER_RECOGNITION = 1;
+const MIGRATIONS_AFTER_RECOGNITION = 2;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {
@@ -55,7 +55,7 @@ describe('Recognition migration', () => {
     );
     expect(enumValues.rows.map((r) => r.v)).toContain('DAILY_LIMIT_REACHED');
 
-    // Later migrations are rolled back first (newest first); the platform-operator one follows recognition.
+    // Later migrations are rolled back first (newest first); the platform-operator and surprise-lot ones follow recognition.
     for (let i = 0; i < MIGRATIONS_AFTER_RECOGNITION; i += 1) migrate('down', MIGRATION_SCHEMA);
     migrate('down', MIGRATION_SCHEMA);
 

@@ -128,7 +128,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         <FlatList
           data={shown}
           keyExtractor={(l) => l.id}
-          renderItem={({ item }) => <LotCard lot={item} onPress={item.status === 'draft' && onOpenLot ? () => onOpenLot(item.id) : undefined} />}
+          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} onPress={item.status === 'draft' && onOpenLot ? () => onOpenLot(item.id) : undefined} />}
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
             tab === 'draft' && load.lots.length > 0 && !searching ? (

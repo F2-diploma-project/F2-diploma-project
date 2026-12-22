@@ -707,13 +707,37 @@ components:
           description: Кінець часу видачі.
         allergens:
           type: array
-          description: Алергени для маркування (порожній масив — алергенів не виявлено).
+          description: |
+            Алергени для маркування (порожній масив — алергенів не виявлено).
+            [ДО УЗГОДЖЕННЯ з Темою 1] Для лота-сюрпризу (`is_surprise` = true) — «може містити»:
+            усі алергени позицій, що можуть потрапити в пакунок; порожній масив для сюрпризу не
+            означає «алергенів немає» — заклад міг їх не вказати.
           items:
             type: string
         photo_url:
           type: [string, 'null']
           format: uri
           description: Публічне посилання на фото лота.
+        is_surprise:
+          type: boolean
+          description: |
+            [ДО УЗГОДЖЕННЯ з Темою 1] Лот-сюрприз (рішення Марії, 2026-12-22): пакунок залишків закладу
+            за фіксованою ціною, точний склад покупцю не показується. Для сюрпризу `is_bundle` = false,
+            `category` = null, `allergens` означає «може містити».
+          x-agreement-status: pending
+        estimated_value_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: |
+            [ДО УЗГОДЖЕННЯ з Темою 1] Орієнтовна вартість вмісту сюрпризу в копійках («на ~200 ₴»);
+            завжди більша за `base_price_minor`. `null` — для звичайних лотів і бандлів.
+          x-agreement-status: pending
+        surprise_hint:
+          type: [string, 'null']
+          maxLength: 100
+          description: |
+            [ДО УЗГОДЖЕННЯ з Темою 1] Категорія-підказка сюрпризу («Випічка»). `null` — не сюрприз.
+          x-agreement-status: pending
         is_bundle:
           type: boolean
         bundle_items:

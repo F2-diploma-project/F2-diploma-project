@@ -4,6 +4,8 @@ import { Pool } from 'pg';
 import { TEST_DB_SCHEMA } from './support/test-env';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_opmig`;
+/** Migrations newer than the platform-operator one, rolled back first (newest first): surprise lots. */
+const MIGRATIONS_AFTER_PLATFORM = 1;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {
@@ -39,6 +41,7 @@ describe('Platform operator migration', () => {
     expect(await columns(pool, 'users')).toContainEqual({ column_name: 'venue_id', is_nullable: 'YES' });
     expect((await columns(pool, 'venues')).map((c) => c.column_name)).toContain('suspended_at');
 
+    for (let i = 0; i < MIGRATIONS_AFTER_PLATFORM; i += 1) migrate('down', MIGRATION_SCHEMA);
     migrate('down', MIGRATION_SCHEMA);
     expect(await columns(pool, 'users')).toContainEqual({ column_name: 'venue_id', is_nullable: 'NO' });
     expect((await columns(pool, 'venues')).map((c) => c.column_name)).not.toContain('suspended_at');

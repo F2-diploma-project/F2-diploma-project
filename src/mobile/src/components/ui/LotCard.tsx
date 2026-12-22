@@ -5,8 +5,11 @@ import { opacity, size, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
 import { Tag } from './Tag';
 
-/** Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma). */
-export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void }) {
+/**
+ * Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma).
+ * `showSurpriseTag` — необовʼязкова мітка «Сюрприз» компонента (властивість «Сюрприз», типово вимкнена; PRD 4.15.4).
+ */
+export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffLot; onPress?: () => void; showSurpriseTag?: boolean }) {
   const t = useTheme();
   const c = t.colors;
   const price = formatPrice(lot.base_price_minor);
@@ -30,6 +33,7 @@ export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void 
       </View>
       <View style={styles.text}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{lot.name}</Text>
+        {showSurpriseTag ? <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" /> : null}
         {low ? (
           <Tag testID="low-stock" icon="timer" label={subtitle} tone="error" />
         ) : (
