@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../components/icons/Icon';
+import { Tag } from '../../components/ui/Tag';
 import { initials } from '../../data/profile';
 import { isAnonymized, type Staff } from '../../data/staff';
 import { useTheme } from '../../theme';
@@ -13,15 +14,7 @@ const STATUS_ICON: Record<Status, IconName> = { active: 'check_circle', off: 'bl
 
 /** Позначка стану: колір + іконка + текст (колір не єдиний носій стану). */
 export function StatusPill({ status }: { status: Status }) {
-  const t = useTheme();
-  const c = t.colors;
-  const on = status === 'active';
-  return (
-    <View style={[styles.pill, { backgroundColor: on ? c.primaryContainer : c.surfaceVariant, borderRadius: t.radius.full }]}>
-      <Icon name={STATUS_ICON[status]} color={on ? c.onPrimaryContainer : c.onSurfaceVariant} size={14} />
-      <Text style={[t.type.labelSmall, { color: on ? c.onPrimaryContainer : c.onSurfaceVariant }]}>{STATUS_LABEL[status]}</Text>
-    </View>
-  );
+  return <Tag testID={`staff-status-${status}`} icon={STATUS_ICON[status]} label={STATUS_LABEL[status]} tone={status === 'active' ? 'info' : 'neutral'} />;
 }
 
 /** Кружок з ініціалами; у знеособленого — іконка замість ініціалів. */
@@ -32,7 +25,7 @@ export function Avatar({ staff, size = 48 }: { staff: Staff; size?: number }) {
   return (
     <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: on ? c.primaryContainer : c.surfaceVariant }]}>
       {isAnonymized(staff) ? (
-        <Icon name="person_off" color={c.onSurfaceVariant} size={22} />
+        <Icon name="person_off" color={c.onSurfaceVariant} size={t.size.icon} />
       ) : (
         <Text style={[t.type.titleMedium, { color: on ? c.onPrimaryContainer : c.onSurfaceVariant }]}>{initials(staff.display_name)}</Text>
       )}
@@ -70,5 +63,4 @@ const styles = StyleSheet.create({
   main: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   text: { flex: 1, alignItems: 'flex-start' },
   avatar: { alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
 });

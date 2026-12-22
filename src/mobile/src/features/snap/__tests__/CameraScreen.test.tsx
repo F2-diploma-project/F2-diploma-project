@@ -41,6 +41,15 @@ describe('Камера Snap & Sell', () => {
     expect(mockStatusBar).toHaveBeenCalledWith('light');
   });
 
+  it('ліхтарик — іконка ліхтарика, а не блискавка, яку має знак Snap & Sell (аудит іконок, 2026-12-21)', async () => {
+    const { user } = await setup();
+    expect(screen.getByTestId('icon-flashlight_on', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByTestId('icon-flash_on', { includeHiddenElements: true })).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Увімкнути ліхтарик' }));
+    expect(screen.getByTestId('icon-flashlight_off', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Вимкнути ліхтарик' })).toBeOnTheScreen();
+  });
+
   it('показує видошукач, фірмову мітку й підказку', async () => {
     await setup();
     expect(screen.getByTestId('camera')).toBeOnTheScreen();

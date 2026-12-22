@@ -1,21 +1,18 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/icons/Icon';
+import { Tag } from '../../components/ui/Tag';
 import { formatPrice, imageSource } from '../../data/format';
 import type { MenuItem } from '../../data/menu';
-import { size, useTheme } from '../../theme';
+import { opacity, size, useTheme } from '../../theme';
 
 export const SOURCE_LABEL: Record<MenuItem['source'], string> = { pos: 'з каси', manual: 'вручну' };
 
-/** Мітка джерела позиції: «з каси» або «вручну» (капсула `primary-container` з іконкою). */
+/**
+ * Мітка джерела позиції: «з каси» або «вручну» — компонент «Мітка». Для «з каси» — проста іконка sync:
+ * детальна point_of_sale на 14 px зливається (аудит іконок, 2026-12-21).
+ */
 export function SourceLabel({ source, text }: { source: MenuItem['source']; text?: string }) {
-  const t = useTheme();
-  const c = t.colors;
-  return (
-    <View style={[styles.pill, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full, gap: t.space.xs }]}>
-      <Icon name={source === 'pos' ? 'point_of_sale' : 'edit'} color={c.onPrimaryContainer} size={14} />
-      <Text style={[t.type.labelMedium, { color: c.onPrimaryContainer }]}>{text ?? SOURCE_LABEL[source]}</Text>
-    </View>
-  );
+  return <Tag testID={`source-label-${source}`} icon={source === 'pos' ? 'sync' : 'edit'} label={text ?? SOURCE_LABEL[source]} tone="info" />;
 }
 
 /** Рядок меню (компонент «Позиція меню / рядок» у Figma): фото, назва, мітка джерела, ціна й шеврон. */
@@ -28,7 +25,7 @@ export function MenuItemCard({ item, onPress }: { item: MenuItem; onPress: () =>
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${item.name}, ${price}, ${SOURCE_LABEL[item.source]}`.replace(/ /g, ' ')}
-      style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}
     >
       <View style={[styles.thumb, { borderRadius: t.radius.thumb, backgroundColor: c.surfaceVariant }]}>
         {item.photo !== null ? <Image source={imageSource(item.photo)} style={styles.photo} /> : <Icon name="image" color={c.outline} />}
@@ -48,5 +45,4 @@ const styles = StyleSheet.create({
   thumb: { width: size.thumb, height: size.thumb, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   text: { flex: 1, alignItems: 'flex-start' },
-  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, paddingLeft: 6, paddingRight: 8 },
 });

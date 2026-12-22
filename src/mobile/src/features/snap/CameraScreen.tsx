@@ -75,7 +75,7 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
       <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={[styles.top, { padding: t.space.sm }]}>
         <Text accessibilityRole="header" style={[t.type.titleLarge, styles.title, { color: c.cameraOnBg, paddingLeft: t.space.sm }]}>Фото вітрини</Text>
-        {granted ? <RoundButton icon={torch ? 'flash_off' : 'flash_on'} label={torch ? 'Вимкнути спалах' : 'Увімкнути спалах'} onPress={() => setTorch((v) => !v)} color={c.cameraOnBg} /> : null}
+        {granted ? <RoundButton icon={torch ? 'flashlight_off' : 'flashlight_on'} label={torch ? 'Вимкнути ліхтарик' : 'Увімкнути ліхтарик'} onPress={() => setTorch((v) => !v)} color={c.cameraOnBg} /> : null}
         <RoundButton icon="close" label="Закрити камеру" onPress={onClose} color={c.cameraOnBg} />
       </SafeAreaView>
 
