@@ -20,6 +20,8 @@ export interface LotsScreenProps {
   onOpenLot?: (lotId: string) => void;
   /** «Новий сюрприз» — останній рядок «Активних» і «Чернеток» та дія порожнього стану (PRD 4.15.3). */
   onNewSurprise?: () => void;
+  /** Сюрприз відкривається у своєму майстрі, а не в редакторі звичайного лота. */
+  onOpenSurprise?: (lotId: string) => void;
   /** Відступ знизу під висячу навігацію. */
   bottomInset?: number;
 }
@@ -30,7 +32,7 @@ const EMPTY_TEXT: Record<Tab, [string, string]> = {
   sold_out: ['Розпроданих лотів немає', 'Тут будуть лоти, які вже купили повністю.'],
 };
 
-export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onNewSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
+export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onNewSurprise, onOpenSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
   const navInset = useBottomNavInset();
   const bottomInset = bottomInsetProp ?? navInset;
   const t = useTheme();
@@ -99,6 +101,12 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
     reload();
   };
 
+  // Сюрприз — у майстрі сюрпризу (чернетка й опублікований, PRD 4.13.7); звичайний лот — як раніше, лише чернетка.
+  const openHandler = (lot: StaffLot) => {
+    if (lot.is_surprise) return onOpenSurprise && (lot.status === 'draft' || lot.status === 'active') ? () => onOpenSurprise(lot.id) : undefined;
+    return lot.status === 'draft' && onOpenLot ? () => onOpenLot(lot.id) : undefined;
+  };
+
   // Кнопка дизайн-системи «Button» (Outlined, «+»), як «Додати позицію вручну» в «Меню»; на «Розпроданих» її немає.
   const surpriseButton =
     onNewSurprise && tab !== 'sold_out' ? <AppButton variant="outlined" icon="add" label="Новий сюрприз" onPress={onNewSurprise} /> : null;
@@ -134,7 +142,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         <FlatList
           data={shown}
           keyExtractor={(l) => l.id}
-          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} onPress={item.status === 'draft' && onOpenLot ? () => onOpenLot(item.id) : undefined} />}
+          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} onPress={openHandler(item)} />}
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
             tab === 'draft' && load.lots.length > 0 && !searching ? (

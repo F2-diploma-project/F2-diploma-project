@@ -1,0 +1,326 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Checkbox } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppButton, Banner, LotCard, TextField, TopBar } from '../../components/ui';
+import { formatPrice, formatTime } from '../../data/format';
+import type { MenuItem, MenuService } from '../../data/menu';
+import { LotError, type LotsService, type PhotoFile, type StaffLot, type SurpriseQuote } from '../../data/types';
+import { useTheme } from '../../theme';
+import { DASH, parseRange, PhotoTile, todayAt } from '../snap/DraftLotScreen';
+import { mayContain, validateSurprise, type SurpriseFieldErrors } from './surpriseForm';
+
+/** Гроші в полі майстра — завжди з копійками, як у макеті: 26000 → «260,00». */
+const toField = (minor: number) => `${Math.floor(minor / 100)},${(minor % 100).toString().padStart(2, '0')}`;
+const DEFAULT_PICKUP = `19:00${DASH}21:00`;
+const PHOTO_PROBLEM: Partial<Record<LotError['code'], string>> = {
+  INVALID_IMAGE: 'Підходять лише фото JPEG, PNG або WebP.',
+  IMAGE_TOO_LARGE: 'Фото завелике — до 5 МБ. Виберіть інше фото.',
+};
+
+/** Фото пакунка з галереї; null — людина передумала. Тип і розмір перевіряє сервер (JPEG, PNG, WebP до 5 МБ). */
+async function pickPhoto(): Promise<PhotoFile | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+  const asset = result.canceled ? null : result.assets[0];
+  return asset ? { uri: asset.uri, mimeType: asset.mimeType ?? 'image/jpeg' } : null;
+}
+
+export interface SurpriseWizardProps {
+  lots: LotsService;
+  menu: MenuService;
+  /** Позиції, позначені заздалегідь (Snap & Sell, Зріз 9). */
+  initialMenuItemIds?: string[];
+  /** Зміна наявного сюрпризу (чернетки чи опублікованого); тип лота змінити не можна (PRD 4.13.4). */
+  lotId?: string;
+  onClose: () => void;
+  /** Лот збережено як чернетку чи опубліковано. */
+  onSaved: (lot: StaffLot, published: boolean) => void;
+}
+
+/**
+ * «Новий сюрприз» — майстер із двох кроків (PRD 4.10, макети «30/31 Новий сюрприз»): 1/2 «Що в пакунку» — фото,
+ * категорія, опис, позиції меню з галочками й «Може містити»; 2/2 «Ціна і видача» — вартість і ціна з підказками
+ * системи, кількість, час видачі й підсумок. Назву «Сюрприз · <категорія>» складає сервер.
+ */
+export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], lotId, onClose, onSaved }: SurpriseWizardProps) {
+  const t = useTheme();
+  const c = t.colors;
+  const [step, setStep] = useState<1 | 2>(1);
+  const [items, setItems] = useState<MenuItem[] | null>(null);
+  const [menuProblem, setMenuProblem] = useState(false);
+  const [hint, setHint] = useState('');
+  const [description, setDescription] = useState('');
+  const [photo, setPhoto] = useState<PhotoFile | null>(null);
+  const [picked, setSelected] = useState<string[]>(initialMenuItemIds);
+  const [lastQuote, setQuote] = useState<SurpriseQuote | null>(null);
+  // Поки заклад не змінив поле, у ньому підказка системи; змінене поле стає ручним (PRD 4.13.7).
+  const [value, setValue] = useState<string | null>(null);
+  const [price, setPrice] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState('1');
+  const [pickup, setPickup] = useState(DEFAULT_PICKUP);
+  const [touched, setTouched] = useState<{ 1: boolean; 2: boolean }>({ 1: false, 2: false });
+  const [busy, setBusy] = useState<'draft' | 'publish' | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Після помилки мережі повтор не створює другий лот: створений уже є, повторюються лише наступні кроки.
+  const created = useRef<StaffLot | null>(null);
+  // Зміна: лот, яким він був до правок; поки не завантажився — форма не показується.
+  const [original, setOriginal] = useState<StaffLot | null>(null);
+  const [loadProblem, setLoadProblem] = useState(false);
+
+  useEffect(() => {
+    if (!lotId) return;
+    let cancelled = false;
+    lots.get(lotId).then(
+      (lot) => {
+        if (cancelled) return;
+        setOriginal(lot);
+        setHint(lot.surprise_hint ?? '');
+        setSelected(lot.menu_item_ids ?? []);
+        // Значення, введені вручну, лишаються в полях; підказки системи перераховуються (PRD 4.13.7).
+        if (lot.estimated_value_manual && lot.estimated_value_minor) setValue(toField(lot.estimated_value_minor));
+        if (lot.price_manual) setPrice(toField(lot.base_price_minor));
+        setQuantity(String(lot.quantity));
+        if (lot.pickup_from) setPickup(`${formatTime(lot.pickup_from)}${DASH}${formatTime(lot.pickup_to)}`);
+      },
+      () => !cancelled && setLoadProblem(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [lots, lotId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    menu.list().then(
+      (list) => !cancelled && setItems(list),
+      () => !cancelled && setMenuProblem(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [menu]);
+
+  // Позиція, видалена з меню, зникає з вибору під час наступного редагування (PRD 4.13.3).
+  const selectedKey = (items ? picked.filter((id) => items.some((item) => item.id === id)) : picked).join(',');
+  const selected = useMemo(() => (selectedKey ? selectedKey.split(',') : []), [selectedKey]);
+
+  useEffect(() => {
+    if (selected.length === 0) return;
+    let cancelled = false;
+    lots.quoteSurprise(selected).then(
+      (q) => !cancelled && setQuote(q),
+      () => !cancelled && setQuote(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [lots, selected]);
+
+  // Без позначених позицій підказки немає (стара відповідь не показується).
+  const quote = selected.length > 0 ? lastQuote : null;
+  const suggestedValue = quote ? toField(quote.estimated_value_minor) : '';
+  const suggestedPrice = quote?.suggested_price_minor ? toField(quote.suggested_price_minor) : '';
+  const fields = { hint, menuItemIds: selected, value: value ?? suggestedValue, price: price ?? suggestedPrice, quantity };
+  const check = validateSurprise(fields);
+  const errors: SurpriseFieldErrors = check.ok ? {} : check.errors;
+  const range = parseRange(pickup);
+  const pickupError = !range ? 'Вкажіть час у форматі 19:00 – 21:00.' : range[1] <= range[0] ? 'Кінець видачі має бути пізніше за початок.' : null;
+  const stepOneErrors = { hint: errors.hint, menuItemIds: errors.menuItemIds };
+
+  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const next = () => {
+    setTouched((s) => ({ ...s, 1: true }));
+    if (stepOneErrors.hint || stepOneErrors.menuItemIds) return;
+    setStep(2);
+  };
+
+  const preview: StaffLot | null = useMemo(() => {
+    if (!check.ok || !range) return null;
+    return {
+      id: 'preview', name: `Сюрприз · ${hint.trim()}`, base_price_minor: check.input.base_price_minor, regular_price_minor: null,
+      quantity: check.input.quantity, unit: 'pcs', pickup_to: todayAt(range[1], new Date().toISOString()), status: 'draft',
+      is_bundle: false, is_surprise: true, estimated_value_minor: check.input.estimated_value_minor, allergens: quote?.allergens ?? [],
+      version: 0, photo: photo?.uri ?? null,
+    };
+  }, [check, range, hint, quote, photo]);
+
+  const save = async (publish: boolean) => {
+    setTouched({ 1: true, 2: true });
+    setProblem(null);
+    if (!check.ok || !range || pickupError) return;
+    setBusy(publish ? 'publish' : 'draft');
+    try {
+      let lot = created.current;
+      if (!lot && original) {
+        // Лише змінене: позиції меню, видалені з меню, у списку вже не показані (TC-13.8).
+        const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+        const base = original.pickup_from ?? original.pickup_to;
+        lot = await lots.updateSurprise(original.id, {
+          version: original.version,
+          ...(check.input.surprise_hint !== original.surprise_hint ? { surprise_hint: check.input.surprise_hint } : {}),
+          ...(same(check.input.menu_item_ids, original.menu_item_ids ?? []) ? {} : { menu_item_ids: check.input.menu_item_ids }),
+          ...(value !== null && value !== suggestedValue && check.input.estimated_value_minor !== original.estimated_value_minor ? { estimated_value_minor: check.input.estimated_value_minor } : {}),
+          ...(price !== null && price !== suggestedPrice && check.input.base_price_minor !== original.base_price_minor ? { base_price_minor: check.input.base_price_minor } : {}),
+          ...(check.input.quantity !== original.quantity ? { quantity: check.input.quantity } : {}),
+          pickup_from: todayAt(range[0], base),
+          pickup_to: todayAt(range[1], base),
+        });
+        created.current = lot;
+      }
+      if (!lot) {
+        const base = new Date().toISOString();
+        lot = await lots.createSurprise({
+          surprise_hint: check.input.surprise_hint,
+          ...(description.trim() ? { description: description.trim() } : {}),
+          menu_item_ids: check.input.menu_item_ids,
+          // Лише змінене закладом іде на сервер як ручне; інакше сервер сам підкаже (як у майстрі).
+          ...(value !== null && value !== suggestedValue ? { estimated_value_minor: check.input.estimated_value_minor } : {}),
+          ...(price !== null && price !== suggestedPrice ? { base_price_minor: check.input.base_price_minor } : {}),
+          quantity: check.input.quantity,
+          pickup_from: todayAt(range[0], base),
+          pickup_to: todayAt(range[1], base),
+        });
+        created.current = lot;
+      }
+      if (photo) {
+        try {
+          lot = await lots.uploadPhoto(lot.id, photo);
+        } catch (e) {
+          const text = e instanceof LotError ? PHOTO_PROBLEM[e.code] : undefined;
+          if (text) {
+            // Лот уже є: фото можна замінити пізніше; заклад бачить, чому фото не взялося.
+            setPhoto(null);
+            setProblem(text);
+            return;
+          }
+          throw e;
+        }
+      }
+      if (publish && lot.status === 'draft') lot = await lots.publish(lot.id);
+      onSaved(lot, publish);
+    } catch {
+      setProblem('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const withoutAllergens = (quote?.menu_items_without_allergens.length ?? 0) > 0;
+  const section = (text: string) => <Text style={[t.type.titleSmall, { color: c.onSurface }]}>{text}</Text>;
+
+  return (
+    <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
+      <TopBar title={`${lotId ? 'Змінити сюрприз' : 'Новий сюрприз'} · ${step}/2`} onBack={step === 2 ? () => setStep(1) : undefined} onClose={onClose} />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+          {loadProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося відкрити сюрприз. Перевірте звʼязок і спробуйте ще раз." /> : null}
+          {lotId && !original && !loadProblem ? <ActivityIndicator color={c.primary} /> : null}
+          {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
+          {lotId && !original ? null : step === 1 ? (
+            <>
+              <PhotoTile photo={photo?.uri ?? original?.photo ?? null} onPick={() => void pickPhoto().then((p) => p && setPhoto(p))} />
+              <View style={{ gap: t.space.sm }}>
+                <TextField
+                  label="Категорія"
+                  background="surface"
+                  value={hint}
+                  onChangeText={setHint}
+                  error={touched[1] ? stepOneErrors.hint : null}
+                  hint={hint.trim() ? `Назва лота: «Сюрприз · ${hint.trim()}»` : undefined}
+                />
+                <TextField label="Опис (необовʼязково)" background="surface" value={description} onChangeText={setDescription} />
+              </View>
+              <View style={{ gap: t.space.sm }}>
+                {section('Що може потрапити в пакунок')}
+                {items === null && !menuProblem ? <ActivityIndicator color={c.primary} /> : null}
+                {menuProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз." /> : null}
+                {items?.map((item) => {
+                  const checked = selected.includes(item.id);
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      accessibilityLabel={`${item.name}, ${formatPrice(item.base_price_minor)}`}
+                      onPress={() => toggle(item.id)}
+                      style={[styles.row, { minHeight: t.size.touchMin, gap: t.space.md }]}
+                    >
+                      <View pointerEvents="none">
+                        <Checkbox.Android status={checked ? 'checked' : 'unchecked'} color={c.primary} uncheckedColor={c.onSurfaceVariant} />
+                      </View>
+                      <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{item.name}</Text>
+                      <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant }]}>{formatPrice(item.base_price_minor)}</Text>
+                    </Pressable>
+                  );
+                })}
+                {touched[1] && stepOneErrors.menuItemIds ? <Text style={[t.type.bodySmall, { color: c.error }]}>{stepOneErrors.menuItemIds}</Text> : null}
+              </View>
+              {quote && quote.allergens.length > 0 ? (
+                <View style={{ gap: t.space.xs }}>
+                  {section('Може містити')}
+                  <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{mayContain(quote.allergens).join(', ')}</Text>
+                </View>
+              ) : null}
+              {withoutAllergens ? <Banner kind="warn" icon="warning" text="У деяких позицій не вказано алергени. Покупець побачить лише відомі." /> : null}
+            </>
+          ) : (
+            <>
+              <View style={{ gap: t.space.sm }}>
+                <TextField
+                  label="Орієнтовна вартість"
+                  background="surface"
+                  value={fields.value}
+                  onChangeText={setValue}
+                  keyboardType="decimal-pad"
+                  error={touched[2] ? errors.value : null}
+                  hint="Сума цін позначених позицій"
+                />
+                <TextField
+                  label="Ціна пакунка"
+                  background="surface"
+                  value={fields.price}
+                  onChangeText={setPrice}
+                  keyboardType="decimal-pad"
+                  error={touched[2] ? errors.price : null}
+                  hint={`Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %`}
+                />
+                <View style={[styles.row, { gap: t.space.md, alignItems: 'flex-start' }]}>
+                  <TextField label="Кількість пакунків" background="surface" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
+                  <TextField label="Час видачі" background="surface" containerStyle={styles.flex} value={pickup} onChangeText={setPickup} keyboardType="numbers-and-punctuation" error={touched[2] ? pickupError : null} />
+                </View>
+              </View>
+              {preview ? (
+                <View style={{ gap: t.space.sm }}>
+                  {section('Підсумок')}
+                  <LotCard lot={preview} showSurpriseTag />
+                </View>
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+      <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
+        {step === 1 ? (
+          <View style={styles.flex}>
+            <AppButton label="Далі" onPress={next} disabled={selected.length === 0} />
+          </View>
+        ) : (
+          <>
+            <View style={styles.flex}>
+              <AppButton variant="outlined" label="Зберегти чернетку" onPress={() => void save(false)} loading={busy === 'draft'} disabled={busy !== null} />
+            </View>
+            <View style={styles.flex}>
+              <AppButton label={original && original.status !== 'draft' ? 'Зберегти' : 'Опублікувати'} onPress={() => void save(true)} loading={busy === 'publish'} disabled={busy !== null} />
+            </View>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+});

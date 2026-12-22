@@ -14,7 +14,7 @@ import { size, space, useTheme } from '../../theme';
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RANGE = /^\s*(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})\s*$/;
-const DASH = ' – ';
+export const DASH = ' – ';
 
 /** Пояснення для фото з галереї (Snap & Sell радить камеру застосунку — тут камери немає). */
 const PHOTO_PROBLEM_TEXT: Record<Exclude<ImageProblem, null>, string> = {
@@ -43,7 +43,7 @@ const minutes = (hhmm: string) => {
 const pad = (hhmm: string) => (hhmm.length === 4 ? `0${hhmm}` : hhmm);
 
 /** Розбір «19:00 – 21:00» → [від, до] або null. */
-const parseRange = (v: string): [string, string] | null => {
+export const parseRange = (v: string): [string, string] | null => {
   const m = RANGE.exec(v);
   if (!m) return null;
   const [from, to] = [pad(m[1]), pad(m[2])];
@@ -79,15 +79,18 @@ const newLot = (): StaffLot => {
 const NEW_FORM: Form = { name: '', quantity: '1', pickup: `19:00${DASH}21:00`, regular: '', price: '', allergens: [] };
 
 /** Дата сьогодні з часом HH:MM → ISO. */
-const todayAt = (hhmm: string, base: string) => {
+export const todayAt = (hhmm: string, base: string) => {
   const d = new Date(base);
   const [h, m] = hhmm.split(':').map(Number);
   d.setHours(h, m, 0, 0);
   return d.toISOString();
 };
 
-/** Плитка фото: фото страви з міткою «Чернетка» і «Змінити фото» або порожня плитка «Додати фото» (Figma «24/25 Нова чернетка»). */
-function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status: string; onPick?: () => void }) {
+/**
+ * Плитка фото: фото страви з міткою «Чернетка» і «Змінити фото» або порожня плитка «Додати фото» (Figma «24/25 Нова чернетка»).
+ * Без `status` — без мітки (фото пакунка в майстрі сюрпризу, макет «30 Новий сюрприз · 1/2»).
+ */
+export function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status?: string; onPick?: () => void }) {
   const t = useTheme();
   const c = t.colors;
   if (!photo && onPick) {
@@ -109,10 +112,12 @@ function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status
   return (
     <View style={[styles.photo, styles.filled, { borderRadius: t.radius.lg, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
       {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      <View style={[styles.pill, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
-        <Icon name="edit" color={c.onSurface} size={t.size.iconXs} />
-        <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{status}</Text>
-      </View>
+      {status ? (
+        <View style={[styles.pill, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
+          <Icon name="edit" color={c.onSurface} size={t.size.iconXs} />
+          <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{status}</Text>
+        </View>
+      ) : null}
       {onPick ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Змінити фото" onPress={onPick} hitSlop={6} style={[styles.change, { backgroundColor: c.card, borderRadius: t.radius.full, paddingHorizontal: t.space.lg }]}>
           <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Змінити фото</Text>

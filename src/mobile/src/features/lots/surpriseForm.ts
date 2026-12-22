@@ -23,7 +23,7 @@ export interface SurpriseFields {
 export type SurpriseFieldErrors = Partial<Record<keyof SurpriseFields, string>>;
 
 export type SurpriseValidation =
-  | { ok: true; input: Pick<SurpriseCreate, 'surprise_hint' | 'menu_item_ids' | 'estimated_value_minor' | 'base_price_minor' | 'quantity'> }
+  | { ok: true; input: Required<Pick<SurpriseCreate, 'surprise_hint' | 'menu_item_ids' | 'estimated_value_minor' | 'base_price_minor' | 'quantity'>> }
   | { ok: false; errors: SurpriseFieldErrors };
 
 /**

@@ -77,6 +77,18 @@ describe('Екран «Лоти» касира', () => {
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Новий сюрприз' })).toBeNull());
     });
 
+    it('сюрприз відкривається в майстрі сюрпризу, звичайна чернетка — у редакторі лота (TC-7.17)', async () => {
+      const user = userEvent.setup();
+      const base = createMockLotsService({ delayMs: 0 });
+      const service = { ...base, list: async (status: Parameters<typeof base.list>[0]) => (await base.list(status)).map((lot, i) => (i === 0 ? { ...lot, name: 'Сюрприз · Випічка', is_surprise: true } : lot)) };
+      const onOpenSurprise = jest.fn();
+      const onOpenLot = jest.fn();
+      await render(<ThemeProvider><LotsScreen service={service} onOpenSurprise={onOpenSurprise} onOpenLot={onOpenLot} /></ThemeProvider>);
+      await user.press(await screen.findByLabelText(/^Сюрприз · Випічка/));
+      expect(onOpenSurprise).toHaveBeenCalledTimes(1);
+      expect(onOpenLot).not.toHaveBeenCalled();
+    });
+
     it('без обробника кнопки немає', async () => {
       await show();
       await screen.findByText('Круасан з мигдалем');
