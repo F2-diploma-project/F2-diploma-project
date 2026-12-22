@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon, type IconName } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { Banner, EmptyState, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { compareTrend, PERIOD_DAYS, trendRange, type AnalyticsService, type AnalyticsSummary, type TrendPoint } from '../../data/analytics';
-import { formatPrice, formatTime } from '../../data/format';
-import { size, useTheme } from '../../theme';
+import { formatMoney, formatPrice, formatTime, plural } from '../../data/format';
+import { SettingsDivider, SettingsRow } from '../profile/SettingsRow';
+import { useTheme } from '../../theme';
+import { MetricCard } from './MetricCard';
 import { SalesChart } from './SalesChart';
 
 type Period = 'week' | 'month';
@@ -26,32 +27,60 @@ const AGAINST: Record<Period, string> = { week: 'до минулого тижн�
 
 const systemNow = () => new Date();
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+/** Екрани обліку залишків (рішення Марії 2026-12-15), що відкриваються з «Аналітики». */
+export type LedgerScreen = 'sales' | 'shift' | 'export';
 
-function MetricCard({ icon, label, value, delta }: { icon: IconName; label: string; value: string; delta: string | null }) {
-  const t = useTheme();
-  const c = t.colors;
-  return (
-    <View accessible accessibilityLabel={[label, value, delta].filter(Boolean).join(', ')} style={[styles.metric, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }]}>
-      <View testID="metric-head" style={[styles.row, { gap: t.space.sm }]}>
-        <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.sm }]}>
-          <Icon name={icon} color={c.primary} size={t.size.iconSm} />
-        </View>
-        <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{label}</Text>
-      </View>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[t.type.headlineMedium, { color: c.onSurface }]}>{value}</Text>
-      {delta ? <Text style={[t.type.bodySmall, { color: c.primary }]}>{delta}</Text> : null}
-    </View>
-  );
+/** Сьогоднішні цифри для підписів рядків (рішення Марії 2026-12-21); null — ще не завантажено чи не вдалося. */
+interface Today {
+  orders: number;
+  notPickedUp: number;
+  offered: number;
+  unsold: number;
+  unsoldMinor: number;
 }
 
+function journalHint(today: Today | null): string {
+  if (!today) return 'Кожен продаж і чи його видано';
+  if (today.orders === 0) return 'Сьогодні ще немає продажів';
+  const sold = `Сьогодні ${today.orders} ${plural(today.orders, ['продаж', 'продажі', 'продажів'])}`;
+  return today.notPickedUp > 0 ? `${sold} · ${today.notPickedUp} не забрали` : sold;
+}
+
+function shiftHint(today: Today | null): string {
+  if (!today || today.offered === 0) return 'Виставлено, продано, списано за день';
+  if (today.unsold === 0) return `Сьогодні виставлено ${today.offered} шт · списань немає`;
+  return `Сьогодні списано ${today.unsold} шт · ${formatMoney(today.unsoldMinor)}`;
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+
 /** «Аналітика» адміністратора: відновлений дохід, врятовані товари й продажі по днях за 7 або 30 днів. */
-export function AnalyticsScreen({ service, now = systemNow }: { service: AnalyticsService; now?: () => Date }) {
+export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service: AnalyticsService; now?: () => Date; onOpen?: (screen: LedgerScreen) => void }) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
   const [period, setPeriod] = useState<Period>('week');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [today, setToday] = useState<Today | null>(null);
+
+  /** Підписи рядків обліку; не вдалося — лишаються загальними, головне на екрані показники. */
+  const fetchToday = useCallback(async (): Promise<Today | null> => {
+    try {
+      const shift = await service.shiftReport();
+      const sales = await service.sales({ from: shift.date, to: shift.date, limit: 1 });
+      return { orders: sales.totals.orders_count, notPickedUp: sales.totals.not_picked_up_count, offered: shift.totals.offered, unsold: shift.totals.unsold, unsoldMinor: shift.totals.unsold_minor };
+    } catch {
+      return null;
+    }
+  }, [service]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchToday().then((next) => alive && setToday(next));
+    return () => {
+      alive = false;
+    };
+  }, [fetchToday]);
 
   const fetchData = useCallback(async (p: Period): Promise<Data> => {
     const range = trendRange(p, now());
@@ -76,6 +105,7 @@ export function AnalyticsScreen({ service, now = systemNow }: { service: Analyti
     } else {
       setLoad({ ...load, refreshing: true });
     }
+    void fetchToday().then(setToday);
     try {
       const data = await fetchData(period);
       setLoad({ state: 'ready', data, refreshFailed: false, refreshing: false });
@@ -125,6 +155,15 @@ export function AnalyticsScreen({ service, now = systemNow }: { service: Analyti
           <MetricCard icon="eco" label="Врятовано товарів" value={`${data.summary.saved_items_count} шт`} delta={`${signed(diff.itemsDelta)} шт ${AGAINST[data.period]}`} />
         </View>
         <SalesChart points={data.points.slice(-days)} period={data.period} />
+        {onOpen ? (
+          <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, overflow: 'hidden' }}>
+            <SettingsRow icon="shopping_bag" title="Журнал продажів" subtitle={journalHint(today)} onPress={() => onOpen('sales')} />
+            <SettingsDivider />
+            <SettingsRow icon="inventory_2" title="Звіт за зміну" subtitle={shiftHint(today)} onPress={() => onOpen('shift')} />
+            <SettingsDivider />
+            <SettingsRow icon="receipt_long" title="Експорт для бухгалтера" subtitle="Таблиця продажів і списань для Excel" onPress={() => onOpen('export')} />
+          </View>
+        ) : null}
         {!refreshFailed ? <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`Оновлено сьогодні о ${generated}`}</Text> : null}
       </ScrollView>
     );
@@ -158,6 +197,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   stretch: { alignItems: 'stretch' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
-  metric: { flex: 1 },
-  plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
 });

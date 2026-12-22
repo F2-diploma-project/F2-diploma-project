@@ -1,0 +1,48 @@
+import { render, screen, userEvent, within } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { createMockBackend } from '../../../data/mockStore';
+import { ThemeProvider } from '../../../theme';
+import { ShiftReportScreen } from '../ShiftReportScreen';
+
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
+
+const wrap = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
+// Понеділок, 21 грудня 2026 року, 20:05.
+const now = () => new Date('2026-12-21T20:05:00');
+const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMockBackend({ delayMs: 0, now, ...opts }).analytics;
+const open = (opts: Parameters<typeof createMockBackend>[0] = {}) => wrap(<ShiftReportScreen service={service(opts)} now={now} onBack={jest.fn()} onClose={jest.fn()} />);
+
+describe('Звіт за зміну', () => {
+  it('підсумок дня і п’ять рядків чисел кожної позиції — зі штуками й грошима', async () => {
+    await open();
+    expect(await screen.findByLabelText('Продано, 340,00 ₴, 7 шт · видано 4 · не забрали 2')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Списано, 200,00 ₴, 4 шт · ще в продажу 2')).toBeOnTheScreen();
+    expect(screen.getByText('Позиції · понеділок, 21 грудня · виставлено 13 шт')).toBeOnTheScreen();
+    const [croissant, bread] = screen.getAllByTestId('shift-item');
+    expect(within(croissant).getByLabelText('Виставлено: 10 шт')).toBeOnTheScreen();
+    expect(within(croissant).getByLabelText('Продано: 6 шт · 300,00 ₴')).toBeOnTheScreen();
+    expect(within(croissant).getByLabelText('Не продано: 4 шт · 200,00 ₴')).toBeOnTheScreen();
+    expect(within(croissant).getAllByTestId('row-divider')).toHaveLength(4);
+    expect(within(bread).getByText('Ще в продажу: 2')).toBeOnTheScreen();
+    expect(within(bread).getByLabelText('Не продано: 0 шт')).toBeOnTheScreen();
+  });
+
+  it('вчора: залишок, що був у продажу, списано', async () => {
+    const user = userEvent.setup();
+    await open();
+    await screen.findAllByTestId('shift-item');
+    await user.press(screen.getByRole('tab', { name: 'Вчора' }));
+    expect(await screen.findByText('Позиції · неділя, 20 грудня · виставлено 13 шт')).toBeOnTheScreen();
+    expect(screen.queryByText('Ще в продажу: 2')).toBeNull();
+  });
+
+  it('нічого не виставляли — порожній стан', async () => {
+    await open({ sales: 'none' });
+    expect(await screen.findByRole('header', { name: 'Цього дня нічого не виставляли' })).toBeOnTheScreen();
+  });
+
+  it('немає зв’язку — повтор', async () => {
+    await open({ fail: true });
+    expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
+  });
+});

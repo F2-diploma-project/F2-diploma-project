@@ -46,7 +46,8 @@ export function createFakeApi(routes: Record<string, Reply[]>) {
     return {
       ok: reply.status >= 200 && reply.status < 300,
       status: reply.status,
-      json: async () => reply.body,
+      json: async () => (typeof reply.body === 'string' ? JSON.parse(reply.body) : reply.body),
+      text: async () => (typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body)),
     } as Response;
   };
   return { fetchFn, calls, storage: createMemoryStorage() };

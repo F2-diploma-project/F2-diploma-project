@@ -1,3 +1,4 @@
+import { AnalyticsModule } from './analytics/analytics.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
@@ -23,6 +24,7 @@ import { StaffModule } from './staff/staff.module';
     RedemptionModule,
     RecognitionModule,
     PlatformModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule {}

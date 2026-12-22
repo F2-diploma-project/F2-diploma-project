@@ -9,6 +9,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** The app's automatic security check passes again after new warnings appeared in tools used to build and test the app.
 **Details:** Two libraries used only at build and test time (plist, used by the iOS project tooling, and parse5, used by the test environment) had new high-severity advisories. They are now pinned to the fixed versions, and other build tools received patch updates within the same Expo SDK. The app itself is unchanged; all tests pass.
 
+### Add venue analytics and the record of leftovers put on sale — 10:01 UTC
+
+**Summary:** Venue admins can see how much the leftovers earned, every sale of the day, what happened to each lot on a shift, and send a table to the accountant.
+**Details:** The Analytics tab now shows recovered revenue, saved items and sales by day, plus three new screens: a sales journal grouped by day with a pickup-state filter, a shift report (offered, sold, given out, not picked up, unsold, in pieces and money) and a CSV export for the accountant shared from the phone. Admin only.
+**Technical details:** Adds five admin-only read endpoints under the venue analytics API, with a short Redis cache for the summary and trend that keeps working if Redis is down. Three new app screens open from Analytics. Two new app dependencies for sharing the file. Display-only: no database schema change or migration.
+
 ## 2026-12-21
 
 ### Fix icon inconsistencies — 17:46 UTC

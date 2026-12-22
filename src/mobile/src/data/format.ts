@@ -17,6 +17,12 @@ export function formatPrice(minor: number): string {
   return cents ? `${grouped},${cents.toString().padStart(2, '0')}${UAH}` : `${grouped}${UAH}`;
 }
 
+/** Гроші в обліку (журнал, звіт): завжди з копійками — 33300 → «333,00 ₴». */
+export function formatMoney(minor: number): string {
+  const grouped = Math.floor(minor / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${grouped},${(minor % 100).toString().padStart(2, '0')}${UAH}`;
+}
+
 /** Знижка у відсотках, округлена: 45 від 95 → «−53 %». */
 export function formatDiscount(priceMinor: number, regularMinor: number | null): string | null {
   if (!regularMinor || regularMinor <= priceMinor) return null;

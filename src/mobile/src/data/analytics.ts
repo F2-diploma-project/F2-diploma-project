@@ -26,9 +26,130 @@ export interface SalesTrend {
   points: TrendPoint[];
 }
 
+/** Стан продажу в журналі: видано, чекає видачі, не забрали після вікна. */
+export type SaleState = 'awaiting' | 'not_picked_up' | 'redeemed';
+
+/** Фото з API — адреса; у заглушці ще й вбудоване фото (як `MenuItem.photo`). */
+export type PhotoSource = string | number | null;
+
+export interface SaleRecord {
+  order_id: string;
+  lot_name: string;
+  photo_url: PhotoSource;
+  quantity: number;
+  unit_price_minor: number;
+  total_minor: number;
+  purchased_at: string;
+  purchased_date: string;
+  pickup_to: string;
+  state: SaleState;
+  redeemed_at: string | null;
+}
+
+export interface JournalDay {
+  date: string;
+  orders_count: number;
+  items_count: number;
+  revenue_minor: number;
+}
+
+/** `GET /v1/venue/analytics/sales`: `totals` і `days` — за весь період, хоч би який фільтр. */
+export interface SalesJournal {
+  from: string;
+  to: string;
+  currency: 'UAH';
+  totals: { orders_count: number; items_count: number; revenue_minor: number; redeemed_items_count: number; not_picked_up_count: number };
+  days: JournalDay[];
+  items: SaleRecord[];
+  next_cursor: string | null;
+}
+
+export interface SalesQuery {
+  from: string;
+  to: string;
+  state?: SaleState;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface ShiftCounts {
+  offered: number;
+  sold: number;
+  redeemed: number;
+  not_picked_up: number;
+  unsold: number;
+  on_sale: number;
+  sold_minor: number;
+  unsold_minor: number;
+}
+
+export interface ShiftReportItem extends ShiftCounts {
+  lot_id: string;
+  lot_name: string;
+  photo_url: PhotoSource;
+  pickup_from: string;
+  pickup_to: string;
+  pickup_ended: boolean;
+  withdrawn: boolean;
+}
+
+/** `GET /v1/venue/analytics/shift-report`: лоти, вікно видачі яких закінчується цього дня закладу. */
+export interface ShiftReport {
+  date: string;
+  currency: 'UAH';
+  generated_at: string;
+  totals: ShiftCounts;
+  items: ShiftReportItem[];
+}
+
 export interface AnalyticsService {
   summary(period: AnalyticsPeriod): Promise<AnalyticsSummary>;
   salesTrend(from: string, to: string): Promise<SalesTrend>;
+  sales(query: SalesQuery): Promise<SalesJournal>;
+  /** Без дати — сьогоднішня зміна закладу. */
+  shiftReport(date?: string): Promise<ShiftReport>;
+  /** Файл для бухгалтера (CSV) — той самий текст, що піде через «Поділитися». */
+  exportCsv(from: string, to: string): Promise<string>;
+}
+
+/** Найдовший період журналу й експорту, який приймає API. */
+export const JOURNAL_MAX_DAYS = 31;
+
+/**
+ * Розбирає CSV експорту (`;`, лапки, BOM, CRLF) у рядки клітинок — для таблиці на екрані «Експорт».
+ * Апостроф, яким сервер захищає клітинки від формул, лишається, як у файлі.
+ */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ';') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
 }
 
 /** Найдовший період динаміки, який приймає API. */
