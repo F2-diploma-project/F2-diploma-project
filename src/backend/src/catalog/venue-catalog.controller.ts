@@ -78,13 +78,13 @@ export class VenueMenuItemsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ListMenuItemsQuery,
   ): Promise<{ items: MenuItemResponse[] }> {
-    return { items: (await this.catalog.listItems(user.venueId, query.category_id)).map(toMenuItemResponse) };
+    return { items: (await this.catalog.listItems(user.venueId, query.category_id)).map((item) => toMenuItemResponse(item, user.role)) };
   }
 
   @Post()
   @Roles('admin')
   async create(@CurrentUser() user: AuthenticatedUser, @Body() body: CreateMenuItemRequest): Promise<MenuItemResponse> {
-    return toMenuItemResponse(await this.catalog.createItem(user.userId, user.venueId, body));
+    return toMenuItemResponse(await this.catalog.createItem(user.userId, user.venueId, body), user.role);
   }
 
   @Get(':menuItemId')
@@ -93,7 +93,7 @@ export class VenueMenuItemsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('menuItemId', uuidPipe('menuItemId')) menuItemId: string,
   ): Promise<MenuItemResponse> {
-    return toMenuItemResponse(await this.catalog.getItem(user.userId, user.venueId, menuItemId));
+    return toMenuItemResponse(await this.catalog.getItem(user.userId, user.venueId, menuItemId), user.role);
   }
 
   @Patch(':menuItemId')
@@ -103,7 +103,7 @@ export class VenueMenuItemsController {
     @Param('menuItemId', uuidPipe('menuItemId')) menuItemId: string,
     @Body() body: UpdateMenuItemRequest,
   ): Promise<MenuItemResponse> {
-    return toMenuItemResponse(await this.catalog.updateItem(user.userId, user.venueId, menuItemId, body));
+    return toMenuItemResponse(await this.catalog.updateItem(user.userId, user.venueId, menuItemId, body), user.role);
   }
 
   @Delete(':menuItemId')

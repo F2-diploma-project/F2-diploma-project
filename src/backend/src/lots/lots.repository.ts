@@ -35,6 +35,12 @@ export interface LotRecord {
   createdAt: Date;
   updatedAt: Date;
   position: LotPosition;
+  /** The lot came from the POS stock import (`pos_import_date` is set). */
+  fromPos: boolean;
+  /** Cost price of the linked menu item; null without a link or a known cost. */
+  menuCostPriceMinor: number | null;
+  /** The venue's minimum markup over the cost (PRD 4.12). */
+  minMarkupPercent: number;
 }
 
 export interface FeedVenue {
@@ -94,6 +100,9 @@ interface LotRow {
   created_at: Date;
   updated_at: Date;
   position_at: string;
+  from_pos: boolean;
+  menu_cost_price_minor: number | null;
+  min_markup_percent: number;
 }
 
 interface FeedLotRow extends LotRow {
@@ -111,6 +120,10 @@ function lotColumns(status: string): string {
   l.pickup_from, l.pickup_to, l.allergens, l.is_bundle, ${status}, l.version, l.published_at,
   l.created_at, l.updated_at,
   to_char(l.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at,
+  l.pos_import_date IS NOT NULL AS from_pos,
+  (SELECT m.cost_price_minor FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
+    AS menu_cost_price_minor,
+  (SELECT pv.min_markup_percent FROM venues pv WHERE pv.id = l.venue_id) AS min_markup_percent,
   COALESCE(
     (SELECT json_agg(json_build_object('name', b.name, 'quantity', b.quantity) ORDER BY b.position)
      FROM lot_bundle_items b WHERE b.lot_id = l.id),
@@ -168,6 +181,9 @@ function toRecord(row: LotRow): LotRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     position: { at: row.position_at, id: row.id },
+    fromPos: row.from_pos,
+    menuCostPriceMinor: row.menu_cost_price_minor,
+    minMarkupPercent: row.min_markup_percent,
   };
 }
 

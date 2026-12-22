@@ -208,6 +208,20 @@ describe('B2C lots (feed for the marketplace)', () => {
       expect(page.next_cursor).toBeNull();
     });
 
+    it('does not expose source, below_cost, price_floor_minor, cost or discount (contract unchanged)', async () => {
+      const lotId = await active();
+      await t.pool.query(`UPDATE lots SET pos_import_date = CURRENT_DATE WHERE id = $1`, [lotId]);
+
+      const page = await feed();
+      const lot = page.items.find((item) => item.id === lotId);
+      expect(lot && Object.keys(lot).sort()).toEqual(FEED_LOT_KEYS);
+      for (const key of ['source', 'below_cost', 'price_floor_minor', 'cost_price_minor', 'discount_percent', 'pos_import_date']) {
+        expect(lot).not.toHaveProperty(key);
+      }
+      const single = await t.http().get(`/v1/lots/${lotId}`).set(...withKey()).expect(200);
+      expect(Object.keys(single.body as object).sort()).toEqual(FEED_LOT_KEYS);
+    });
+
     it('takes the category from the menu item the lot was made from', async () => {
       await t.createStaff({ venueId, login: 'admin.maria', role: 'admin' });
       const admin: [string, string] = ['Authorization', `Bearer ${(await t.login('admin.maria')).access_token}`];

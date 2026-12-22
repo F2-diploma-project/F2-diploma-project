@@ -626,7 +626,8 @@ paths:
       summary: Зміна позиції меню
       description: |
         Роль: `admin`. Передаються лише змінювані поля разом із `version`, яку клієнт прочитав
-        (оптимістичне блокування, як у лотів).
+        (оптимістичне блокування, як у лотів). У позиції з каси (`source: pos`) назву, ціну й собівартість
+        задає каса: їх зміна — `400 VALIDATION_ERROR`; знижку позиції змінювати можна (PRD 4.13).
       x-required-roles: [admin]
       parameters:
         - $ref: '#/components/parameters/MenuItemId'
@@ -1494,6 +1495,62 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+
+  /v1/venue/pricing-settings:
+    get:
+      tags: [Staff]
+      operationId: getPricingSettings
+      summary: Налаштування «Ціни лотів»
+      description: |
+        Роль: `admin`. Знижка закладу для лотів і мінімальна націнка над собівартістю (PRD 4.12).
+        Діють для Snap & Sell та імпорту з каси; доступні й без підключеної каси.
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Поточні налаштування.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricingSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Staff]
+      operationId: updatePricingSettings
+      summary: Зміна налаштувань «Ціни лотів»
+      description: |
+        Роль: `admin`. Передаються лише змінювані поля, щонайменше одне; `null` не допускається.
+        Нові значення діють для наступних лотів, наявні лоти не змінюються.
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricingSettingsPatch'
+      responses:
+        '200':
+          description: Налаштування збережено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricingSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /v1/venue/me:
     get:
@@ -3395,6 +3452,16 @@ components:
           maximum: 10000000
         allergens:
           $ref: '#/components/schemas/Allergens'
+        cost_price_minor:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000000
+          description: Собівартість у копійках; `null` — невідома. Лише для `admin`. У позиції з каси — лише читання.
+        discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 90
+          description: Власна знижка позиції для лотів; `null` — діє знижка закладу. Лише для `admin`.
 
     MenuItemPatch:
       type: object
@@ -3419,9 +3486,20 @@ components:
           maximum: 10000000
         allergens:
           $ref: '#/components/schemas/Allergens'
+        cost_price_minor:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000000
+          description: Собівартість у копійках; `null` — невідома. Лише для `admin`. У позиції з каси — лише читання.
+        discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 90
+          description: Власна знижка позиції для лотів; `null` — діє знижка закладу. Лише для `admin`.
 
     MenuItem:
       type: object
+      description: '`cost_price_minor` і `discount_percent` є лише у відповіді для `admin`; для `cashier` цих ключів немає (PRD 4.13).'
       required: [id, name, category_id, base_price_minor, allergens, source, external_id, photo_url, version, created_at, updated_at]
       properties:
         id:
@@ -3459,6 +3537,46 @@ components:
         updated_at:
           type: string
           format: date-time
+        cost_price_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Лише для `admin`. Собівартість у копійках; `null` — невідома.
+        discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 90
+          description: Лише для `admin`. Власна знижка позиції; `null` — діє знижка закладу.
+
+    PricingSettings:
+      type: object
+      required: [lot_discount_percent, min_markup_percent]
+      additionalProperties: false
+      properties:
+        lot_discount_percent:
+          type: integer
+          minimum: 10
+          maximum: 90
+          description: Знижка закладу для лотів, % (за замовчуванням 50).
+        min_markup_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Мінімальна націнка над собівартістю, % (за замовчуванням 0) — поріг «Не в збиток».
+
+    PricingSettingsPatch:
+      type: object
+      description: Щонайменше одне поле; `null` не допускається.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        lot_discount_percent:
+          type: integer
+          minimum: 10
+          maximum: 90
+        min_markup_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
 
     PosConnectionInput:
       type: object
@@ -3830,10 +3948,13 @@ components:
         - is_bundle
         - bundle_items
         - status
+        - source
+        - below_cost
         - version
         - published_at
         - created_at
         - updated_at
+      description: '`price_floor_minor` є лише у відповіді для `admin` (PRD 4.13).'
       properties:
         id:
           type: string
@@ -3871,6 +3992,17 @@ components:
             $ref: '#/components/schemas/BundleItem'
         status:
           $ref: '#/components/schemas/VenueLotStatus'
+        source:
+          type: string
+          enum: [manual, pos]
+          description: '`pos` — лот з імпорту залишків каси; `manual` — Snap & Sell або вручну.'
+        below_cost:
+          type: boolean
+          description: Ціна нижча за поріг «Не в збиток» (собівартість позиції + мінімальна націнка). Лише підказка — ціна зберігається.
+        price_floor_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Лише для `admin`. Поріг «Не в збиток» у копійках; `null` — немає позиції меню чи собівартості.
         version:
           type: integer
           minimum: 1

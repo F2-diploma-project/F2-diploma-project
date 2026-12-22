@@ -15,6 +15,9 @@ interface MenuItemBody {
   version: number;
   created_at: string;
   updated_at: string;
+  cost_price_minor?: number | null;
+  discount_percent?: number | null;
+  source?: string;
 }
 
 interface ErrorBody {
@@ -23,6 +26,7 @@ interface ErrorBody {
   details?: Record<string, unknown>;
 }
 
+/** What a cashier sees: no cost and no discount (PRD 4.13). */
 const MENU_ITEM_KEYS = [
   'allergens',
   'base_price_minor',
@@ -36,6 +40,16 @@ const MENU_ITEM_KEYS = [
   'updated_at',
   'version',
 ];
+
+const ADMIN_MENU_ITEM_KEYS = [...MENU_ITEM_KEYS, 'cost_price_minor', 'discount_percent'].sort();
+
+/** The cashier view of an item the admin sees. */
+function forCashier(item: MenuItemBody): Omit<MenuItemBody, 'cost_price_minor' | 'discount_percent'> {
+  const rest = { ...item };
+  delete rest.cost_price_minor;
+  delete rest.discount_percent;
+  return rest;
+}
 
 describe('Venue menu and categories', () => {
   let t: TestApp;
@@ -183,7 +197,8 @@ describe('Venue menu and categories', () => {
     it('creates a menu item with exactly the contract fields', async () => {
       const item = await createItem(croissant());
 
-      expect(Object.keys(item).sort()).toEqual(MENU_ITEM_KEYS);
+      expect(Object.keys(item).sort()).toEqual(ADMIN_MENU_ITEM_KEYS);
+      expect(item).toMatchObject({ cost_price_minor: null, discount_percent: null, source: 'manual' });
       expect(item).toMatchObject({
         name: 'Круасан з мигдалем',
         category_id: bakery.id,
@@ -206,7 +221,7 @@ describe('Venue menu and categories', () => {
       const bread = await createItem(croissant({ name: 'Багет житній', base_price_minor: 4800 }));
 
       const all = await t.http().get('/v1/venue/menu-items').set(...bearer(cashierToken)).expect(200);
-      expect(all.body).toEqual({ items: [first, coffee, bread] });
+      expect(all.body).toEqual({ items: [first, coffee, bread].map(forCashier) });
 
       const onlyBakery = await t
         .http()
@@ -228,7 +243,7 @@ describe('Venue menu and categories', () => {
       const foreign = await createItem(croissant({ category_id: otherCategory.id }), otherToken);
 
       const response = await t.http().get(`/v1/venue/menu-items/${item.id}`).set(...bearer(cashierToken)).expect(200);
-      expect(response.body).toEqual(item);
+      expect(response.body).toEqual(forCashier(item));
 
       const notFound = await t.http().get(`/v1/venue/menu-items/${foreign.id}`).set(...bearer(adminToken)).expect(404);
       expect((notFound.body as ErrorBody).code).toBe('NOT_FOUND');
@@ -352,6 +367,118 @@ describe('Venue menu and categories', () => {
         .set(...bearer(adminToken))
         .send({ version: 1, category_id: otherCategory.id })
         .expect(404);
+    });
+
+    describe('cost and discount (PRD 4.12-4.13)', () => {
+      /** An item imported from the POS: set up directly, the API cannot create one. */
+      async function posItem(overrides: { cost?: number | null; discount?: number | null } = {}): Promise<MenuItemBody> {
+        const inserted = await t.pool.query<{ id: string }>(
+          `INSERT INTO menu_items (venue_id, category_id, name, base_price_minor, source, external_id, cost_price_minor, discount_percent)
+           VALUES ($1, $2, 'Борщ', 12000, 'pos', 'poster-1', $3, $4) RETURNING id`,
+          [venueId, bakery.id, overrides.cost === undefined ? 4000 : overrides.cost, overrides.discount ?? null],
+        );
+        const response = await t.http().get(`/v1/venue/menu-items/${inserted.rows[0]?.id ?? ''}`).set(...bearer(adminToken)).expect(200);
+        return response.body as MenuItemBody;
+      }
+
+      const patch = (id: string, body: Record<string, unknown>, token = adminToken) =>
+        t.http().patch(`/v1/venue/menu-items/${id}`).set(...bearer(token)).send(body);
+
+      it('shows the admin cost and discount, and the cashier neither key, in list and single reads', async () => {
+        const item = await createItem({ name: 'Круасан', category_id: bakery.id, base_price_minor: 9500 });
+        await patch(item.id, { version: 1, cost_price_minor: 3000, discount_percent: 30 }).expect(200);
+
+        const adminOne = await t.http().get(`/v1/venue/menu-items/${item.id}`).set(...bearer(adminToken)).expect(200);
+        expect(adminOne.body).toMatchObject({ cost_price_minor: 3000, discount_percent: 30 });
+        const adminList = await t.http().get('/v1/venue/menu-items').set(...bearer(adminToken)).expect(200);
+        expect((adminList.body as { items: MenuItemBody[] }).items[0]).toMatchObject({ cost_price_minor: 3000, discount_percent: 30 });
+
+        const cashierOne = await t.http().get(`/v1/venue/menu-items/${item.id}`).set(...bearer(cashierToken)).expect(200);
+        expect(Object.keys(cashierOne.body as object).sort()).toEqual(MENU_ITEM_KEYS);
+        const cashierList = await t.http().get('/v1/venue/menu-items').set(...bearer(cashierToken)).expect(200);
+        for (const row of (cashierList.body as { items: object[] }).items) {
+          expect(Object.keys(row).sort()).toEqual(MENU_ITEM_KEYS);
+        }
+      });
+
+      it('lets the admin set, change and clear cost and discount of a manual item', async () => {
+        const item = await createItem({ name: 'Круасан', category_id: bakery.id, base_price_minor: 9500 });
+
+        const set = await patch(item.id, { version: 1, cost_price_minor: 0, discount_percent: 10 }).expect(200);
+        expect(set.body).toMatchObject({ cost_price_minor: 0, discount_percent: 10, version: 2 });
+        const changed = await patch(item.id, { version: 2, cost_price_minor: 3200, discount_percent: 90 }).expect(200);
+        expect(changed.body).toMatchObject({ cost_price_minor: 3200, discount_percent: 90 });
+        const cleared = await patch(item.id, { version: 3, cost_price_minor: null, discount_percent: null }).expect(200);
+        expect(cleared.body).toMatchObject({ cost_price_minor: null, discount_percent: null, version: 4 });
+      });
+
+      it('accepts cost and discount when creating a manual item', async () => {
+        const item = await createItem({
+          name: 'Багет',
+          category_id: bakery.id,
+          base_price_minor: 4800,
+          cost_price_minor: 1500,
+          discount_percent: 40,
+        });
+        expect(item).toMatchObject({ cost_price_minor: 1500, discount_percent: 40 });
+      });
+
+      it('validates discount 10-90 and cost >= 0 as whole numbers', async () => {
+        const item = await createItem({ name: 'Круасан', category_id: bakery.id, base_price_minor: 9500 });
+        const invalid = [
+          { discount_percent: 9 },
+          { discount_percent: 91 },
+          { discount_percent: 0 },
+          { discount_percent: 50.5 },
+          { discount_percent: '50' },
+          { cost_price_minor: -1 },
+          { cost_price_minor: 10.5 },
+          { cost_price_minor: '100' },
+        ];
+        for (const body of invalid) {
+          const response = await patch(item.id, { version: 1, ...body }).expect(400);
+          expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+        }
+      });
+
+      it('answers 403 when a cashier tries to change cost or discount', async () => {
+        const item = await createItem({ name: 'Круасан', category_id: bakery.id, base_price_minor: 9500 });
+        for (const body of [{ cost_price_minor: 100 }, { discount_percent: 20 }]) {
+          const response = await patch(item.id, { version: 1, ...body }, cashierToken).expect(403);
+          expect((response.body as ErrorBody).code).toBe('FORBIDDEN');
+        }
+        const current = await t.http().get(`/v1/venue/menu-items/${item.id}`).set(...bearer(adminToken)).expect(200);
+        expect(current.body).toMatchObject({ cost_price_minor: null, discount_percent: null, version: 1 });
+      });
+
+      it('shows a POS item with source pos and its cost to the admin only', async () => {
+        const item = await posItem();
+        expect(item).toMatchObject({ source: 'pos', external_id: 'poster-1', cost_price_minor: 4000, discount_percent: null });
+
+        const cashierView = await t.http().get(`/v1/venue/menu-items/${item.id}`).set(...bearer(cashierToken)).expect(200);
+        expect(cashierView.body).toMatchObject({ source: 'pos' });
+        expect(cashierView.body).not.toHaveProperty('cost_price_minor');
+        expect(cashierView.body).not.toHaveProperty('discount_percent');
+      });
+
+      it('refuses to change name, price or cost of a POS item, even together with the discount', async () => {
+        const item = await posItem();
+        for (const body of [{ name: 'Інша назва' }, { base_price_minor: 9900 }, { cost_price_minor: 100 }, { name: 'X', discount_percent: 20 }]) {
+          const response = await patch(item.id, { version: item.version, ...body }).expect(400);
+          expect((response.body as ErrorBody).code).toBe('VALIDATION_ERROR');
+        }
+        const current = await t.http().get(`/v1/venue/menu-items/${item.id}`).set(...bearer(adminToken)).expect(200);
+        expect(current.body).toMatchObject({ name: 'Борщ', base_price_minor: 12000, cost_price_minor: 4000, discount_percent: null });
+      });
+
+      it('allows the admin to set and clear the discount of a POS item', async () => {
+        const item = await posItem();
+
+        const set = await patch(item.id, { version: item.version, discount_percent: 25 }).expect(200);
+        expect(set.body).toMatchObject({ discount_percent: 25, name: 'Борщ', cost_price_minor: 4000 });
+        const cleared = await patch(item.id, { version: item.version + 1, discount_percent: null }).expect(200);
+        expect(cleared.body).toMatchObject({ discount_percent: null });
+      });
     });
 
     it('deletes an item; lots made from it keep their own copy and lose the link', async () => {

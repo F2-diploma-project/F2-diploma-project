@@ -51,6 +51,9 @@ export interface MenuItemFields {
   name: string;
   basePriceMinor: number;
   allergens: string[];
+  /** Left out means null (unknown cost, the venue discount). */
+  costPriceMinor?: number | null;
+  discountPercent?: number | null;
 }
 
 interface MenuItemRow {
@@ -191,9 +194,17 @@ export const catalogRepository = {
 
   async insertItem(db: Db, venueId: string, fields: MenuItemFields): Promise<MenuItemRecord> {
     const result = await db.query<MenuItemRow>(
-      `INSERT INTO menu_items (venue_id, category_id, name, base_price_minor, allergens)
-       VALUES ($1, $2, $3, $4, $5) RETURNING ${ITEM_COLUMNS}`,
-      [venueId, fields.categoryId, fields.name, fields.basePriceMinor, fields.allergens],
+      `INSERT INTO menu_items (venue_id, category_id, name, base_price_minor, allergens, cost_price_minor, discount_percent)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${ITEM_COLUMNS}`,
+      [
+        venueId,
+        fields.categoryId,
+        fields.name,
+        fields.basePriceMinor,
+        fields.allergens,
+        fields.costPriceMinor ?? null,
+        fields.discountPercent ?? null,
+      ],
     );
     const row = result.rows[0];
     if (!row) throw new Error('Menu item was not inserted');
@@ -204,9 +215,19 @@ export const catalogRepository = {
   async updateItem(client: PoolClient, venueId: string, itemId: string, fields: MenuItemFields): Promise<MenuItemRecord> {
     const result = await client.query<MenuItemRow>(
       `UPDATE menu_items SET category_id = $3, name = $4, base_price_minor = $5, allergens = $6,
+                             cost_price_minor = $7, discount_percent = $8,
                              version = version + 1, updated_at = clock_timestamp()
        WHERE venue_id = $1 AND id = $2 RETURNING ${ITEM_COLUMNS}`,
-      [venueId, itemId, fields.categoryId, fields.name, fields.basePriceMinor, fields.allergens],
+      [
+        venueId,
+        itemId,
+        fields.categoryId,
+        fields.name,
+        fields.basePriceMinor,
+        fields.allergens,
+        fields.costPriceMinor ?? null,
+        fields.discountPercent ?? null,
+      ],
     );
     const row = result.rows[0];
     if (!row) throw new Error('Menu item disappeared inside its own transaction');

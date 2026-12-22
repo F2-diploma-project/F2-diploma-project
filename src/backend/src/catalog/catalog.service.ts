@@ -67,6 +67,8 @@ export class CatalogService {
         name: body.name,
         basePriceMinor: body.base_price_minor,
         allergens: body.allergens ?? [],
+        costPriceMinor: body.cost_price_minor ?? null,
+        discountPercent: body.discount_percent ?? null,
       });
     });
   }
@@ -83,11 +85,15 @@ export class CatalogService {
       const item = await catalogRepository.findItem(client, venueId, itemId, true);
       if (!item) throw this.notFound(userId, 'menu_item', itemId);
       if (item.version !== version) throw ApiError.versionConflict(version, item.version, 'Menu item');
+      if (item.source === 'pos') this.posFieldsMustStay(item, changes);
       const fields: MenuItemFields = {
         categoryId: changes.category_id ?? item.categoryId,
         name: changes.name ?? item.name,
         basePriceMinor: changes.base_price_minor ?? item.basePriceMinor,
         allergens: changes.allergens ?? item.allergens,
+        // null is a value here (clears the field), so only a missing key keeps the stored one.
+        costPriceMinor: changes.cost_price_minor === undefined ? item.costPriceMinor : changes.cost_price_minor,
+        discountPercent: changes.discount_percent === undefined ? item.discountPercent : changes.discount_percent,
       };
       if (fields.categoryId !== item.categoryId && !(await catalogRepository.lockCategory(client, venueId, fields.categoryId))) {
         throw this.notFound(userId, 'category', fields.categoryId);
@@ -129,6 +135,19 @@ export class CatalogService {
   /** On a change of the POS account, inside the caller's transaction: the old account's ids no longer apply. */
   async forgetPosIds(client: PoolClient, venueId: string): Promise<void> {
     await catalogRepository.forgetPosIds(client, venueId);
+  }
+
+  /** The POS owns the name, price and cost of its items (PRD 4.13); the discount stays editable. */
+  private posFieldsMustStay(item: MenuItemRecord, changes: Omit<UpdateMenuItemRequest, 'version'>): void {
+    const issues: { field: string; issue: string }[] = [];
+    if (changes.name !== undefined && changes.name !== item.name) issues.push({ field: 'name', issue: 'is set by the POS' });
+    if (changes.base_price_minor !== undefined && changes.base_price_minor !== item.basePriceMinor) {
+      issues.push({ field: 'base_price_minor', issue: 'is set by the POS' });
+    }
+    if (changes.cost_price_minor !== undefined && changes.cost_price_minor !== item.costPriceMinor) {
+      issues.push({ field: 'cost_price_minor', issue: 'is set by the POS' });
+    }
+    if (issues.length > 0) throw ApiError.validation(issues);
   }
 
   private async nameMustBeFree<T>(work: () => Promise<T>): Promise<T> {

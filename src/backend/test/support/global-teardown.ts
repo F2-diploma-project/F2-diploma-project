@@ -35,6 +35,8 @@ const IMPLEMENTED_OPERATIONS = [
   'openapi DELETE /v1/venue/pos-connection',
   'openapi GET /v1/venue/pos-connection/imports',
   'openapi POST /v1/venue/pos-connection/imports',
+  'openapi GET /v1/venue/pricing-settings',
+  'openapi PATCH /v1/venue/pricing-settings',
   'openapi GET /v1/venue/me',
   'openapi GET /v1/venue/me/today',
   'openapi GET /v1/venue/analytics/summary',
