@@ -1,3 +1,4 @@
+import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { Injectable } from '@nestjs/common';
 import { AnalyticsCache } from './analytics-cache';
 import { checkPeriod, checkShiftDay } from './analytics-dates';
@@ -38,11 +39,13 @@ function shiftItem(row: ShiftLotRow): ShiftReportItem {
   return {
     lot_id: row.lotId,
     lot_name: row.lotName,
-    photo_url: row.photoUrl,
+    // A surprise has no menu item: its own pack photo, by the staff address (R10).
+    photo_url: row.isSurprise ? staffLotPhotoUrl(row.lotId, row.photoKey) : row.photoUrl,
     pickup_from: row.pickupFrom.toISOString(),
     pickup_to: row.pickupTo.toISOString(),
     pickup_ended: row.pickupEnded,
     withdrawn: row.withdrawn,
+    is_surprise: row.isSurprise,
     offered: row.remaining + row.sold,
     sold: row.sold,
     redeemed: row.redeemed,
@@ -162,7 +165,8 @@ export class AnalyticsService {
     checkPeriod(from, to, JOURNAL_MAX_DAYS);
     const rows = await this.repository.exportRows(venueId, from, to);
     const lines = [
-      ['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано'],
+      // The 9th column «Сюрприз» is always there, also without surprises (PRD 4.14.5); the first eight do not change.
+      ['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано', 'Сюрприз'],
       ...rows.map((row) => [
         row.date,
         row.time,
@@ -172,6 +176,7 @@ export class AnalyticsService {
         formatMoney(row.priceMinor),
         formatMoney(row.quantity * row.priceMinor),
         row.kind === 'sale' ? (row.redeemed ? 'так' : 'ні') : '',
+        row.isSurprise ? 'так' : 'ні',
       ]),
     ];
     return { filename: `sales-${from}-${to}.csv`, csv: toCsv(lines) };

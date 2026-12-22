@@ -61,6 +61,8 @@ export interface ShiftLotRow {
   soldMinor: number;
   redeemed: number;
   waiting: number;
+  isSurprise: boolean;
+  photoKey: string | null;
 }
 
 export interface ExportRow {
@@ -71,6 +73,7 @@ export interface ExportRow {
   quantity: number;
   priceMinor: number;
   redeemed: boolean;
+  isSurprise: boolean;
 }
 
 /** Orders bought on venue-local days $2…$3 (both included) of venue $1. */
@@ -236,13 +239,16 @@ export class AnalyticsRepository {
       sold_minor: string;
       redeemed: string;
       waiting: string;
+      is_surprise: boolean;
+      photo_key: string | null;
     }>(
       `SELECT l.id AS lot_id, l.name AS lot_name, m.photo_url, l.base_price_minor AS price_minor, l.pickup_from, l.pickup_to,
               l.pickup_to <= now() AS pickup_ended, l.status = 'withdrawn' AS withdrawn, l.quantity AS remaining,
               COALESCE(sum(o.quantity), 0)::text AS sold,
               COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS sold_minor,
               COALESCE(sum(o.quantity) FILTER (WHERE r.order_id IS NOT NULL), 0)::text AS redeemed,
-              COALESCE(sum(o.quantity) FILTER (WHERE o.order_id IS NOT NULL AND r.order_id IS NULL), 0)::text AS waiting
+              COALESCE(sum(o.quantity) FILTER (WHERE o.order_id IS NOT NULL AND r.order_id IS NULL), 0)::text AS waiting,
+              l.is_surprise, l.photo_key
        FROM lots l
        JOIN venues v ON v.id = l.venue_id
        LEFT JOIN menu_items m ON m.venue_id = l.venue_id AND m.id = l.menu_item_id
@@ -269,6 +275,8 @@ export class AnalyticsRepository {
       soldMinor: Number(row.sold_minor),
       redeemed: Number(row.redeemed),
       waiting: Number(row.waiting),
+      isSurprise: row.is_surprise,
+      photoKey: row.photo_key,
     }));
   }
 
@@ -277,18 +285,19 @@ export class AnalyticsRepository {
    * (what is left of a lot whose window ended or which was withdrawn) by the end of its pickup window.
    */
   async exportRows(venueId: string, from: string, to: string): Promise<ExportRow[]> {
-    const result = await this.pool.query<{ kind: 'sale' | 'write_off'; d: string; tm: string; name: string; qty: number; price: number; redeemed: boolean }>(
-      `SELECT kind, to_char(at AT TIME ZONE tz, 'YYYY-MM-DD') AS d, to_char(at AT TIME ZONE tz, 'HH24:MI') AS tm, name, qty, price, redeemed
+    const result = await this.pool.query<{ kind: 'sale' | 'write_off'; d: string; tm: string; name: string; qty: number; price: number; redeemed: boolean; is_surprise: boolean }>(
+      `SELECT kind, to_char(at AT TIME ZONE tz, 'YYYY-MM-DD') AS d, to_char(at AT TIME ZONE tz, 'HH24:MI') AS tm, name, qty, price, redeemed,
+              is_surprise
        FROM (
          SELECT o.purchased_at AS at, 'sale' AS kind, l.name, o.quantity AS qty, o.unit_price_minor AS price,
-                r.order_id IS NOT NULL AS redeemed, v.timezone AS tz
+                r.order_id IS NOT NULL AS redeemed, v.timezone AS tz, l.is_surprise
          FROM orders o
          JOIN venues v ON v.id = o.venue_id
          JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
          LEFT JOIN redemption_log r ON r.order_id = o.order_id
          WHERE ${IN_PERIOD}
          UNION ALL
-         SELECT l.pickup_to, 'write_off', l.name, l.quantity, l.base_price_minor, false, v.timezone
+         SELECT l.pickup_to, 'write_off', l.name, l.quantity, l.base_price_minor, false, v.timezone, l.is_surprise
          FROM lots l
          JOIN venues v ON v.id = l.venue_id
          WHERE l.venue_id = $1 AND l.status <> 'draft' AND l.quantity > 0
@@ -299,6 +308,6 @@ export class AnalyticsRepository {
        ORDER BY at, kind, name`,
       [venueId, from, to],
     );
-    return result.rows.map((row) => ({ kind: row.kind, date: row.d, time: row.tm, name: row.name, quantity: row.qty, priceMinor: row.price, redeemed: row.redeemed }));
+    return result.rows.map((row) => ({ kind: row.kind, date: row.d, time: row.tm, name: row.name, quantity: row.qty, priceMinor: row.price, redeemed: row.redeemed, isSurprise: row.is_surprise }));
   }
 }

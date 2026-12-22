@@ -112,6 +112,22 @@ describe('Shift report: GET /v1/venue/analytics/shift-report', () => {
     expect(body.items.map((i) => i.photo_url)).toEqual(['https://cdn.example/bread.jpg', null]);
   });
 
+  it('marks each surprise position with is_surprise and its staff photo; no separate surprises summary (TC-12.1, PRD 4.15)', async () => {
+    const midnight = await venueMidnight(t.pool, 'Europe/Kyiv');
+    const fileId = '0193a0c2-0000-7000-8000-000000000003';
+    const surprise = await insertLot(t.pool, {
+      venueId, name: 'A Сюрприз · Випічка', priceMinor: 13000, quantity: 2, pickupFrom: midnight, pickupTo: new Date(midnight.getTime() + DAY - SECOND),
+      surprise: { hint: 'Випічка', valueMinor: 26000, photoKey: `lot-photos/${venueId}/${fileId}.jpg` },
+    });
+    await insertLot(t.pool, { venueId, name: 'B Круасан', quantity: 1, pickupFrom: midnight, pickupTo: new Date(midnight.getTime() + DAY - SECOND) });
+    const response = await get().expect(200);
+    const body = response.body as ReportBody & Record<string, unknown>;
+    expect(body).not.toHaveProperty('surprises');
+    expect(body.items.map((i) => (i as unknown as { is_surprise: boolean }).is_surprise)).toEqual([true, false]);
+    expect(body.items[0]?.photo_url).toBe(`/v1/venue/lots/${surprise}/photo?v=${fileId}`);
+    expect(JSON.stringify(body)).not.toContain('menu_item_ids');
+  });
+
   it('returns an empty report for a day without lots', async () => {
     const body = (await get(`?date=${await localDate(5)}`).expect(200)).body as ReportBody;
     expect(body.items).toEqual([]);

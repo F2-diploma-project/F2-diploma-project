@@ -1736,7 +1736,7 @@ paths:
       description: |
         Роль: `admin`. Таблиця CSV за період `from`–`to` (дні закладу, обидва включно, не довше 31 доби), яку
         Excel з українськими налаштуваннями відкриває без майстра імпорту: UTF-8 з BOM, роздільник `;`, суми з
-        десятковою комою, рядки CRLF. Колонки: Дата; Час; Тип; Позиція; Кількість; Ціна, ₴; Сума, ₴; Видано.
+        десятковою комою, рядки CRLF. Колонки: Дата; Час; Тип; Позиція; Кількість; Ціна, ₴; Сума, ₴; Видано; Сюрприз (так/ні — лот-сюрприз, PRD 4.14.5; колонка є завжди).
         Рядки «Продаж» — кожне замовлення за часом покупки; «Списання» — непроданий залишок лота за днем кінця
         вікна видачі (правила звіту за зміну), за ціною лота. Клітинки, що починаються з `=`, `+`, `-`, `@`,
         отримують префікс `'` (захист від формул). Рішення Марії 2026-12-15 і 2026-12-20.
@@ -4295,7 +4295,7 @@ components:
 
     ShiftReportItem:
       type: object
-      required: [lot_id, lot_name, photo_url, pickup_from, pickup_to, pickup_ended, withdrawn, offered, sold, redeemed, not_picked_up, unsold, on_sale, sold_minor, unsold_minor]
+      required: [lot_id, lot_name, photo_url, pickup_from, pickup_to, pickup_ended, withdrawn, is_surprise, offered, sold, redeemed, not_picked_up, unsold, on_sale, sold_minor, unsold_minor]
       properties:
         lot_id:
           type: string
@@ -4304,7 +4304,7 @@ components:
           type: string
         photo_url:
           type: [string, 'null']
-          description: Фото позиції меню, з якої зроблено лот; `null` — фото немає.
+          description: Фото позиції меню, з якої зроблено лот; для лота-сюрпризу — службова адреса фото пакунка (з токеном); `null` — фото немає.
         pickup_from:
           type: string
           format: date-time
@@ -4315,6 +4315,9 @@ components:
           type: boolean
         withdrawn:
           type: boolean
+        is_surprise:
+          type: boolean
+          description: Лот-сюрприз — застосунок показує на позиції мітку «Сюрприз» (PRD 4.15.2); окремого підсумку сюрпризів немає.
         offered:
           type: integer
           minimum: 0
