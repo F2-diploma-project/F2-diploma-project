@@ -212,7 +212,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
   const section = (text: string) => <Text style={[t.type.titleSmall, { color: c.onSurface }]}>{text}</Text>;
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
       <TopBar title={`${lotId ? 'Змінити сюрприз' : 'Новий сюрприз'} · ${step}/2`} onBack={step === 2 ? () => setStep(1) : undefined} onClose={onClose} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
@@ -225,13 +225,13 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
               <View style={{ gap: t.space.sm }}>
                 <TextField
                   label="Категорія"
-                  background="surface"
+                  background="screen"
                   value={hint}
                   onChangeText={setHint}
                   error={touched[1] ? stepOneErrors.hint : null}
                   hint={hint.trim() ? `Назва лота: «Сюрприз · ${hint.trim()}»` : undefined}
                 />
-                <TextField label="Опис (необовʼязково)" background="surface" value={description} onChangeText={setDescription} />
+                <TextField label="Опис (необовʼязково)" background="screen" value={description} onChangeText={setDescription} />
               </View>
               <View style={{ gap: t.space.sm }}>
                 {section('Що може потрапити в пакунок')}
@@ -271,7 +271,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
               <View style={{ gap: t.space.sm }}>
                 <TextField
                   label="Орієнтовна вартість"
-                  background="surface"
+                  background="screen"
                   value={fields.value}
                   onChangeText={setValue}
                   keyboardType="decimal-pad"
@@ -280,7 +280,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                 />
                 <TextField
                   label="Ціна пакунка"
-                  background="surface"
+                  background="screen"
                   value={fields.price}
                   onChangeText={setPrice}
                   keyboardType="decimal-pad"
@@ -288,8 +288,8 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                   hint={`Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %`}
                 />
                 <View style={[styles.row, { gap: t.space.md, alignItems: 'flex-start' }]}>
-                  <TextField label="Кількість пакунків" background="surface" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
-                  <TextField label="Час видачі" background="surface" containerStyle={styles.flex} value={pickup} onChangeText={setPickup} keyboardType="numbers-and-punctuation" error={touched[2] ? pickupError : null} />
+                  <TextField label="Кількість пакунків" background="screen" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
+                  <TextField label="Час видачі" background="screen" containerStyle={styles.flex} value={pickup} onChangeText={setPickup} keyboardType="numbers-and-punctuation" error={touched[2] ? pickupError : null} />
                 </View>
               </View>
               {preview ? (
