@@ -127,6 +127,17 @@ describe('Майстер «Новий сюрприз»', () => {
   });
 });
 
+describe('Зі Snap & Sell (TC-6.7, PRD 4.13.5)', () => {
+  it('позначені з фото — з галочкою; запропоновані — першими, без галочки', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    await render(<ThemeProvider><SurpriseWizardScreen lots={backend.lots} menu={backend.menu} initialMenuItemIds={['menu-croissant']} suggestedMenuItemIds={['menu-bread']} onClose={jest.fn()} onSaved={jest.fn()} /></ThemeProvider>);
+    const boxes = await screen.findAllByRole('checkbox');
+    expect(boxes[0]).toHaveAccessibleName(/Багет житній/);
+    expect(boxes[0]).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Круасан з мигдалем/ })).toBeChecked();
+  });
+});
+
 describe('Зміна сюрпризу', () => {
   it('відкривається з поточними значеннями; зміна позицій йде на сервер, ручна ціна лишається (TC-7.17, TC-13.8)', async () => {
     const backend = createMockBackend({ delayMs: 0 });

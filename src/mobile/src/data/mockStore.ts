@@ -95,8 +95,8 @@ const EARLIER_SALES: SaleSeed[] = [
 
 /** Звіт за зміну заглушки: позиції дня (сьогодні — одна ще в продажу). */
 const SHIFT_SEED: Omit<ShiftReportItem, 'lot_id' | 'pickup_from' | 'pickup_to'>[] = [
-  { lot_name: 'Круасан з мигдалем', photo_url: P.croissant, pickup_ended: true, withdrawn: false, offered: 10, sold: 6, redeemed: 4, not_picked_up: 2, unsold: 4, on_sale: 0, sold_minor: 30000, unsold_minor: 20000 },
-  { lot_name: 'Багет житній', photo_url: P.bread, pickup_ended: false, withdrawn: false, offered: 3, sold: 1, redeemed: 0, not_picked_up: 0, unsold: 0, on_sale: 2, sold_minor: 4000, unsold_minor: 0 },
+  { lot_name: 'Круасан з мигдалем', photo_url: P.croissant, pickup_ended: true, withdrawn: false, is_surprise: false, offered: 10, sold: 6, redeemed: 4, not_picked_up: 2, unsold: 4, on_sale: 0, sold_minor: 30000, unsold_minor: 20000 },
+  { lot_name: 'Багет житній', photo_url: P.bread, pickup_ended: false, withdrawn: false, is_surprise: false, offered: 3, sold: 1, redeemed: 0, not_picked_up: 0, unsold: 0, on_sale: 2, sold_minor: 4000, unsold_minor: 0 },
 ];
 
 const WEEKDAY_REVENUE = [1500, 1300, 1700, 1100, 2200, 2600, 1900];

@@ -135,6 +135,21 @@ describe('Замовлення', () => {
     await waitFor(() => expect(h.onIssued).toHaveBeenCalledWith(expect.objectContaining({ confirmation_code: 'K7Q-4M2', late: false })));
   });
 
+  it('сюрприз: назва з категорією й мітка «Сюрприз», без складу (TC-11.9, PRD 4.13.2)', async () => {
+    const base = service();
+    const surprise = { ...base, lookup: async (ref: Parameters<typeof base.lookup>[0]) => ({ ...(await base.lookup(ref)), lot_name: 'Сюрприз · Випічка', is_surprise: true, surprise_hint: 'Випічка' }) };
+    await wrap(<OrderScreen service={surprise} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
+    expect(await screen.findByText('Випічка')).toBeOnTheScreen();
+    expect(screen.queryByText('Сюрприз · Випічка')).toBeNull();
+    expect(screen.getByTestId('surprise-tag')).toBeOnTheScreen();
+  });
+
+  it('звичайне замовлення — без мітки «Сюрприз»', async () => {
+    await wrap(<OrderScreen service={service()} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
+    expect(await screen.findByText('Сет «Круасан + кава»')).toBeOnTheScreen();
+    expect(screen.queryByTestId('surprise-tag')).toBeNull();
+  });
+
   it('після терміну: попередження; «Усе одно видати» видає з позначкою; «Не видавати» закриває', async () => {
     const h = handlers();
     const user = userEvent.setup();

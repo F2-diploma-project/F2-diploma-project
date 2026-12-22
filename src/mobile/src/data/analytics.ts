@@ -1,3 +1,4 @@
+import type { PhotoSource as ImageSource } from './types';
 /** Аналітика — `GET /v1/venue/analytics/summary` і `/v1/venue/analytics/sales-trend` (`docs/api/openapi.yaml`). */
 
 export type AnalyticsPeriod = 'day' | 'week' | 'month';
@@ -30,7 +31,8 @@ export interface SalesTrend {
 export type SaleState = 'awaiting' | 'not_picked_up' | 'redeemed';
 
 /** Фото з API — адреса; у заглушці ще й вбудоване фото (як `MenuItem.photo`). */
-export type PhotoSource = string | number | null;
+/** Фото позиції: адреса, локальне фото або (для сюрпризу) службова адреса з токеном; `null` — фото немає. */
+export type PhotoSource = ImageSource | null;
 
 export interface SaleRecord {
   order_id: string;
@@ -91,6 +93,8 @@ export interface ShiftReportItem extends ShiftCounts {
   pickup_to: string;
   pickup_ended: boolean;
   withdrawn: boolean;
+  /** Лот-сюрприз: на позиції мітка «Сюрприз» (PRD 4.15.2). */
+  is_surprise: boolean;
 }
 
 /** `GET /v1/venue/analytics/shift-report`: лоти, вікно видачі яких закінчується цього дня закладу. */

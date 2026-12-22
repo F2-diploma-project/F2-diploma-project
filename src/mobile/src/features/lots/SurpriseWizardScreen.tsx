@@ -31,6 +31,8 @@ export interface SurpriseWizardProps {
   menu: MenuService;
   /** Позиції, позначені заздалегідь (Snap & Sell, Зріз 9). */
   initialMenuItemIds?: string[];
+  /** Невпевнено розпізнані на фото: стоять першими, без галочки (PRD 4.13.5). */
+  suggestedMenuItemIds?: string[];
   /** Зміна наявного сюрпризу (чернетки чи опублікованого); тип лота змінити не можна (PRD 4.13.4). */
   lotId?: string;
   onClose: () => void;
@@ -43,7 +45,7 @@ export interface SurpriseWizardProps {
  * категорія, опис, позиції меню з галочками й «Може містити»; 2/2 «Ціна і видача» — вартість і ціна з підказками
  * системи, кількість, час видачі й підсумок. Назву «Сюрприз · <категорія>» складає сервер.
  */
-export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], lotId, onClose, onSaved }: SurpriseWizardProps) {
+export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], suggestedMenuItemIds = [], lotId, onClose, onSaved }: SurpriseWizardProps) {
   const t = useTheme();
   const c = t.colors;
   const [step, setStep] = useState<1 | 2>(1);
@@ -235,7 +237,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], lotI
                 {section('Що може потрапити в пакунок')}
                 {items === null && !menuProblem ? <ActivityIndicator color={c.primary} /> : null}
                 {menuProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз." /> : null}
-                {items?.map((item) => {
+                {items && [...items].sort((a, b) => Number(suggestedMenuItemIds.includes(b.id)) - Number(suggestedMenuItemIds.includes(a.id))).map((item) => {
                   const checked = selected.includes(item.id);
                   return (
                     <Pressable

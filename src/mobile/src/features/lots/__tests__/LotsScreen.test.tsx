@@ -37,7 +37,10 @@ describe('Екран «Лоти» касира', () => {
       },
     };
     await render(<ThemeProvider><LotsScreen service={service} /></ThemeProvider>);
-    expect(await screen.findByText('Сюрприз · Випічка')).toBeOnTheScreen();
+    expect(await screen.findByText('Випічка')).toBeOnTheScreen();
+    expect(screen.queryByText('Сюрприз · Випічка')).toBeNull();
+    // Екранний зчитувач чує повну назву.
+    expect(screen.getByLabelText(/^Сюрприз · Випічка/)).toBeOnTheScreen();
     expect(screen.getAllByTestId('surprise-tag')).toHaveLength(1);
   });
 

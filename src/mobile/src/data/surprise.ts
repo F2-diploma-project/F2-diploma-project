@@ -2,6 +2,15 @@ import type { AllergenCode, SurpriseQuote } from './types';
 
 /** Знижка закладу, з якої система пропонує ціну, поки немає налаштування закладу (PRD 4.12.2). */
 export const DEFAULT_SURPRISE_DISCOUNT = 50;
+/**
+ * Назва поруч із міткою «Сюрприз» (рішення Марії, 2026-12-22): мітка вже каже «Сюрприз», тож у назві лише категорія.
+ * Покупець, у якого мітки немає, бачить повну назву «Сюрприз · <категорія>».
+ */
+export function nameBesideSurpriseTag(name: string): string {
+  const prefix = 'Сюрприз · ';
+  return name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name;
+}
+
 /** Найменша ціна пакунка — 1 ₴ (PRD 4.13.8). */
 const PRICE_MIN = 100;
 

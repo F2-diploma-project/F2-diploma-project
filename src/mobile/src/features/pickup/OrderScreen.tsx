@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, EmptyState, TopBar } from '../../components/ui';
+import { AppButton, Banner, EmptyState, Tag, TopBar } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
+import { nameBesideSurpriseTag } from '../../data/surprise';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../../data/pickup';
 import { size, space, useTheme } from '../../theme';
 
@@ -160,7 +161,15 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
             <View style={[styles.thumb, { borderRadius: t.radius.sm, backgroundColor: c.surfaceVariant }]}>
               {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={t.size.iconSm} />}
             </View>
-            <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
+            {/* Сюрприз: мітка «Сюрприз» і категорія, без переліку позицій (PRD 4.13.2; поруч із міткою слово не повторюємо). */}
+            <View style={[styles.flex, { gap: t.space.xs }]}>
+              <Text style={[t.type.bodyLarge, { color: c.onSurface }]}>{order.is_surprise ? nameBesideSurpriseTag(order.lot_name) : order.lot_name}</Text>
+              {order.is_surprise ? (
+                <View style={styles.tagRow}>
+                  <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" />
+                </View>
+              ) : null}
+            </View>
             <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
             <Text style={[t.type.bodyMedium, { color: c.onSurface }]}>{formatPrice(order.total_minor)}</Text>
           </View>
@@ -186,6 +195,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
 }
 
 const styles = StyleSheet.create({
+  tagRow: { flexDirection: 'row' },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   card: {},

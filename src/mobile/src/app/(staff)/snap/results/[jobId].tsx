@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { lotsService, recognitionService } from '../../../../data/services';
+import { lotsService, menuService, recognitionService } from '../../../../data/services';
 import { ResultsScreen } from '../../../../features/snap/ResultsScreen';
 
 export default function SnapResults() {
@@ -10,10 +10,12 @@ export default function SnapResults() {
       jobId={jobId}
       recognition={recognitionService}
       lots={lotsService}
+      menu={menuService}
       onOpenLot={(id) => router.push(`/lot/${id}`)}
       onSaved={() => router.dismissTo('/lots?tab=draft')}
       onPublished={(n) => router.dismissTo(`/lots?count=${n}`)}
       onClose={() => router.dismissTo('/lots?tab=draft')}
+      onMakeSurprise={({ checked, suggested }) => router.push(`/surprise/new?items=${checked.join(',')}&suggested=${suggested.join(',')}`)}
     />
   );
 }

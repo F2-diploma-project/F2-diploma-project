@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, LotCard, TextField, TopBar } from '../../components/ui';
+import { Icon, type IconName } from '../../components/icons/Icon';
+import { AppButton, Banner, ConfirmDialog, LotCard, SegmentTabs, TextField, TopBar, type SegmentItem } from '../../components/ui';
 import { formatDiscount, formatPrice, imageSource, plural, toMinor } from '../../data/format';
 import { cropLayout, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
-import type { LotsService, StaffLot } from '../../data/types';
+import type { MenuService } from '../../data/menu';
+import type { LotsService, StaffLot, SurpriseQuote } from '../../data/types';
+import { surprisePrefill } from '../lots/surprisePrefill';
 import { radius, size, space, useTheme } from '../../theme';
 
 const BUNDLE_PHOTOS = [require('../../../assets/photos/croissant_b.jpg'), require('../../../assets/photos/coffee.jpg')];
@@ -41,6 +43,8 @@ function PhotoCrop({ photo, box, size }: { photo: string | number; box: PhotoBox
 }
 
 // Текст помилки збереження — чекає погодження Марії (2026-12-11).
+type ResultsTab = 'dishes' | 'bundle' | 'surprise';
+
 const SAVE_ERROR = 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.';
 
 /** Позиція з низькою впевненістю: стан «Не впевнені · N %», фрагмент фото, поля назви й кількості, «Додати до чернеток» / «Це не те». */
@@ -93,15 +97,32 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   );
 }
 
-function BundleCard({ bundle, busy, onAdd, onDismiss }: { bundle: BundleSuggestion; busy: boolean; onAdd: () => void; onDismiss: () => void }) {
+/**
+ * Пропозиція на кольоровій картці (макети 33b, 33c): біла мітка, хрестик, фото з нахлестом, назва,
+ * склад, ціна зі «старою» ціною й знижкою, одна широка дія. Однаково для набору й сюрпризу.
+ */
+function SuggestionCard({ label, icon, title, subtitle, photos, price, compare, action, busy, onAction, onDismiss }: {
+  label: string;
+  icon: IconName;
+  title: string;
+  subtitle: string;
+  photos: readonly NonNullable<StaffLot['photo']>[];
+  price: number | null;
+  /** Стара ціна набору або орієнтовна вартість сюрпризу «~260 ₴». */
+  compare: { minor: number; approx?: boolean } | null;
+  action: string;
+  busy: boolean;
+  onAction: () => void;
+  onDismiss: () => void;
+}) {
   const t = useTheme();
   const c = t.colors;
   return (
     <View style={[styles.box, { backgroundColor: c.secondaryContainer, borderRadius: t.radius.card, paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, paddingTop: t.space.sm, gap: t.space.md }]}>
       <View style={[styles.row, styles.between]}>
         <View style={[styles.tag, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
-          <Icon name="bolt" color={c.primary} size={t.size.iconXs} />
-          <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>Пропонуємо набір</Text>
+          <Icon name={icon} color={c.primary} size={t.size.iconXs} />
+          <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>{label}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Не треба" onPress={onDismiss} style={styles.close}>
           <Icon name="close" color={c.onSecondaryContainer} size={t.size.iconSm} />
@@ -109,34 +130,42 @@ function BundleCard({ bundle, busy, onAdd, onDismiss }: { bundle: BundleSuggesti
       </View>
       <View style={[styles.row, { gap: t.space.md }]}>
         <View style={styles.stack} aria-hidden>
-          {BUNDLE_PHOTOS.map((src, i) => (
-            <Image key={i} source={src} style={[styles.stackPhoto, { left: i * 36, borderColor: c.iconPlate }]} />
+          {photos.slice(0, 2).map((src, i) => (
+            <Image key={i} source={imageSource(src)} style={[styles.stackPhoto, { left: i * 36, borderColor: c.iconPlate }]} />
           ))}
         </View>
         <View style={styles.flex}>
-          <Text style={[t.type.titleMedium, { color: c.onSecondaryContainer }]}>{bundle.name}</Text>
-          <Text style={[t.type.bodySmall, { color: c.onSecondaryContainer }]}>{bundle.items.map((i) => i.name).join(' і ')}</Text>
+          <Text style={[t.type.titleMedium, { color: c.onSecondaryContainer }]}>{title}</Text>
+          <Text style={[t.type.bodySmall, { color: c.onSecondaryContainer }]}>{subtitle}</Text>
         </View>
-        <View style={styles.price}>
-          <Text style={[t.type.titleLarge, { color: c.onSecondaryContainer }]}>{formatPrice(bundle.price_minor)}</Text>
-          <View style={[styles.row, { gap: t.size.tagGap }]}>
-            <Text style={[t.type.bodySmall, styles.strike, { color: c.onSecondaryContainer }]}>{formatPrice(bundle.regular_price_minor)}</Text>
-            <View style={[styles.pill, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
-              <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>{formatDiscount(bundle.price_minor, bundle.regular_price_minor)}</Text>
-            </View>
+        {price !== null ? (
+          <View style={styles.price}>
+            <Text style={[t.type.titleLarge, { color: c.onSecondaryContainer }]}>{formatPrice(price)}</Text>
+            {compare ? (
+              <View style={[styles.row, { gap: t.size.tagGap }]}>
+                <Text style={[t.type.bodySmall, styles.strike, { color: c.onSecondaryContainer }]}>{`${compare.approx ? '~' : ''}${formatPrice(compare.minor)}`}</Text>
+                <View style={[styles.pill, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
+                  <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>{formatDiscount(price, compare.minor)}</Text>
+                </View>
+              </View>
+            ) : null}
           </View>
-        </View>
+        ) : null}
       </View>
-      <AppButton size="medium" icon="add" label="Додати набір до чернеток" loading={busy} disabled={busy} onPress={onAdd} />
+      <AppButton size="medium" icon="add" label={action} loading={busy} disabled={busy} onPress={onAction} />
     </View>
   );
 }
 
 /** «Знайдено на фото»: чернетки з розпізнаних позицій, позиції для перевірки, пропозиція набору. */
-export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, onPublished, onClose }: {
+export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSaved, onPublished, onClose, onMakeSurprise }: {
   jobId: string;
   recognition: RecognitionService;
   lots: LotsService;
+  /** Для назви «Сюрприз · <категорія>» на картці пропозиції. */
+  menu?: MenuService;
+  /** «Зробити сюрпризом»: майстер із позначеними й запропонованими позиціями меню (PRD 4.13.5). */
+  onMakeSurprise?: (prefill: { checked: string[]; suggested: string[] }) => void;
   onOpenLot: (lotId: string) => void;
   onSaved: () => void;
   onPublished: (count: number) => void;
@@ -154,6 +183,10 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [surpriseDismissed, setSurpriseDismissed] = useState(false);
+  const [surpriseQuote, setSurpriseQuote] = useState<SurpriseQuote | null>(null);
+  const [surpriseCategory, setSurpriseCategory] = useState<string | null>(null);
+  const [chosenTab, setTab] = useState<ResultsTab>('dishes');
 
   const loadDraft = useCallback(async (lotId: string) => {
     const lot = await lots.get(lotId);
@@ -226,7 +259,37 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
     }
   };
 
+  // Сюрприз зі страв фото: чернетки окремих страв лишаються (PRD 4.14.2).
+  const prefill = surprisePrefill(items ?? []);
+  const prefillKey = prefill.checked.join(',');
+  useEffect(() => {
+    if (!onMakeSurprise || !prefillKey) return;
+    let alive = true;
+    const ids = prefillKey.split(',');
+    lots.quoteSurprise(ids).then((q) => alive && setSurpriseQuote(q), () => undefined);
+    if (menu) {
+      Promise.all([menu.list(), menu.categories()]).then(([list, categories]) => {
+        const first = list.find((m) => m.id === ids[0]);
+        if (alive) setSurpriseCategory(categories.find((cat) => cat.id === first?.category_id)?.name ?? null);
+      }, () => undefined);
+    }
+    return () => {
+      alive = false;
+    };
+  }, [lots, menu, onMakeSurprise, prefillKey]);
+  const showSurprise = Boolean(onMakeSurprise) && !surpriseDismissed && (items ?? []).some((i) => i.review_status !== 'rejected');
+  const dishes = prefill.checked.length;
+
   const n = accepted.length;
+
+  // Вкладки «Страви · Набір · Сюрприз» (рішення Марії 2026-12-22, макети 33a–33c): вкладка пропозиції є, лише коли є пропозиція.
+  const found = pending.length + n;
+  const tabs: SegmentItem<ResultsTab>[] = [
+    { value: 'dishes', label: found > 0 ? `Страви ${found}` : 'Страви' },
+    ...(bundle ? [{ value: 'bundle' as const, label: 'Набір' }] : []),
+    ...(showSurprise ? [{ value: 'surprise' as const, label: 'Сюрприз' }] : []),
+  ];
+  const tab = tabs.some((x) => x.value === chosenTab) ? chosenTab : 'dishes';
   const close = () => (pending.length > 0 ? setConfirmExit(true) : onClose());
 
   return (
@@ -247,24 +310,63 @@ export function ResultsScreen({ jobId, recognition, lots, onOpenLot, onSaved, on
       {items === null && !error ? (
         <View style={styles.center}><ActivityIndicator color={c.primary} /></View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }}>
+        <>
+          {tabs.length > 1 ? (
+            <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
+              <SegmentTabs items={tabs} value={tab} onChange={setTab} />
+            </View>
+          ) : null}
+          <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }}>
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           {loadFailed ? (
             <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={retryLoad} />
           ) : null}
-          {n > 0 ? <Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /> : null}
-          {bundleAdded ? <Banner kind="info" icon="bolt" text="Набір додано до чернеток" /> : null}
+          {tab === 'dishes' && n > 0 ? <Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /> : null}
+          {tab === 'dishes' && bundleAdded ? <Banner kind="info" icon="bolt" text="Набір додано до чернеток" /> : null}
           {/* Невпевнені позиції («Перевірте») — найпершими, вони чекають рішення касира (рішення Марії, 2026-12-10). */}
-          {pending.map((i) => (
+          {tab === 'dishes' && pending.map((i) => (
             <ReviewCard key={i.id} item={i} photo={recognition.photoOf(jobId)} onDecide={(d, fix) => decide(i, d, fix)} />
           ))}
-          {/* Пропозиція набору — під невпевненими, над готовими чернетками (рішення Марії, 2026-12-10). */}
-          {bundle ? <BundleCard bundle={bundle} busy={bundleBusy} onAdd={addBundle} onDismiss={() => setBundle(null)} /> : null}
-          {accepted.map((i) => {
+          {tab === 'bundle' && bundle ? (
+            <SuggestionCard
+              label="Пропонуємо набір"
+              icon="bolt"
+              title={bundle.name}
+              subtitle={bundle.items.map((i) => i.name).join(' і ')}
+              photos={BUNDLE_PHOTOS}
+              price={bundle.price_minor}
+              compare={{ minor: bundle.regular_price_minor }}
+              action="Додати набір до чернеток"
+              busy={bundleBusy}
+              onAction={() => void addBundle()}
+              onDismiss={() => setBundle(null)}
+            />
+          ) : null}
+          {tab === 'surprise' && onMakeSurprise ? (
+            <SuggestionCard
+              label="Можна зробити сюрпризом"
+              icon="shopping_bag"
+              title={surpriseCategory ? `Сюрприз · ${surpriseCategory}` : 'Сюрприз'}
+              subtitle={
+                dishes > 0 && surpriseQuote
+                  ? `${dishes} ${plural(dishes, ['страва', 'страви', 'страв'])} · на ~${formatPrice(surpriseQuote.estimated_value_minor)}`
+                  : 'Позначте страви з меню в майстрі'
+              }
+              photos={accepted.map((i) => drafts[i.lot_id as string]?.photo).filter((p): p is NonNullable<typeof p> => Boolean(p))}
+              price={dishes > 0 ? (surpriseQuote?.suggested_price_minor ?? null) : null}
+              compare={dishes > 0 && surpriseQuote ? { minor: surpriseQuote.estimated_value_minor, approx: true } : null}
+              action="Зробити сюрпризом"
+              busy={false}
+              onAction={() => onMakeSurprise(prefill)}
+              onDismiss={() => setSurpriseDismissed(true)}
+            />
+          ) : null}
+          {tab === 'dishes' && accepted.map((i) => {
             const lot = drafts[i.lot_id as string];
             return lot ? <LotCard key={i.id} lot={lot} onPress={() => onOpenLot(lot.id)} /> : null;
           })}
-        </ScrollView>
+          </ScrollView>
+        </>
       )}
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
         <AppButton variant="outlined" label="Зберегти" onPress={onSaved} style={styles.flex} />

@@ -323,7 +323,12 @@ export function createApiAnalyticsService(client: ApiClient): AnalyticsService {
       if (limit !== undefined) params.set('limit', String(limit));
       return client.get<SalesJournal>(`/v1/venue/analytics/sales?${params.toString()}`);
     },
-    shiftReport: (date) => client.get<ShiftReport>(`/v1/venue/analytics/shift-report${date ? `?${new URLSearchParams({ date }).toString()}` : ''}`),
+    // Фото сюрпризу — службова адреса з токеном (R10), фото позиції меню — як є.
+    shiftReport: async (date) => {
+      const report = await client.get<ShiftReport>(`/v1/venue/analytics/shift-report${date ? `?${new URLSearchParams({ date }).toString()}` : ''}`);
+      const items = await Promise.all(report.items.map(async (item) => ({ ...item, photo_url: typeof item.photo_url === 'string' ? await photoFromApi(client, item.photo_url) : item.photo_url })));
+      return { ...report, items };
+    },
     exportCsv: (from, to) => client.getText(`/v1/venue/analytics/export?${new URLSearchParams({ from, to }).toString()}`),
   };
 }
