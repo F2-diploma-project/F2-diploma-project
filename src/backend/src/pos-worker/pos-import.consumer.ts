@@ -6,11 +6,14 @@ import { Pool } from 'pg';
 import { describeError } from '../common/describe-error';
 import { WorkerEnv } from '../config/env';
 import { PG_POOL } from '../database/database.module';
-import { PosTokenRejectedError, PosUnavailableError } from '../pos/pos-provider.port';
+import { PosUnavailableError } from '../pos/pos-provider.port';
 import { POS_IMPORT_ATTEMPTS, POS_IMPORT_QUEUE_NAME, PosImportJobData, PosImportQueue } from '../pos/pos.queue';
 import { PosImportErrorCode, posRepository } from '../pos/pos.repository';
-import { POS_IMPORT_QUEUE } from '../pos/pos.tokens';
+import { POS_CLOCK, POS_IMPORT_QUEUE } from '../pos/pos.tokens';
+import type { PosClock } from '../pos/pos.tokens';
 import { ImportMenuUseCase } from './import-menu.use-case';
+import { ImportStockUseCase } from './import-stock.use-case';
+import { classifyPosFailure } from './pos-retry.policy';
 
 /** BullMQ consumer of the `pos-import` queue. It has its own Redis connection: a Worker needs maxRetriesPerRequest null. */
 @Injectable()
@@ -22,8 +25,10 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
   constructor(
     private readonly config: ConfigService<WorkerEnv, true>,
     @Inject(ImportMenuUseCase) private readonly importMenu: ImportMenuUseCase,
+    @Inject(ImportStockUseCase) private readonly importStock: ImportStockUseCase,
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(POS_IMPORT_QUEUE) private readonly queue: PosImportQueue,
+    @Inject(POS_CLOCK) private readonly clock: PosClock,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -51,14 +56,19 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
       return;
     }
     try {
-      await this.importMenu.run(runId);
+      const run = await posRepository.startRun(this.pool, runId);
+      if (!run) return; // already finished, or the venue's data is gone
+      if (run.kind === 'stock') await this.importStock.run(runId, run.venueId);
+      else await this.importMenu.run(runId, run.venueId);
     } catch (error) {
-      const code = errorCodeOf(error);
-      const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? POS_IMPORT_ATTEMPTS);
-      // Only the fixed code goes to BullMQ (stored in Redis); the cause stays in memory.
-      if (code !== 'token_rejected' && !lastAttempt) throw new Error(code, { cause: error });
-      await this.fail(runId, code);
-      throw new UnrecoverableError(code);
+      const decision = classifyPosFailure(error, {
+        attemptsMade: job.attemptsMade,
+        attempts: job.opts.attempts ?? POS_IMPORT_ATTEMPTS,
+      });
+      // Only a fixed code goes to BullMQ (stored in Redis); the cause stays in memory.
+      if (decision.retry) throw new Error(codeOf(error), { cause: error });
+      await this.fail(runId, decision.code);
+      throw new UnrecoverableError(decision.code);
     }
   }
 
@@ -67,7 +77,7 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
    * ordinary job, so retries and the journal work as for any other run. A failed enqueue is left to pos-maintenance.
    */
   private async startScheduled(venueId: string): Promise<void> {
-    const runId = await posRepository.insertScheduledRun(this.pool, venueId);
+    const runId = await posRepository.insertScheduledRun(this.pool, venueId, this.clock());
     if (runId === null) return; // not connected, the day already has a run, or another import is active
     try {
       await this.queue.enqueue({ runId, venueId });
@@ -90,8 +100,6 @@ export class PosImportConsumer implements OnApplicationBootstrap, OnApplicationS
   }
 }
 
-function errorCodeOf(error: unknown): PosImportErrorCode {
-  if (error instanceof PosTokenRejectedError) return 'token_rejected';
-  if (error instanceof PosUnavailableError) return 'pos_unavailable';
-  return 'internal_error';
+function codeOf(error: unknown): PosImportErrorCode {
+  return error instanceof PosUnavailableError ? 'pos_unavailable' : 'internal_error';
 }

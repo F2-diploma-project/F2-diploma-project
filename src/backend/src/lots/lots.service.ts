@@ -4,6 +4,7 @@ import { catalogRepository } from '../catalog/catalog.repository';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
+import { lotPrice } from './domain/lot-price';
 import { decodeFeedCursor, decodeVenueCursor, encodeFeedCursor, encodeVenueCursor } from './lot-cursor';
 import { CreateLotRequest, UpdateLotRequest, VENUE_PAGE_DEFAULT } from './lots.dto';
 import { FeedLotRecord, LotFields, LotRecord, LotStatus, lotsRepository } from './lots.repository';
@@ -29,6 +30,31 @@ export interface DraftLotInput {
   pickupTo: Date;
   allergens: string[];
   bundleItems: { name: string; quantity: number }[];
+}
+
+/** One menu item's leftover for the venue's day, as the POS stock import hands it over. */
+export interface PosLotInput {
+  menuItemId: string;
+  /** Venue local day, `YYYY-MM-DD`. */
+  importDate: string;
+  /** Whole pieces, at least 1. */
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  /** Active at once (publish immediately) or a draft. */
+  publish: boolean;
+}
+
+/**
+ * created: a new lot; updated: the lot of the day got the new quantity; skipped: the lot of the day has orders or is
+ * withdrawn / sold out, so it is left as it is; unchanged: same quantity, or the menu item is gone.
+ */
+export interface PosLotOutcome {
+  outcome: 'created' | 'updated' | 'skipped' | 'unchanged';
+  /** The cost floor lifted the price of the new lot. */
+  floorApplied: boolean;
+  /** The cost floor is above the menu price; the new lot is at the menu price. */
+  floorAboveMenu: boolean;
 }
 
 export const FEED_PAGE_DEFAULT = 100;
@@ -108,6 +134,49 @@ export class LotsService {
     const lotId = await lotsRepository.insert(client, { venueId, ...draft });
     await lotsRepository.insertStatusChange(client, lotId, null, 'draft', changedBy);
     return lotId;
+  }
+
+  /**
+   * The lot of a POS leftover inside the caller's transaction (FR-POS-07, FR-POS-10): one lot per menu item and venue
+   * day. A lot of the day without orders gets the new quantity; one with orders, withdrawn or sold out is left as it
+   * is; otherwise a new lot priced by «Не в збиток» from the item. Lock order: lot of the day, then menu item.
+   */
+  async upsertFromPos(client: PoolClient, venueId: string, input: PosLotInput): Promise<PosLotOutcome> {
+    const none = { floorApplied: false, floorAboveMenu: false };
+    const existing = await lotsRepository.findPosDayLot(client, venueId, input.menuItemId, input.importDate);
+    if (existing) {
+      if (!EDITABLE.includes(existing.status) || (await lotsRepository.hasOrders(client, existing.id))) {
+        return { outcome: 'skipped', ...none };
+      }
+      if (existing.quantity === input.quantity) return { outcome: 'unchanged', ...none };
+      await lotsRepository.setQuantity(client, existing.id, input.quantity);
+      return { outcome: 'updated', ...none };
+    }
+    const item = await catalogRepository.findItem(client, venueId, input.menuItemId, true);
+    if (!item) return { outcome: 'unchanged', ...none };
+    const pricing = await catalogRepository.venuePricing(client, venueId);
+    const price = lotPrice({
+      menuPriceMinor: item.basePriceMinor,
+      itemDiscountPercent: item.discountPercent,
+      venueDiscountPercent: pricing.venueDiscountPercent,
+      costPriceMinor: item.costPriceMinor,
+      minMarkupPercent: pricing.minMarkupPercent,
+    });
+    const status = input.publish ? 'active' : 'draft';
+    const lotId = await lotsRepository.insertFromPos(client, {
+      venueId,
+      menuItemId: item.id,
+      name: item.name,
+      basePriceMinor: price.priceMinor,
+      quantity: input.quantity,
+      pickupFrom: input.pickupFrom,
+      pickupTo: input.pickupTo,
+      allergens: item.allergens,
+      status,
+      importDate: input.importDate,
+    });
+    await lotsRepository.insertStatusChange(client, lotId, null, status, null);
+    return { outcome: 'created', floorApplied: price.floorApplied, floorAboveMenu: price.floorAboveMenu };
   }
 
   async get(userId: string, venueId: string, lotId: string): Promise<LotRecord> {

@@ -9,6 +9,15 @@ export interface PosMenu {
   skipped: number;
 }
 
+/** One stock leftover row: the POS stock key (goods: ingredient_id, dishes: product_id), amount and unit. */
+export interface PosLeftover {
+  stockId: string;
+  /** May be fractional or negative, as the POS reports it. */
+  left: number;
+  /** `p` pieces, `kg`, `l`. */
+  unit: string;
+}
+
 /**
  * A POS system as the integration sees it; Poster is the only one now, another (Syrve, PRD 4.10) gets its own adapter.
  * A rejected token raises PosTokenRejectedError; any other failure raises PosUnavailableError.
@@ -16,6 +25,8 @@ export interface PosMenu {
 export interface PosProvider {
   /** Reads the menu; also the check of a new token on connect. */
   fetchMenu(token: string): Promise<PosMenu>;
+  /** Reads the stock leftovers of all storages. */
+  fetchLeftovers(token: string): Promise<PosLeftover[]>;
 }
 
 /** The POS refused the token (Poster error 11). Never retried. */

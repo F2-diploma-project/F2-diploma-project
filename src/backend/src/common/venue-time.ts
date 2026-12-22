@@ -37,10 +37,16 @@ function offsetMs(instant: Date, timeZone: string): number {
   return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
 }
 
-/** The instant at which the wall clock in `timeZone` reads y-m-d hour:00. */
-export function wallClockToInstant(timeZone: string, year: number, month: number, day: number, hour: number): Date {
-  const naive = Date.UTC(year, month - 1, day, hour, 0, 0);
+/** The instant at which the wall clock in `timeZone` reads y-m-d hour:minute. */
+export function wallClockToInstant(timeZone: string, year: number, month: number, day: number, hour: number, minute = 0): Date {
+  const naive = Date.UTC(year, month - 1, day, hour, minute, 0);
   let guess = naive - offsetMs(new Date(naive), timeZone);
   guess = naive - offsetMs(new Date(guess), timeZone);
   return new Date(guess);
+}
+
+/** The venue's local calendar date of the instant, `YYYY-MM-DD`. */
+export function localDate(instant: Date, timeZone: string): string {
+  const { year, month, day } = localParts(instant, timeZone);
+  return `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }

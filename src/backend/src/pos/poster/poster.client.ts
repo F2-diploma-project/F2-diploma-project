@@ -1,4 +1,4 @@
-import type { PosMenu, PosMenuProduct, PosProvider } from '../pos-provider.port';
+import type { PosLeftover, PosMenu, PosMenuProduct, PosProvider } from '../pos-provider.port';
 import { PosTokenRejectedError, PosUnavailableError } from '../pos-provider.port';
 
 export const DEFAULT_POSTER_API_BASE_URL = 'https://joinposter.com/api';
@@ -67,6 +67,17 @@ export function toPosMenuProduct(raw: unknown): PosMenuProduct | null {
   };
 }
 
+/** One storage.getStorageLeftovers row → a leftover, or null when it is unusable (no id, not a number). */
+export function toPosLeftover(raw: unknown): PosLeftover | null {
+  if (!isObject(raw)) return null;
+  const stockId = idOf(raw.ingredient_id);
+  const text = typeof raw.ingredient_left === 'number' ? String(raw.ingredient_left) : raw.ingredient_left;
+  if (stockId === null || typeof text !== 'string' || !/^-?\d+(\.\d+)?$/.test(text.trim())) return null;
+  const left = Number(text);
+  if (!Number.isFinite(left)) return null;
+  return { stockId, left, unit: typeof raw.ingredient_unit === 'string' ? raw.ingredient_unit : '' };
+}
+
 /**
  * Poster web API client (https://dev.joinposter.com/docs/v3/web). The token travels only in the query string
  * (`GET <base>/<method>?token=...`), so the URL is never logged or put into an error.
@@ -83,6 +94,12 @@ export class PosterClient implements PosProvider {
     if (!Array.isArray(response)) throw new PosUnavailableError('bad_response');
     const products = response.map(toPosMenuProduct).filter((p): p is PosMenuProduct => p !== null);
     return { products, skipped: response.length - products.length };
+  }
+
+  async fetchLeftovers(token: string): Promise<PosLeftover[]> {
+    const response = await this.call('storage.getStorageLeftovers', token);
+    if (!Array.isArray(response)) throw new PosUnavailableError('bad_response');
+    return response.map(toPosLeftover).filter((l): l is PosLeftover => l !== null);
   }
 
   private async call(method: string, token: string): Promise<unknown> {

@@ -28,6 +28,14 @@ export interface MenuItemRecord {
   updatedAt: Date;
 }
 
+/** A POS item of the venue and the keys its stock leftovers use. */
+export interface PosStockKey {
+  menuItemId: string;
+  externalId: string;
+  /** Goods: Poster's ingredient_id; null for dishes, whose leftovers use the product id. */
+  externalStockId: string | null;
+}
+
 /** A menu item as the POS describes it (already filtered and in minor units). */
 export interface PosMenuItemInput {
   externalId: string;
@@ -260,6 +268,25 @@ export const catalogRepository = {
     const row = result.rows[0];
     if (!row) return 'unchanged';
     return row.inserted ? 'created' : 'updated';
+  },
+
+  /** POS items the POS no longer lists become manual ones (they keep their POS id). */
+  async releaseGonePosItems(db: Db, venueId: string, keptExternalIds: string[]): Promise<number> {
+    const result = await db.query(
+      `UPDATE menu_items SET source = 'manual', version = version + 1, updated_at = clock_timestamp()
+       WHERE venue_id = $1 AND source = 'pos' AND NOT (external_id = ANY($2::text[]))`,
+      [venueId, keptExternalIds],
+    );
+    return result.rowCount ?? 0;
+  },
+
+  /** The venue's POS items with their stock keys, for matching stock leftovers. */
+  async listPosStockKeys(db: Db, venueId: string): Promise<PosStockKey[]> {
+    const result = await db.query<{ id: string; external_id: string; external_stock_id: string | null }>(
+      `SELECT id, external_id, external_stock_id FROM menu_items WHERE venue_id = $1 AND source = 'pos' ORDER BY id`,
+      [venueId],
+    );
+    return result.rows.map((row) => ({ menuItemId: row.id, externalId: row.external_id, externalStockId: row.external_stock_id }));
   },
 
   /** POS items become manual ones; they keep their POS id, so reconnecting the same account matches them again. */

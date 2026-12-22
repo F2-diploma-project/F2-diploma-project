@@ -8,6 +8,19 @@ export const POS_IMPORT_ATTEMPTS = 4;
 export const POS_IMPORT_BACKOFF_MS = 2000;
 
 const CONNECTION_TIMEOUT_MS = 1000;
+
+/** BullMQ retry options of an import job: 4 attempts, exponential back-off (2, 4, 8 s by default). */
+export function posRetryJobOptions(backoffDelayMs = POS_IMPORT_BACKOFF_MS): {
+  attempts: number;
+  backoff: { type: 'exponential'; delay: number };
+} {
+  return { attempts: POS_IMPORT_ATTEMPTS, backoff: { type: 'exponential', delay: backoffDelayMs } };
+}
+
+export interface PosImportQueueOptions {
+  /** Base of the exponential back-off; tests shorten it. */
+  backoffDelayMs?: number;
+}
 /** Queue.add waits for the first connection without a limit, so enqueue gets its own. */
 const ENQUEUE_TIMEOUT_MS = 2000;
 
@@ -65,8 +78,10 @@ async function withinTimeout<T>(work: Promise<T>): Promise<T> {
 export class PosImportQueue {
   private readonly connection: Redis;
   private readonly queue: Queue<PosImportJobData>;
+  private readonly backoffDelayMs: number;
 
-  constructor(redisUrl: string) {
+  constructor(redisUrl: string, options: PosImportQueueOptions = {}) {
+    this.backoffDelayMs = options.backoffDelayMs ?? POS_IMPORT_BACKOFF_MS;
     this.connection = new Redis(redisUrl, {
       connectTimeout: CONNECTION_TIMEOUT_MS,
       enableOfflineQueue: false,
@@ -82,8 +97,7 @@ export class PosImportQueue {
       this.queue.add('import', data, {
         jobId: data.runId,
         removeOnComplete: true,
-        attempts: POS_IMPORT_ATTEMPTS,
-        backoff: { type: 'exponential', delay: POS_IMPORT_BACKOFF_MS },
+        ...posRetryJobOptions(this.backoffDelayMs),
       }),
     );
   }

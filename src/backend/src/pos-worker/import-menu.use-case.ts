@@ -23,9 +23,9 @@ export class ImportMenuUseCase {
     @Inject(POS_MENU_WRITER) private readonly menu: PosMenuWriter,
   ) {}
 
-  async run(runId: string): Promise<void> {
-    const run = await posRepository.startRun(this.pool, runId);
-    if (!run) return; // already finished, or the venue's data is gone
+  /** The run is already `running` (the consumer started it). */
+  async run(runId: string, venueId: string): Promise<void> {
+    const run = { venueId };
     const secret = await posRepository.findConnectionSecret(this.pool, run.venueId);
     if (!secret) {
       await posRepository.skipRun(this.pool, runId);

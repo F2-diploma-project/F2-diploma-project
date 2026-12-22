@@ -4,9 +4,11 @@ import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { CreateMenuItemRequest, UpdateMenuItemRequest } from './catalog.dto';
-import { CategoryRecord, catalogRepository, MenuItemFields, MenuItemRecord, PosMenuItemInput } from './catalog.repository';
+import { CategoryRecord, catalogRepository, MenuItemFields, MenuItemRecord, PosMenuItemInput, PosStockKey } from './catalog.repository';
 
 export type { PosMenuItemInput };
+
+export type { PosStockKey };
 
 export interface PosMenuUpsertResult {
   created: number;
@@ -124,7 +126,18 @@ export class CatalogService {
       if (outcome === 'created') result.created += 1;
       if (outcome === 'updated') result.updated += 1;
     }
+    // Items gone from the POS stay in the menu as manual ones (UC-2, TC-2.2).
+    await catalogRepository.releaseGonePosItems(
+      client,
+      venueId,
+      items.map((item) => item.externalId),
+    );
     return result;
+  }
+
+  /** The venue's POS items and their stock keys, inside the caller's transaction. */
+  async listPosStockKeys(client: PoolClient, venueId: string): Promise<PosStockKey[]> {
+    return catalogRepository.listPosStockKeys(client, venueId);
   }
 
   /** On a POS disconnect, inside the caller's transaction: POS items become manual ones (UC-3). */

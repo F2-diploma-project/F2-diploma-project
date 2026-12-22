@@ -70,6 +70,20 @@ export interface NewLot {
   bundleItems: BundleItem[];
 }
 
+export interface NewPosLot {
+  venueId: string;
+  menuItemId: string;
+  name: string;
+  basePriceMinor: number;
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  allergens: string[];
+  status: 'draft' | 'active';
+  /** Venue local day, `YYYY-MM-DD`. */
+  importDate: string;
+}
+
 export interface LotFields {
   name: string;
   description: string | null;
@@ -232,6 +246,50 @@ export const lotsRepository = {
       ]);
     }
     return row.id;
+  },
+
+  /** A lot from the POS stock import, with its day key (venue, menu item, venue local day). */
+  async insertFromPos(client: PoolClient, lot: NewPosLot): Promise<string> {
+    const result = await client.query<{ id: string }>(
+      `INSERT INTO lots (venue_id, menu_item_id, name, base_price_minor, quantity, pickup_from, pickup_to, allergens,
+                         status, published_at, pos_import_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::lot_status, CASE WHEN $9::lot_status = 'active' THEN clock_timestamp() END, $10::date)
+       RETURNING id`,
+      [
+        lot.venueId,
+        lot.menuItemId,
+        lot.name,
+        lot.basePriceMinor,
+        lot.quantity,
+        lot.pickupFrom,
+        lot.pickupTo,
+        lot.allergens,
+        lot.status,
+        lot.importDate,
+      ],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Lot was not inserted');
+    return row.id;
+  },
+
+  /** The POS lot of the menu item for the venue's day, locked until the end of the transaction. */
+  async findPosDayLot(
+    client: PoolClient,
+    venueId: string,
+    menuItemId: string,
+    importDate: string,
+  ): Promise<{ id: string; status: LotStatus; quantity: number } | null> {
+    const result = await client.query<{ id: string; status: LotStatus; quantity: number }>(
+      `SELECT id, status, quantity FROM lots
+       WHERE venue_id = $1 AND menu_item_id = $2 AND pos_import_date = $3::date FOR UPDATE`,
+      [venueId, menuItemId, importDate],
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async setQuantity(client: PoolClient, lotId: string, quantity: number): Promise<void> {
+    await client.query(`UPDATE lots SET quantity = $2, version = version + 1 WHERE id = $1`, [lotId, quantity]);
   },
 
   /** A lot of the venue; `forUpdate` locks the row until the end of the transaction. */

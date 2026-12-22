@@ -8,6 +8,29 @@ export type PosImportTrigger = 'connect' | 'schedule' | 'manual' | 'webhook';
 /** Error codes the import journal may hold: a fixed list, so no provider text reaches the database. */
 export type PosImportErrorCode = 'token_rejected' | 'pos_unavailable' | 'internal_error';
 
+/** Warnings of a succeeded run: the pickup window of the day had already passed, so no lots were made. */
+export type PosImportWarningCode = 'pickup_window_passed';
+
+export interface PosRunCounts {
+  created: number;
+  updated: number;
+  skipped: number;
+  floorApplied?: number;
+}
+
+/** Defaults of the pickup window (as in the migration). */
+const DEFAULT_PICKUP_FROM = '21:30';
+const DEFAULT_PICKUP_TO = '22:30';
+
+/** What a stock import reads from the connection and the venue. */
+export interface PosImportSettings {
+  /** Venue local time, `HH:MM`. */
+  pickupFrom: string;
+  pickupTo: string;
+  publishImmediately: boolean;
+  timezone: string;
+}
+
 /** A POS connection without its token. */
 export interface PosConnectionRecord {
   venueId: string;
@@ -284,16 +307,16 @@ export const posRepository = {
   },
 
   /**
-   * The run of the daily scheduler: one per venue local day (`schedule:<YYYY-MM-DD>`); null when the venue is not
+   * The run of the daily scheduler: one per venue local day of `now` (`schedule:<YYYY-MM-DD>`); null when the venue is not
    * connected, the day already has a run or another import is active.
    */
-  async insertScheduledRun(db: Db, venueId: string): Promise<string | null> {
+  async insertScheduledRun(db: Db, venueId: string, now: Date): Promise<string | null> {
     const result = await db.query<{ id: string }>(
       `INSERT INTO pos_import_runs (venue_id, kind, trigger, idempotency_key)
-       SELECT c.venue_id, 'stock', 'schedule', 'schedule:' || to_char((clock_timestamp() AT TIME ZONE v.timezone)::date, 'YYYY-MM-DD')
+       SELECT c.venue_id, 'stock', 'schedule', 'schedule:' || to_char(($2::timestamptz AT TIME ZONE v.timezone)::date, 'YYYY-MM-DD')
        FROM pos_connections c JOIN venues v ON v.id = c.venue_id WHERE c.venue_id = $1
        ON CONFLICT DO NOTHING RETURNING id`,
-      [venueId],
+      [venueId, now],
     );
     return result.rows[0]?.id ?? null;
   },
@@ -371,12 +394,48 @@ export const posRepository = {
     return row ? { venueId: row.venue_id, kind: row.kind } : null;
   },
 
-  async succeedRun(db: Db, runId: string, counts: { created: number; updated: number; skipped: number }): Promise<void> {
+  async succeedRun(db: Db, runId: string, counts: PosRunCounts, warningCode: PosImportWarningCode | null = null): Promise<void> {
     await db.query(
-      `UPDATE pos_import_runs SET status = 'succeeded', created = $2, updated = $3, skipped = $4, finished_at = clock_timestamp()
+      `UPDATE pos_import_runs SET status = 'succeeded', created = $2, updated = $3, skipped = $4, floor_applied = $5,
+                                  warning_code = $6, finished_at = clock_timestamp()
        WHERE id = $1`,
-      [runId, counts.created, counts.updated, counts.skipped],
+      [runId, counts.created, counts.updated, counts.skipped, counts.floorApplied ?? 0, warningCode],
     );
+  },
+
+  /**
+   * The connection settings a stock import needs, with the row share-locked until the end of the caller's
+   * transaction: a disconnect waits for the import to commit, and an import after a disconnect finds nothing
+   * and writes nothing.
+   */
+  async lockConnectionForImport(client: PoolClient, venueId: string): Promise<PosImportSettings | null> {
+    const result = await client.query<{
+      pickup_from: string | null;
+      pickup_to: string | null;
+      publish_immediately: boolean;
+      timezone: string;
+    }>(
+      `SELECT to_char(c.pickup_from, 'HH24:MI') AS pickup_from, to_char(c.pickup_to, 'HH24:MI') AS pickup_to,
+              c.publish_immediately, v.timezone
+       FROM pos_connections c JOIN venues v ON v.id = c.venue_id WHERE c.venue_id = $1 FOR SHARE OF c`,
+      [venueId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      pickupFrom: row.pickup_from ?? DEFAULT_PICKUP_FROM,
+      pickupTo: row.pickup_to ?? DEFAULT_PICKUP_TO,
+      publishImmediately: row.publish_immediately,
+      timezone: row.timezone,
+    };
+  },
+
+  /** Points the connection to the run whose warning the admin should see. */
+  async markConnectionWarning(db: Db, venueId: string, runId: string): Promise<void> {
+    await db.query(`UPDATE pos_connections SET last_warning_run_id = $2, updated_at = clock_timestamp() WHERE venue_id = $1`, [
+      venueId,
+      runId,
+    ]);
   },
 
   /** A run with nothing to do (the venue is no longer connected). */

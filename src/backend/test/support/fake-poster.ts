@@ -114,6 +114,12 @@ export interface FakePoster {
   leftovers: PosterLeftover[];
   /** Every request the fake received, in order. */
   requests: FakePosterRequest[];
+  /** The next N requests with a valid token get HTTP 503 (Poster unavailable); counts down to 0. */
+  failNext: number;
+  /** When set, failNext applies only to this Poster method (e.g. `storage.getStorageLeftovers`). */
+  failOnly: string | null;
+  /** storage.getStorageLeftovers waits this long before answering (to act while a stock run is in flight). */
+  leftoversDelayMs: number;
   reset: () => void;
   close: () => Promise<void>;
 }
@@ -130,11 +136,17 @@ export async function startFakePoster(port: number): Promise<FakePoster> {
     products: structuredClone(DEFAULT_PRODUCTS),
     leftovers: [],
     requests: [],
+    failNext: 0,
+    failOnly: null,
+    leftoversDelayMs: 0,
     reset: () => {
       fake.validTokens.clear();
       fake.products = structuredClone(DEFAULT_PRODUCTS);
       fake.leftovers = [];
       fake.requests = [];
+      fake.failNext = 0;
+      fake.failOnly = null;
+      fake.leftoversDelayMs = 0;
     },
     close: () => closeServer(server),
   };
@@ -153,11 +165,22 @@ export async function startFakePoster(port: number): Promise<FakePoster> {
       send(res, 200, TOKEN_REJECTED);
       return;
     }
+    if (fake.failNext > 0 && (fake.failOnly === null || fake.failOnly === method)) {
+      fake.failNext -= 1;
+      send(res, 503, { error: { code: 503, message: 'Service unavailable' } });
+      return;
+    }
     if (method === 'menu.getProducts') {
       send(res, 200, { response: fake.products });
       return;
     }
     if (method === 'storage.getStorageLeftovers') {
+      if (fake.leftoversDelayMs > 0) {
+        setTimeout(() => {
+          send(res, 200, { response: fake.leftovers });
+        }, fake.leftoversDelayMs);
+        return;
+      }
       send(res, 200, { response: fake.leftovers });
       return;
     }
