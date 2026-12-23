@@ -1,4 +1,5 @@
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { formatMoney } from '../../../data/format';
 import { createMockBackend } from '../../../data/mockStore';
 import { LotError, type LotsService } from '../../../data/types';
 import { ThemeProvider } from '../../../theme';
@@ -71,6 +72,32 @@ describe('Майстер «Новий сюрприз»', () => {
     await t.user.press(screen.getByRole('button', { name: 'Далі' }));
     await waitFor(() => expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('100,00'));
     expect(screen.getByText('Вартість мінус знижка закладу 30 %')).toBeOnTheScreen();
+  });
+
+  it('2/2: адміністратор бачить «Нижче собівартості» з порогом, коли ціна нижча за поріг пакунка (PRD 4.12)', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const lots = { ...backend.lots, quoteSurprise: async (ids: string[]) => ({ ...(await backend.lots.quoteSurprise(ids)), price_floor_minor: 9000 }) };
+    const user = userEvent.setup();
+    await render(<ThemeProvider><SurpriseWizardScreen lots={lots} menu={backend.menu} admin onClose={jest.fn()} onSaved={jest.fn()} /></ThemeProvider>);
+    await fillStepOne(user);
+    await user.press(screen.getByRole('button', { name: 'Далі' }));
+    await waitFor(() => expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('71,00'));
+    expect(screen.getByText(`Нижче собівартості (${formatMoney(9000)}).`)).toBeOnTheScreen();
+    await user.clear(screen.getByLabelText('Ціна пакунка'));
+    await user.type(screen.getByLabelText('Ціна пакунка'), '95');
+    expect(screen.queryByText(`Нижче собівартості (${formatMoney(9000)}).`)).toBeNull();
+    expect(screen.getByText('Вартість мінус знижка закладу 50 %')).toBeOnTheScreen();
+  });
+
+  it('2/2: касир бачить «Нижче собівартості» без суми лише за збереженою ціною (PRD 4.12)', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const lot = await backend.lots.createSurprise({ surprise_hint: 'Випічка', menu_item_ids: ['menu-croissant', 'menu-bread'], base_price_minor: 6000, quantity: 3, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z' });
+    const lots = { ...backend.lots, get: async (id: string) => ({ ...(await backend.lots.get(id)), below_cost: true }) };
+    const user = userEvent.setup();
+    await render(<ThemeProvider><SurpriseWizardScreen lots={lots} menu={backend.menu} lotId={lot.id} onClose={jest.fn()} onSaved={jest.fn()} /></ThemeProvider>);
+    await waitFor(() => expect(screen.getByLabelText('Категорія')).toHaveDisplayValue('Випічка'));
+    await user.press(screen.getByRole('button', { name: 'Далі' }));
+    expect(screen.getByText('Нижче собівартості.')).toBeOnTheScreen();
   });
 
   it('ціна не менша за вартість — помилка під полем, нічого не збережено (TC-2.8, TC-2.11)', async () => {

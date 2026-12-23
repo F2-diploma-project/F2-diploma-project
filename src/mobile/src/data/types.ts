@@ -86,6 +86,8 @@ export interface SurpriseQuote {
   discount_percent: number;
   allergens: AllergenCode[];
   menu_items_without_allergens: string[];
+  /** Лише адміністратор: поріг «Не в збиток» пакунка — сума порогів позицій (рішення Марії 2026-12-23); `null` — собівартість невідома. */
+  price_floor_minor?: number | null;
 }
 
 /** Новий сюрприз (`CreateSurpriseRequest`): не передані вартість і ціна — підказка системи. */

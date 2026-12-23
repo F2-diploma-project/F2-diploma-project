@@ -10,7 +10,7 @@ const valid: SurpriseFields = { hint: 'Випічка', menuItemIds: ['m1', 'm2'
 describe('surpriseForm', () => {
   it('M1 + M2: «Може містити» глютен, молоко, яйця; вартість 100 ₴, ціна 50 ₴ (TC-1.1, TC-2.2)', () => {
     const quote = surpriseQuote([M1, M2], 50);
-    expect(quote).toEqual({ estimated_value_minor: 10000, suggested_price_minor: 5000, discount_percent: 50, allergens: ['gluten', 'milk', 'eggs'], menu_items_without_allergens: [] });
+    expect(quote).toEqual({ estimated_value_minor: 10000, suggested_price_minor: 5000, discount_percent: 50, allergens: ['gluten', 'milk', 'eggs'], menu_items_without_allergens: [], price_floor_minor: null });
     expect(mayContain(quote.allergens)).toEqual(['Глютен', 'Молоко', 'Яйця']);
   });
 

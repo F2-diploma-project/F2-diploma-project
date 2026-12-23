@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, Banner, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
-import { formatPrice, formatTime } from '../../data/format';
+import { formatMoney, formatPrice, formatTime, toMinor } from '../../data/format';
 import type { MenuItem, MenuService } from '../../data/menu';
 import { LotError, type LotsService, type PhotoFile, type StaffLot, type SurpriseQuote } from '../../data/types';
 import { useTheme } from '../../theme';
@@ -34,9 +34,22 @@ export interface SurpriseWizardProps {
   suggestedMenuItemIds?: string[];
   /** Зміна наявного сюрпризу (чернетки чи опублікованого); тип лота змінити не можна (PRD 4.13.4). */
   lotId?: string;
+  /** Адміністратор бачить поріг «Не в збиток» і суму наживо; касир — лише текст за збереженою ціною (PRD 4.12). */
+  admin?: boolean;
   onClose: () => void;
   /** Лот збережено як чернетку чи опубліковано. */
   onSaved: (lot: StaffLot, published: boolean) => void;
+}
+
+/**
+ * Підказка «Нижче собівартості» (PRD 4.12, як у чернетки лота) — лише підказка, збереження не блокує. Адміністратор
+ * бачить поріг пакунка й суму наживо, касир — лише текст за збереженою ціною (`below_cost`), без собівартості.
+ */
+function belowCostHint(floor: number | null, savedBelowCost: boolean, priceMinor: number | null, admin: boolean): string | null {
+  if (admin) {
+    return floor !== null && priceMinor !== null && priceMinor > 0 && priceMinor < floor ? `Нижче собівартості (${formatMoney(floor)}).` : null;
+  }
+  return savedBelowCost ? 'Нижче собівартості.' : null;
 }
 
 /**
@@ -44,7 +57,7 @@ export interface SurpriseWizardProps {
  * категорія, опис, позиції меню з галочками й «Може містити»; 2/2 «Ціна і видача» — вартість і ціна з підказками
  * системи, кількість, час видачі й підсумок. Назву «Сюрприз · <категорія>» складає сервер.
  */
-export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], suggestedMenuItemIds = [], lotId, onClose, onSaved }: SurpriseWizardProps) {
+export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], suggestedMenuItemIds = [], lotId, admin = false, onClose, onSaved }: SurpriseWizardProps) {
   const t = useTheme();
   const c = t.colors;
   const [step, setStep] = useState<1 | 2>(1);
@@ -131,6 +144,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
   const suggestedValue = quote ? toField(quote.estimated_value_minor) : '';
   const suggestedPrice = quote?.suggested_price_minor ? toField(quote.suggested_price_minor) : '';
   const fields = { hint, menuItemIds: selected, value: value ?? suggestedValue, price: price ?? suggestedPrice, quantity };
+  const priceHint = belowCostHint(quote?.price_floor_minor ?? null, original?.below_cost === true, toMinor(fields.price), admin);
   const check = validateSurprise(fields);
   const errors: SurpriseFieldErrors = check.ok ? {} : check.errors;
   const range = parseRange(pickup);
@@ -289,7 +303,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                   onChangeText={setPrice}
                   keyboardType="decimal-pad"
                   error={touched[2] ? errors.price : null}
-                  hint={`Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %`}
+                  hint={priceHint ?? `Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %`}
                 />
                 <View style={[styles.row, { gap: t.space.md, alignItems: 'flex-start' }]}>
                   <TextField label="Кількість пакунків" background="screen" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
