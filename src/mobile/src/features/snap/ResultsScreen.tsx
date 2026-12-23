@@ -118,7 +118,7 @@ function SuggestionCard({ label, icon, title, subtitle, photos, price, compare, 
   const t = useTheme();
   const c = t.colors;
   return (
-    <View style={[styles.box, { backgroundColor: c.secondaryContainer, borderRadius: t.radius.card, paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, paddingTop: t.space.sm, gap: t.space.md }]}>
+    <View style={[styles.box, { backgroundColor: c.secondaryContainer, borderRadius: t.radius.card, paddingHorizontal: t.space.md, paddingBottom: t.space.md, paddingTop: t.space.sm, gap: t.space.md }]}>
       <View style={[styles.row, styles.between]}>
         <View style={[styles.tag, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
           <Icon name={icon} color={c.primary} size={t.size.iconXs} />
