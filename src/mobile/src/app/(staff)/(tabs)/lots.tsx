@@ -13,6 +13,8 @@ export default function CashierLots() {
       publishedCount={count ? Number(count) : undefined}
       initialTab={tab}
       onOpenLot={(id) => router.push(`/lot/${id}`)}
+      onOpenSurprise={(id) => router.push(`/surprise/${id}`)}
+      onNewSurprise={() => router.push('/surprise/new')}
     />
   );
 }

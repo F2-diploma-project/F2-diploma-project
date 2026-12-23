@@ -13,6 +13,8 @@ export interface LotSeed {
   pickupFrom: Date;
   pickupTo: Date;
   menuItemId?: string;
+  /** A surprise lot (PRD 4): its category hint, estimated value and, optionally, its pack photo key. */
+  surprise?: { hint: string; valueMinor: number; photoKey?: string };
 }
 
 /** A menu item (with its own category) whose photo lots made from it show. */
@@ -36,6 +38,12 @@ export async function insertLot(pool: Pool, seed: LotSeed): Promise<string> {
   );
   const row = result.rows[0];
   if (!row) throw new Error('Lot was not created');
+  if (seed.surprise) {
+    await pool.query(
+      'UPDATE lots SET is_surprise = true, surprise_hint = $2, estimated_value_minor = $3, photo_key = $4 WHERE id = $1',
+      [row.id, seed.surprise.hint, seed.surprise.valueMinor, seed.surprise.photoKey ?? null],
+    );
+  }
   return row.id;
 }
 

@@ -6,9 +6,10 @@ import { Pool } from 'pg';
 import { describeError } from '../common/describe-error';
 import { WorkerEnv } from '../config/env';
 import { PG_POOL } from '../database/database.module';
-import type { ImageStoragePort } from '../recognition/image-storage.port';
+import type { ImageStoragePort } from '../storage/image-storage.port';
 import { RecognitionQueue } from '../recognition/recognition.queue';
-import { IMAGE_STORAGE, RECOGNITION_QUEUE } from '../recognition/recognition.tokens';
+import { RECOGNITION_QUEUE } from '../recognition/recognition.tokens';
+import { IMAGE_STORAGE } from '../storage/storage.tokens';
 import { maintenanceRepository } from './maintenance.repository';
 import { RECOGNITION_ATTEMPTS } from './retry.policy';
 

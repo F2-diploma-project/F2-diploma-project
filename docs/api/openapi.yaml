@@ -887,13 +887,15 @@ paths:
       summary: Створення лота вручну
       description: |
         Роль: `admin` або `cashier`. Лот створюється зі статусом `draft`. Операція доступна й за недоступності
-        Vision API.
+        Vision API. Тіло з `is_surprise: true` створює лот-сюрприз (`CreateSurpriseRequest`, PRD 4).
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateLotRequest'
+              oneOf:
+                - $ref: '#/components/schemas/CreateLotRequest'
+                - $ref: '#/components/schemas/CreateSurpriseRequest'
       responses:
         '201':
           description: Чернетку лота створено.
@@ -901,6 +903,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VenueLot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/venue/lots/surprise-quote:
+    post:
+      tags: [Venue lots]
+      operationId: quoteSurpriseLot
+      summary: Підказка вартості й ціни лота-сюрпризу
+      description: |
+        Роль: `admin` або `cashier`. Нічого не записує. Вартість — сума цін позицій меню (по одній кожної),
+        пропонована ціна — вартість мінус знижка закладу з «Ціни лотів», округлено вниз до гривні, але не нижче
+        порога «Не в збиток» пакунка (округлено вгору до гривні); `null`, якщо так виходить менше 1 ₴ або не менше
+        за вартість. Алергени — «може містити»
+        (обʼєднання алергенів позицій). Позиція меню іншого закладу — `404` (PRD 4.4, 4.13.1).
+      x-required-roles: [admin, cashier]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SurpriseQuoteRequest'
+      responses:
+        '200':
+          description: Підказка системи.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SurpriseQuote'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -948,7 +988,11 @@ paths:
       description: |
         Роль: `admin` або `cashier`. Дозволено для статусів `draft` і `active`. Оновлення виконується за умови
         збігу `version` із поточною версією лота (оптимістичне блокування); при кожному оновленні версія
-        збільшується на одиницю.
+        збільшується на одиницю. Лот-сюрприз (PRD 4.13.4, 4.13.7): тип лота не змінюється (`is_surprise`,
+        `is_bundle` — `400`); `name` і `allergens` формує сервер (`400`); кількість — від 1; алергени щоразу
+        беруться заново з поточних позицій, а не введені вручну вартість і ціна пропонуються заново. Поля
+        сюрпризу (`UpdateSurpriseRequest`) у зміні звичайного лота — `400`; сюрприз без позицій (їх видалили з
+        меню) змінюється лише з новими `menu_item_ids`, інакше `400`, і так само не публікується.
       parameters:
         - $ref: '#/components/parameters/LotId'
       requestBody:
@@ -956,7 +1000,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateLotRequest'
+              oneOf:
+                - $ref: '#/components/schemas/UpdateLotRequest'
+                - $ref: '#/components/schemas/UpdateSurpriseRequest'
       responses:
         '200':
           description: Лот оновлено.
@@ -992,6 +1038,136 @@ paths:
                   value:
                     code: INVALID_STATE_TRANSITION
                     message: Lot in status sold_out cannot be modified.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/venue/lots/{lotId}/photo:
+    put:
+      tags: [Venue lots]
+      operationId: setVenueLotPhoto
+      summary: Фото пакунка лота-сюрпризу
+      description: |
+        Роль: `admin` або `cashier`. Лише для лота-сюрпризу в статусі `draft` чи `active` (PRD 4.4, 4.14.4).
+        JPEG, PNG або WebP до 5 МБ; тип визначається за вмістом файлу, а не за заголовком чи імʼям. Зберігається
+        лише очищена копія: не більше 1024 px, JPEG, без EXIF. Фото можна лише замінити: попереднє видаляється,
+        маршруту видалення немає. Змінює `updated_at` лота (B2C-модуль бачить зміну), версію — ні.
+      x-required-roles: [admin, cashier]
+      parameters:
+        - $ref: '#/components/parameters/LotId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Лот з новим `photo_url`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VenueLot'
+        '400':
+          description: Файл не є фото JPEG, PNG чи WebP (`INVALID_IMAGE`) або некоректний id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStateTransition'
+        '413':
+          description: Фото більше за 5 МБ (`IMAGE_TOO_LARGE`, `details.max_bytes` = 5242880).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Сховище фото тимчасово недоступне.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags: [Venue lots]
+      operationId: getVenueLotPhoto
+      summary: Файл фото пакунка
+      description: 'Роль: `admin` або `cashier`, лише свій заклад. Застосунок завантажує фото за `photo_url` з токеном доступу; `v` має збігатися з поточним файлом, стара адреса — `404`.'
+      x-required-roles: [admin, cashier]
+      parameters:
+        - $ref: '#/components/parameters/LotId'
+        - name: v
+          in: query
+          required: true
+          description: Ідентифікатор файлу з `photo_url`.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Фото (JPEG).
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/media/lots/{lotId}/{file}:
+    get:
+      tags: [Venue lots]
+      operationId: getPublicLotPhoto
+      summary: Публічне фото пакунка лота-сюрпризу
+      description: |
+        Без автентифікації: адресу дає `Lot.photo_url` стрічки й деталі B2C-модуля. Віддається лише поточне фото
+        лота-сюрпризу, видимого через `GET /v1/lots/{lotId}`; чернетка, старий файл, чужий шлях — `404`.
+        Обмеження частоти — 120 запитів на хвилину з одного клієнта.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LotId'
+        - name: file
+          in: path
+          required: true
+          description: '`{fileId}.jpg`, де `fileId` — UUID файлу.'
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Фото (JPEG); заголовки `X-Content-Type-Options: nosniff`, `Cache-Control: public, immutable`.'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1857,7 +2033,7 @@ paths:
       description: |
         Роль: `admin`. Таблиця CSV за період `from`–`to` (дні закладу, обидва включно, не довше 31 доби), яку
         Excel з українськими налаштуваннями відкриває без майстра імпорту: UTF-8 з BOM, роздільник `;`, суми з
-        десятковою комою, рядки CRLF. Колонки: Дата; Час; Тип; Позиція; Кількість; Ціна, ₴; Сума, ₴; Видано.
+        десятковою комою, рядки CRLF. Колонки: Дата; Час; Тип; Позиція; Кількість; Ціна, ₴; Сума, ₴; Видано; Сюрприз (так/ні — лот-сюрприз, PRD 4.14.5; колонка є завжди).
         Рядки «Продаж» — кожне замовлення за часом покупки; «Списання» — непроданий залишок лота за днем кінця
         вікна видачі (правила звіту за зміну), за ціною лота. Клітинки, що починаються з `=`, `+`, `-`, `@`,
         отримують префікс `'` (захист від формул). Рішення Марії 2026-12-15 і 2026-12-20.
@@ -3361,7 +3537,7 @@ components:
           type: string
         photo_url:
           type: [string, 'null']
-          format: uri
+          description: Службова адреса фото пакунка лота-сюрпризу (з токеном персоналу, як `VenueLot.photo_url`); `null`, якщо фото немає.
         quantity:
           type: integer
           minimum: 1
@@ -4005,6 +4181,13 @@ components:
         - allergens
         - is_bundle
         - bundle_items
+        - is_surprise
+        - estimated_value_minor
+        - surprise_hint
+        - menu_item_ids
+        - estimated_value_manual
+        - price_manual
+        - photo_url
         - status
         - source
         - below_cost
@@ -4048,6 +4231,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BundleItem'
+        is_surprise:
+          type: boolean
+          description: Лот-сюрприз (PRD 4); тип лота після створення не змінюється.
+        estimated_value_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: Орієнтовна вартість вмісту сюрпризу в копійках; `null` — не сюрприз.
+        surprise_hint:
+          type: [string, 'null']
+          maxLength: 100
+          description: Категорія-підказка сюрпризу; назва лота — «Сюрприз · <підказка>».
+        menu_item_ids:
+          type: array
+          description: Позиції меню, що можуть потрапити в сюрприз (лише для персоналу); порожній — не сюрприз.
+          items:
+            type: string
+            format: uuid
+        estimated_value_manual:
+          type: boolean
+          description: Вартість введено вручну (інакше — підказка системи, перераховується під час змін).
+        price_manual:
+          type: boolean
+          description: Ціну введено вручну (інакше — підказка системи).
+        photo_url:
+          type: [string, 'null']
+          description: Службова адреса фото пакунка (з токеном персоналу); `null` — фото немає (звичайні лоти завжди).
         status:
           $ref: '#/components/schemas/VenueLotStatus'
         source:
@@ -4060,7 +4269,7 @@ components:
         price_floor_minor:
           type: [integer, 'null']
           minimum: 0
-          description: Лише для `admin`. Поріг «Не в збиток» у копійках; `null` — немає позиції меню чи собівартості.
+          description: Лише для `admin`. Поріг «Не в збиток» у копійках; для сюрпризу — сума порогів його позицій; `null` — немає позиції меню чи собівартості.
         version:
           type: integer
           minimum: 1
@@ -4091,6 +4300,10 @@ components:
       required: [name, base_price_minor, quantity, pickup_from, pickup_to]
       additionalProperties: false
       properties:
+        is_surprise:
+          type: boolean
+          enum: [false]
+          description: 'Необовʼязково; `true` — тіло лота-сюрпризу (`CreateSurpriseRequest`).'
         menu_item_id:
           type: [string, 'null']
           format: uuid
@@ -4133,6 +4346,143 @@ components:
         pickup_from: '2026-11-10T19:00:00+02:00'
         pickup_to: '2026-11-10T21:00:00+02:00'
         allergens: [gluten, milk, eggs]
+
+    CreateSurpriseRequest:
+      type: object
+      description: |
+        Лот-сюрприз (PRD 4): назву («Сюрприз · <підказка>») і алергени («може містити» — обʼєднання алергенів
+        позицій) формує сервер, тож `name`, `allergens`, `menu_item_id`, `bundle_items` не приймаються (`400`).
+        Не передані `estimated_value_minor` / `base_price_minor` — підказка системи: сума цін позицій меню
+        і вона мінус знижка закладу з «Ціни лотів», округлено вниз до гривні, не нижче порога «Не в збиток»
+        пакунка. Ціна — від 100 і менша за вартість; ручна ціна нижче порога дозволена й позначена `below_cost`.
+        Позиція меню чужого закладу — `404`.
+      required: [is_surprise, surprise_hint, menu_item_ids, quantity, pickup_from, pickup_to]
+      additionalProperties: false
+      properties:
+        is_surprise:
+          type: boolean
+          enum: [true]
+        surprise_hint:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: [string, 'null']
+          maxLength: 1000
+        menu_item_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        estimated_value_minor:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+        base_price_minor:
+          type: integer
+          minimum: 100
+          maximum: 10000000
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        pickup_from:
+          type: string
+          format: date-time
+        pickup_to:
+          type: string
+          format: date-time
+
+    SurpriseQuoteRequest:
+      type: object
+      required: [menu_item_ids]
+      additionalProperties: false
+      properties:
+        menu_item_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+
+    SurpriseQuote:
+      type: object
+      required: [estimated_value_minor, suggested_price_minor, discount_percent, allergens, menu_items_without_allergens]
+      additionalProperties: false
+      properties:
+        estimated_value_minor:
+          type: integer
+          minimum: 1
+        suggested_price_minor:
+          type: [integer, 'null']
+          minimum: 100
+        discount_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        menu_items_without_allergens:
+          type: array
+          description: Позиції без вказаних алергенів — застосунок попереджає, що покупець побачить лише відомі (PRD 4.13.1).
+          items:
+            type: string
+            format: uuid
+        price_floor_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Лише для `admin`. Поріг «Не в збиток» пакунка в копійках — сума порогів позицій із відомою собівартістю (рішення Марії 2026-12-23); `null` — собівартість невідома в жодної позиції. Пропозиція ціни не нижча за поріг.
+
+    UpdateSurpriseRequest:
+      type: object
+      description: Зміна лота-сюрпризу; потрібне хоча б одне поле, крім `version`.
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        description:
+          type: [string, 'null']
+          maxLength: 1000
+        base_price_minor:
+          type: integer
+          minimum: 100
+          maximum: 10000000
+          description: Ціна, введена вручну (`price_manual` стає `true`); менша за вартість.
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        pickup_from:
+          type: string
+          format: date-time
+        pickup_to:
+          type: string
+          format: date-time
+        menu_item_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        estimated_value_minor:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+          description: Вартість, введена вручну (`estimated_value_manual` стає `true`).
+        surprise_hint:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Нова підказка; назва стає «Сюрприз · <підказка>».
 
     UpdateLotRequest:
       type: object
@@ -4212,7 +4562,7 @@ components:
 
     OrderPreview:
       type: object
-      required: [order_id, confirmation_code, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, status]
+      required: [order_id, confirmation_code, lot_name, photo_url, is_surprise, surprise_hint, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, status]
       properties:
         order_id:
           type: string
@@ -4223,8 +4573,13 @@ components:
           type: string
         photo_url:
           type: [string, 'null']
-          format: uri
-          description: Фото лота (як у `Lot.photo_url` фіду B2C-модуля); `null`, якщо фото немає.
+          description: Службова адреса фото пакунка лота-сюрпризу (з токеном персоналу, як `VenueLot.photo_url`); `null`, якщо фото немає.
+        is_surprise:
+          type: boolean
+          description: Лот-сюрприз — касир бачить «Сюрприз» і категорію, без складу пакунка (PRD 4.13.2).
+        surprise_hint:
+          type: [string, 'null']
+          maxLength: 100
         quantity:
           type: integer
           minimum: 1
@@ -4494,7 +4849,7 @@ components:
 
     ShiftReportItem:
       type: object
-      required: [lot_id, lot_name, photo_url, pickup_from, pickup_to, pickup_ended, withdrawn, offered, sold, redeemed, not_picked_up, unsold, on_sale, sold_minor, unsold_minor]
+      required: [lot_id, lot_name, photo_url, pickup_from, pickup_to, pickup_ended, withdrawn, is_surprise, offered, sold, redeemed, not_picked_up, unsold, on_sale, sold_minor, unsold_minor]
       properties:
         lot_id:
           type: string
@@ -4503,7 +4858,7 @@ components:
           type: string
         photo_url:
           type: [string, 'null']
-          description: Фото позиції меню, з якої зроблено лот; `null` — фото немає.
+          description: Фото позиції меню, з якої зроблено лот; для лота-сюрпризу — службова адреса фото пакунка (з токеном); `null` — фото немає.
         pickup_from:
           type: string
           format: date-time
@@ -4514,6 +4869,9 @@ components:
           type: boolean
         withdrawn:
           type: boolean
+        is_surprise:
+          type: boolean
+          description: Лот-сюрприз — застосунок показує на позиції мітку «Сюрприз» (PRD 4.15.2); окремого підсумку сюрпризів немає.
         offered:
           type: integer
           minimum: 0
@@ -4656,13 +5014,39 @@ components:
           description: Кінець часу видачі.
         allergens:
           type: array
-          description: Алергени для маркування (порожній масив — алергенів не виявлено).
+          description: |
+            Алергени для маркування (порожній масив — алергенів не виявлено).
+            [ДО УЗГОДЖЕННЯ з B2C-модулем] Для лота-сюрпризу — «може містити»; порожній масив для сюрпризу
+            не означає «алергенів немає».
           items:
             type: string
         photo_url:
           type: [string, 'null']
           format: uri
-          description: Публічне посилання на фото лота.
+          description: |
+            Публічне посилання на фото лота. Для лота-сюрпризу — фото пакунка на хості цього API
+            (`/v1/media/lots/{lotId}/{fileId}.jpg`, без токена, кешується назавжди: нове фото — нова адреса);
+            `null`, якщо фото немає.
+        is_surprise:
+          type: boolean
+          description: |
+            [ДО УЗГОДЖЕННЯ з B2C-модулем] Лот-сюрприз (рішення Марії, 2026-12-22): пакунок залишків закладу
+            за фіксованою ціною, точний склад покупцю не показується. Для сюрпризу `is_bundle` = false,
+            `category` = null, `allergens` означає «може містити».
+          x-agreement-status: pending
+        estimated_value_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: |
+            [ДО УЗГОДЖЕННЯ з B2C-модулем] Орієнтовна вартість вмісту сюрпризу в копійках («на ~200 ₴»);
+            завжди більша за `base_price_minor`. `null` — для звичайних лотів і бандлів.
+          x-agreement-status: pending
+        surprise_hint:
+          type: [string, 'null']
+          maxLength: 100
+          description: |
+            [ДО УЗГОДЖЕННЯ з B2C-модулем] Категорія-підказка сюрпризу («Випічка»). `null` — не сюрприз.
+          x-agreement-status: pending
         is_bundle:
           type: boolean
         bundle_items:

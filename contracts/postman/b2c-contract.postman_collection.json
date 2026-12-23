@@ -916,13 +916,16 @@
                 "exec": [
                   "pm.test('код відповіді 200', () => pm.response.to.have.status(200));",
                   "pm.test('відповідає схемі Lot з контракту', () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schemaLot'))));",
-                  "pm.test('немає службових полів version, menu_item_id, published_at', () => {",
-                  "  for (const field of ['version', 'menu_item_id', 'published_at']) {",
+                  "pm.test('немає службових полів version, menu_item_id, menu_item_ids, published_at', () => {",
+                  "  for (const field of ['version', 'menu_item_id', 'menu_item_ids', 'published_at']) {",
                   "    pm.expect(pm.response.text()).to.not.include('\"' + field + '\"');",
                   "  }",
                   "});",
                   "pm.test(\"status = active, quantity = 5\", () => {",
                   "  pm.expect(pm.response.json()).to.include({\"status\":\"active\",\"quantity\":5});",
+                  "});",
+                  "pm.test('звичайний лот — не сюрприз (поля сюрпризу до узгодження з Темою 1)', () => {",
+                  "  pm.expect(pm.response.json()).to.include({ is_surprise: false, estimated_value_minor: null, surprise_hint: null });",
                   "});"
                 ]
               }
@@ -2053,7 +2056,7 @@
     },
     {
       "key": "schemaLot",
-      "value": "{\"type\":\"object\",\"required\":[\"id\",\"venue\",\"name\",\"base_price_minor\",\"currency\",\"quantity\",\"pickup_from\",\"pickup_to\",\"allergens\",\"is_bundle\",\"status\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\"},\"venue\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"address\",\"location\"],\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\",\"maxLength\":200},\"address\":{\"type\":\"string\",\"maxLength\":300},\"location\":{\"type\":\"object\",\"required\":[\"lat\",\"lng\"],\"properties\":{\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lng\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}}}}},\"name\":{\"type\":\"string\",\"maxLength\":200},\"description\":{\"type\":[\"string\",\"null\"],\"maxLength\":1000},\"category\":{\"type\":[\"string\",\"null\"],\"maxLength\":100},\"base_price_minor\":{\"type\":\"integer\",\"minimum\":1},\"currency\":{\"type\":\"string\",\"enum\":[\"UAH\"]},\"quantity\":{\"type\":\"integer\",\"minimum\":0},\"pickup_from\":{\"type\":\"string\"},\"pickup_to\":{\"type\":\"string\"},\"allergens\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"photo_url\":{\"type\":[\"string\",\"null\"]},\"is_bundle\":{\"type\":\"boolean\"},\"bundle_items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"name\",\"quantity\"],\"properties\":{\"name\":{\"type\":\"string\",\"maxLength\":200},\"quantity\":{\"type\":\"integer\",\"minimum\":1}}}},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"sold_out\",\"withdrawn\"]},\"updated_at\":{\"type\":\"string\"}}}"
+      "value": "{\"type\":\"object\",\"required\":[\"id\",\"venue\",\"name\",\"base_price_minor\",\"currency\",\"quantity\",\"pickup_from\",\"pickup_to\",\"allergens\",\"is_bundle\",\"status\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\"},\"venue\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"address\",\"location\"],\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\",\"maxLength\":200},\"address\":{\"type\":\"string\",\"maxLength\":300},\"location\":{\"type\":\"object\",\"required\":[\"lat\",\"lng\"],\"properties\":{\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lng\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}}}}},\"name\":{\"type\":\"string\",\"maxLength\":200},\"description\":{\"type\":[\"string\",\"null\"],\"maxLength\":1000},\"category\":{\"type\":[\"string\",\"null\"],\"maxLength\":100},\"base_price_minor\":{\"type\":\"integer\",\"minimum\":1},\"currency\":{\"type\":\"string\",\"enum\":[\"UAH\"]},\"quantity\":{\"type\":\"integer\",\"minimum\":0},\"pickup_from\":{\"type\":\"string\"},\"pickup_to\":{\"type\":\"string\"},\"allergens\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"photo_url\":{\"type\":[\"string\",\"null\"]},\"is_bundle\":{\"type\":\"boolean\"},\"bundle_items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"name\",\"quantity\"],\"properties\":{\"name\":{\"type\":\"string\",\"maxLength\":200},\"quantity\":{\"type\":\"integer\",\"minimum\":1}}}},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"sold_out\",\"withdrawn\"]},\"updated_at\":{\"type\":\"string\"},\"is_surprise\":{\"type\":\"boolean\"},\"estimated_value_minor\":{\"type\":[\"integer\",\"null\"]},\"surprise_hint\":{\"type\":[\"string\",\"null\"]}}}"
     },
     {
       "key": "schemaLotsFeedPage",

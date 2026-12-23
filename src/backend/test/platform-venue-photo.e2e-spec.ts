@@ -1,8 +1,8 @@
 import sharp from 'sharp';
 import { PasswordHasher } from '../src/auth/password-hasher';
 import { createOperator } from '../src/platform/platform-setup';
-import { ImageStoragePort } from '../src/recognition/image-storage.port';
-import { IMAGE_STORAGE } from '../src/recognition/recognition.tokens';
+import { ImageStoragePort } from '../src/storage/image-storage.port';
+import { IMAGE_STORAGE } from '../src/storage/storage.tokens';
 import { createTestApp, TestApp } from './support/test-app';
 
 const OPERATOR_PASSWORD = 'operator-secret-pass';

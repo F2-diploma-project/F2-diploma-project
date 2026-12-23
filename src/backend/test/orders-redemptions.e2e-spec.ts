@@ -365,6 +365,8 @@ describe('Orders (B2C) and redemptions (staff)', () => {
         confirmation_code: code,
         lot_name: 'Круасан з маслом',
         photo_url: null,
+        is_surprise: false,
+        surprise_hint: null,
         quantity: 2,
         unit_price_minor: 2700,
         total_minor: 5400,

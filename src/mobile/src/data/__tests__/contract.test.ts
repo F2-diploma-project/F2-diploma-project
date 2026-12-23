@@ -241,7 +241,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     const auth: Record<Exclude<AuthErrorCode, 'NETWORK' | 'TOO_MANY_REQUESTS'>, true> = { INVALID_CREDENTIALS: true, ACCOUNT_LOCKED: true };
     // VALIDATION і NOT_FOUND застосунок визначає за статусом (400/404), а не за кодом, тож їх тут немає.
     const staff: Record<Exclude<StaffErrorCode, 'NETWORK' | 'VALIDATION' | 'NOT_FOUND'>, true> = { LOGIN_TAKEN: true, FORBIDDEN: true };
-    const lots: Record<Exclude<LotErrorCode, 'NETWORK' | 'NOT_FOUND' | 'INVALID_STATE' | 'VALIDATION'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true, LOT_HAS_ORDERS: true };
+    const lots: Record<Exclude<LotErrorCode, 'NETWORK' | 'NOT_FOUND' | 'INVALID_STATE' | 'VALIDATION'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true, LOT_HAS_ORDERS: true, INVALID_IMAGE: true, IMAGE_TOO_LARGE: true };
     // READ_ONLY — лише заглушка (позиції з каси); каси на сервері ще немає.
     const menu: Record<Exclude<MenuErrorCode, 'NETWORK' | 'NOT_FOUND' | 'VALIDATION' | 'READ_ONLY'>, true> = { VERSION_CONFLICT: true, FORBIDDEN: true };
     const platform: Record<Exclude<PlatformErrorCode, 'NETWORK' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN'>, true> = {

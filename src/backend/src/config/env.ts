@@ -26,6 +26,8 @@ export interface Env extends StorageEnv, PosEnv {
   JWT_PUBLIC_KEY: string;
   /** Server key K_qr: QR tokens are HMAC-SHA256 of the order id with it (design doc, section 2.3.3.3). */
   QR_TOKEN_SECRET: string;
+  /** Public address of this API, for links the B2C module hands to buyers (surprise pack photos, PRD 4.4). */
+  PUBLIC_BASE_URL: string;
   /** Secret of the Poster application for webhook signatures; undefined turns the webhook off. API only. */
   POSTER_APPLICATION_SECRET: string | undefined;
 }
@@ -151,6 +153,20 @@ function parseDailyLimit(value: unknown): number {
   return limit;
 }
 
+function parsePublicBaseUrl(raw: Record<string, unknown>): string {
+  const value = requireString(raw, 'PUBLIC_BASE_URL');
+  let url: URL | null;
+  try {
+    url = new URL(value);
+  } catch {
+    url = null;
+  }
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:') || value.endsWith('/')) {
+    throw new Error('Environment variable PUBLIC_BASE_URL must be an absolute http(s) URL without a trailing slash');
+  }
+  return value;
+}
+
 /** The key must decode to exactly 32 bytes; the message never contains the value. */
 function parsePosKey(raw: Record<string, unknown>): string {
   const value = requireString(raw, 'POS_TOKEN_ENCRYPTION_KEY').trim();
@@ -203,6 +219,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     JWT_PRIVATE_KEY: privatePem,
     JWT_PUBLIC_KEY: publicPem,
     QR_TOKEN_SECRET: parseQrSecret(raw),
+    PUBLIC_BASE_URL: parsePublicBaseUrl(raw),
     ...readStorageEnv(raw),
     ...readPosEnv(raw),
     POSTER_APPLICATION_SECRET: optionalString(raw.POSTER_APPLICATION_SECRET),

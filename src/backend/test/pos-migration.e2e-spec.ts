@@ -4,6 +4,8 @@ import { Pool } from 'pg';
 import { TEST_DB_SCHEMA } from './support/test-env';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_posmig`;
+/** Migrations newer than the POS one, rolled back first: surprise lots. */
+const MIGRATIONS_AFTER_POS = 1;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {
@@ -166,12 +168,13 @@ describe('POS integration migration', () => {
     const before = await pool.query(`SELECT id, name, base_price_minor FROM menu_items ORDER BY id`);
     expect(before.rowCount).toBeGreaterThan(0);
 
-    // Only the POS migration is newest; one step down removes exactly it.
+    // The surprise-lots migration is newer: step it down first, then exactly the POS one.
     await pool.query(`DELETE FROM pos_import_runs`);
     await pool.query(`DELETE FROM pos_connections`);
     await pool.query(`DELETE FROM lots WHERE pos_import_date IS NOT NULL`);
     await pool.query(`DELETE FROM menu_items WHERE source = 'pos'`);
     const manual = await pool.query(`SELECT id, name, base_price_minor FROM menu_items ORDER BY id`);
+    for (let i = 0; i < MIGRATIONS_AFTER_POS; i += 1) migrate('down', MIGRATION_SCHEMA);
     migrate('down', MIGRATION_SCHEMA);
 
     expect(await tables(pool)).not.toContain('pos_connections');

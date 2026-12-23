@@ -36,6 +36,17 @@ describe('Звіт за зміну', () => {
     expect(screen.queryByText('Ще в продажу: 2')).toBeNull();
   });
 
+  it('сюрприз — звичайна позиція з міткою «Сюрприз», окремого підсумку сюрпризів немає (TC-12.2, PRD 4.15)', async () => {
+    const base = service();
+    const svc = { ...base, shiftReport: async (date?: string) => { const r = await base.shiftReport(date); return { ...r, items: r.items.map((item, i) => (i === 0 ? { ...item, lot_name: 'Сюрприз · Випічка', is_surprise: true } : item)) }; } };
+    await wrap(<ShiftReportScreen service={svc} now={now} onBack={jest.fn()} onClose={jest.fn()} />);
+    const [surprise, plain] = await screen.findAllByTestId('shift-item');
+    expect(within(surprise as never).getByText('Випічка')).toBeOnTheScreen();
+    expect(within(surprise as never).getByTestId('surprise-tag')).toBeOnTheScreen();
+    expect(within(plain as never).queryByTestId('surprise-tag')).toBeNull();
+    expect(screen.queryByText(/^Сюрпризи/)).toBeNull();
+  });
+
   it('нічого не виставляли — порожній стан', async () => {
     await open({ sales: 'none' });
     expect(await screen.findByRole('header', { name: 'Цього дня нічого не виставляли' })).toBeOnTheScreen();

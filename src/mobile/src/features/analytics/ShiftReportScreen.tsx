@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, SegmentTabs, Tag, TopBar } from '../../components/ui';
 import { addDays, isoDate, weekdayName, type AnalyticsService, type ShiftReport, type ShiftReportItem } from '../../data/analytics';
 import { formatMoney, formatTime } from '../../data/format';
+import { nameBesideSurpriseTag } from '../../data/surprise';
 import { useTheme } from '../../theme';
 import { dayMonth, Thumb } from './ledger';
 import { MetricCard } from './MetricCard';
@@ -48,10 +49,16 @@ function ItemCard({ item }: { item: ShiftReportItem }) {
         <Thumb photo={item.photo_url} size={t.size.thumb} />
         <View style={[styles.flex, { gap: t.space.xs }]}>
           <View style={[styles.top, { gap: t.space.md }]}>
-            <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{item.lot_name}</Text>
+            <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{item.is_surprise ? nameBesideSurpriseTag(item.lot_name) : item.lot_name}</Text>
             <LotTag item={item} />
           </View>
           <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`Видача до ${formatTime(item.pickup_to)}`}</Text>
+          {/* Сюрприз — звичайна позиція з міткою, без окремого підсумку (рішення Марії, PRD 4.15.1–4.15.2). */}
+          {item.is_surprise ? (
+            <View style={styles.tagRow}>
+              <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" />
+            </View>
+          ) : null}
         </View>
       </View>
       <View>
@@ -147,6 +154,7 @@ export function ShiftReportScreen({ service, onBack, onClose, now = systemNow }:
 }
 
 const styles = StyleSheet.create({
+  tagRow: { flexDirection: 'row' },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { flexDirection: 'row', alignItems: 'flex-start' },

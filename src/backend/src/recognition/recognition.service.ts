@@ -11,9 +11,10 @@ import { pickupWindow } from './domain/draft-defaults';
 import type { DraftLotWriter } from './draft-lot-writer.port';
 import { type BundleSuggestion, suggestBundle } from './domain/bundle-suggester';
 import type { ReviewRequest } from './recognition.dto';
-import { DRAFT_LOT_WRITER, IMAGE_STORAGE, RECOGNITION_QUEUE } from './recognition.tokens';
-import { type ImageStoragePort, imageKey } from './image-storage.port';
-import { detectImageType } from './image-signature';
+import { DRAFT_LOT_WRITER, RECOGNITION_QUEUE } from './recognition.tokens';
+import { IMAGE_STORAGE } from '../storage/storage.tokens';
+import { type ImageStoragePort, imageKey } from '../storage/image-storage.port';
+import { detectImageType } from '../storage/image-signature';
 import type { RecognitionQueue } from './recognition.queue';
 import { RecognitionItemRecord, RecognitionJobRecord, recognitionRepository } from './recognition.repository';
 

@@ -33,6 +33,18 @@ describe('module boundaries', () => {
     expect(offenders(['lots', 'catalog'], /(^|\/)recognition(-worker)?(\/|$)/)).toEqual([]);
   });
 
+  it('storage is shared infrastructure: it imports no feature module (TC-15.35)', () => {
+    expect(offenders(['storage'], /(^|\/)(recognition(-worker)?|lots|platform|catalog|analytics|orders|redemption)(\/|$)/)).toEqual([]);
+  });
+
+  it('platform takes photo storage from storage, never from recognition', () => {
+    expect(offenders(['platform'], /(^|\/)recognition(-worker)?(\/|$)/)).toEqual([]);
+  });
+
+  it('orders, redemption and analytics take only photo addresses from lots, never the surprise internals (R4, TC-15.35)', () => {
+    expect(offenders(['orders', 'redemption', 'analytics'], /(^|\/)lots\/surprise(\/|$)/)).toEqual([]);
+  });
+
   it('lots and catalog never import pos or pos-worker (TC-12.10)', () => {
     expect(offenders(['lots', 'catalog'], /(^|\/)pos(-worker)?(\/|$)/)).toEqual([]);
   });
@@ -47,6 +59,7 @@ describe('module boundaries', () => {
     expect(sourceFiles(join(SRC, 'recognition-worker')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'lots')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'catalog')).length).toBeGreaterThan(3);
+    expect(sourceFiles(join(SRC, 'storage')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'pos')).length).toBeGreaterThan(0);
   });
 });

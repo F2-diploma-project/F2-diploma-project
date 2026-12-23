@@ -49,6 +49,7 @@ export function loadTestEnv(): void {
   process.env.S3_ACCESS_KEY_ID ??= 'b2b-minio';
   process.env.S3_SECRET_ACCESS_KEY ??= 'b2b-minio-secret';
   process.env.S3_BUCKET = TEST_S3_BUCKET;
+  process.env.PUBLIC_BASE_URL ??= 'http://localhost:3000';
 
   process.env.VISION_PROVIDER = 'fake';
   delete process.env.GEMINI_API_KEY;

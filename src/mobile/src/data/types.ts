@@ -2,6 +2,12 @@
 export type VenueLotStatus = 'draft' | 'active' | 'sold_out' | 'withdrawn';
 
 /** Коди алергенів (масив рядків `Allergens` в API). */
+/**
+ * Фото, як його показує `Image`: вбудоване (число), звичайна адреса або службова адреса API з токеном
+ * (фото пакунка сюрпризу, PRD 4.4: його віддає лише сервер закладу).
+ */
+export type PhotoSource = number | string | { uri: string; headers: Record<string, string> };
+
 export type AllergenCode = 'gluten' | 'nuts' | 'milk' | 'eggs' | 'soy' | 'fish';
 
 /**
@@ -12,6 +18,8 @@ export type AllergenCode = 'gluten' | 'nuts' | 'milk' | 'eggs' | 'soy' | 'fish';
 export interface StaffLot {
   id: string;
   name: string;
+  /** Опис лота (у сюрпризу — необовʼязковий текст закладу). */
+  description?: string | null;
   base_price_minor: number;
   regular_price_minor: number | null;
   quantity: number;
@@ -22,9 +30,17 @@ export interface StaffLot {
   status: VenueLotStatus;
   is_bundle: boolean;
   bundle_items?: { name: string; quantity: number }[];
+  /** Лот-сюрприз (PRD 4): склад прихований від покупця; немає — звичайний лот. */
+  is_surprise?: boolean;
+  /** Сюрприз: орієнтовна вартість вмісту, категорія-підказка, позиції меню й чи введено значення вручну. */
+  estimated_value_minor?: number;
+  surprise_hint?: string;
+  menu_item_ids?: string[];
+  estimated_value_manual?: boolean;
+  price_manual?: boolean;
   allergens: AllergenCode[];
   version: number;
-  photo: number | string | null;
+  photo: PhotoSource | null;
   note?: string;
   /** Ціна нижча за поріг «Не в збиток» (собівартість + мінімальна націнка) — лише підказка, ціна зберігається. */
   below_cost?: boolean;
@@ -55,12 +71,44 @@ export interface LotCreate {
   photo?: number | string | null;
 }
 
-export type LotErrorCode = 'VERSION_CONFLICT' | 'INVALID_STATE' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN' | 'LOT_HAS_ORDERS' | 'NETWORK';
+export type LotErrorCode = 'VERSION_CONFLICT' | 'INVALID_STATE' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN' | 'LOT_HAS_ORDERS' | 'INVALID_IMAGE' | 'IMAGE_TOO_LARGE' | 'NETWORK';
 
 export class LotError extends Error {
   constructor(public readonly code: LotErrorCode) {
     super(code);
   }
+}
+
+/** Підказка системи для майстра сюрпризу (`SurpriseQuote`). */
+export interface SurpriseQuote {
+  estimated_value_minor: number;
+  suggested_price_minor: number | null;
+  discount_percent: number;
+  allergens: AllergenCode[];
+  menu_items_without_allergens: string[];
+  /** Лише адміністратор: поріг «Не в збиток» пакунка — сума порогів позицій (рішення Марії 2026-12-23); `null` — собівартість невідома. */
+  price_floor_minor?: number | null;
+}
+
+/** Новий сюрприз (`CreateSurpriseRequest`): не передані вартість і ціна — підказка системи. */
+export interface SurpriseCreate {
+  surprise_hint: string;
+  description?: string | null;
+  menu_item_ids: string[];
+  estimated_value_minor?: number;
+  base_price_minor?: number;
+  quantity: number;
+  pickup_from: string;
+  pickup_to: string;
+}
+
+/** Зміна сюрпризу (`UpdateSurpriseRequest`); версія обовʼязкова. */
+export type SurprisePatch = { version: number } & Partial<Omit<SurpriseCreate, 'pickup_from' | 'pickup_to'> & { pickup_from: string; pickup_to: string }>;
+
+/** Фото з камери чи галереї для завантаження. */
+export interface PhotoFile {
+  uri: string;
+  mimeType: string;
 }
 
 export interface LotsService {
@@ -71,4 +119,9 @@ export interface LotsService {
   update(lotId: string, patch: LotPatch): Promise<StaffLot>;
   publish(lotId: string): Promise<StaffLot>;
   unpublish(lotId: string): Promise<void>;
+  quoteSurprise(menuItemIds: string[]): Promise<SurpriseQuote>;
+  createSurprise(input: SurpriseCreate): Promise<StaffLot>;
+  updateSurprise(lotId: string, patch: SurprisePatch): Promise<StaffLot>;
+  /** Фото пакунка: лише замінити (PRD 4.14.4). */
+  uploadPhoto(lotId: string, photo: PhotoFile): Promise<StaffLot>;
 }

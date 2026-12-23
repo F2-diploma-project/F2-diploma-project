@@ -1,20 +1,28 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDiscount, formatPrice, imageSource, isLowStock, lotSubtitle } from '../../data/format';
+import { nameBesideSurpriseTag } from '../../data/surprise';
 import type { StaffLot } from '../../data/types';
 import { opacity, size, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
 import { Tag } from './Tag';
 
-/** Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma). */
-export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void }) {
+/**
+ * Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma).
+ * `showSurpriseTag` — необовʼязкова мітка «Сюрприз» компонента (властивість «Сюрприз», типово вимкнена; PRD 4.15.4).
+ */
+export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffLot; onPress?: () => void; showSurpriseTag?: boolean }) {
   const t = useTheme();
   const c = t.colors;
   const price = formatPrice(lot.base_price_minor);
-  const old = lot.regular_price_minor ? formatPrice(lot.regular_price_minor) : null;
-  const discount = formatDiscount(lot.base_price_minor, lot.regular_price_minor);
+  // Сюрприз: замість старої ціни — орієнтовна вартість вмісту «~260 ₴» і знижка від неї (макет «Лоти · сюрприз»).
+  const surpriseValue = lot.is_surprise && lot.estimated_value_minor ? lot.estimated_value_minor : null;
+  const compareMinor = surpriseValue ?? lot.regular_price_minor;
+  const old = surpriseValue ? `~${formatPrice(surpriseValue)}` : lot.regular_price_minor ? formatPrice(lot.regular_price_minor) : null;
+  const discount = formatDiscount(lot.base_price_minor, compareMinor);
   const low = isLowStock(lot);
   const subtitle = lotSubtitle(lot);
-  const label = [lot.name, old ? `${price} замість ${old}` : price, subtitle].join(', ').replace(/ /g, ' ');
+  const priceLabel = surpriseValue ? `${price}, орієнтовна вартість ${formatPrice(surpriseValue)}` : old ? `${price} замість ${old}` : price;
+  const label = [lot.name, priceLabel, subtitle].join(', ').replace(/ /g, ' ');
 
   return (
     <Pressable
@@ -29,7 +37,8 @@ export function LotCard({ lot, onPress }: { lot: StaffLot; onPress?: () => void 
         {lot.photo ? <Image source={imageSource(lot.photo)} style={styles.photo} /> : <Icon name="image" color={c.outline} />}
       </View>
       <View style={styles.text}>
-        <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{lot.name}</Text>
+        <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{showSurpriseTag ? nameBesideSurpriseTag(lot.name) : lot.name}</Text>
+        {showSurpriseTag ? <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" /> : null}
         {low ? (
           <Tag testID="low-stock" icon="timer" label={subtitle} tone="error" />
         ) : (

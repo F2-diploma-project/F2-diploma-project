@@ -129,6 +129,8 @@ export interface ShiftReportItem extends ShiftCounts {
   pickup_to: string;
   pickup_ended: boolean;
   withdrawn: boolean;
+  /** Лот-сюрприз (PRD 4.15.2): у звіті — мітка «Сюрприз» на позиції, окремого підсумку сюрпризів немає. */
+  is_surprise: boolean;
 }
 
 export interface ShiftReport {

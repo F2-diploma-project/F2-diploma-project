@@ -1,5 +1,5 @@
 import { validateWorkerEnv } from '../config/env';
-import { S3ImageStorage } from '../recognition/s3-image-storage';
+import { S3ImageStorage } from '../storage/s3-image-storage';
 import { runCli } from './cli-support';
 
 /** Creates the photo bucket and its one-day expiry rule; safe to run again. */

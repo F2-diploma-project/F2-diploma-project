@@ -15,6 +15,10 @@ export interface PickupOrder {
   /** By the database clock: the lot's current pickup window has ended. */
   expired: boolean;
   usedAt: Date | null;
+  lotId: string;
+  photoKey: string | null;
+  isSurprise: boolean;
+  surpriseHint: string | null;
 }
 
 interface PickupRow {
@@ -28,10 +32,15 @@ interface PickupRow {
   pickup_to: Date;
   expired: boolean;
   used_at: Date | null;
+  lot_id: string;
+  photo_key: string | null;
+  is_surprise: boolean;
+  surprise_hint: string | null;
 }
 
 const PICKUP_SELECT = `SELECT o.order_id, o.confirmation_code, l.name AS lot_name, o.quantity, o.unit_price_minor,
-         o.currency, l.pickup_from, l.pickup_to, l.pickup_to <= now() AS expired, q.used_at
+         o.currency, l.pickup_from, l.pickup_to, l.pickup_to <= now() AS expired, q.used_at,
+         l.id AS lot_id, l.photo_key, l.is_surprise, l.surprise_hint
   FROM qr_tokens q
   JOIN orders o ON o.order_id = q.order_id
   JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id`;
@@ -54,6 +63,10 @@ function toPickupOrder(row: PickupRow): PickupOrder {
     pickupTo: row.pickup_to,
     expired: row.expired,
     usedAt: row.used_at,
+    lotId: row.lot_id,
+    photoKey: row.photo_key,
+    isSurprise: row.is_surprise,
+    surpriseHint: row.surprise_hint,
   };
 }
 

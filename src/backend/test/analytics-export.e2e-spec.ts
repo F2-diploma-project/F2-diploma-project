@@ -1,7 +1,7 @@
 import { DAY, insertLot, insertOrder, SECOND, venueMidnight } from './support/analytics-fixtures';
 import { createTestApp, TestApp } from './support/test-app';
 
-const HEADER = 'Дата;Час;Тип;Позиція;Кількість;Ціна, ₴;Сума, ₴;Видано';
+const HEADER = 'Дата;Час;Тип;Позиція;Кількість;Ціна, ₴;Сума, ₴;Видано;Сюрприз';
 
 describe('Export for the accountant: GET /v1/venue/analytics/export', () => {
   let t: TestApp;
@@ -61,13 +61,30 @@ describe('Export for the accountant: GET /v1/venue/analytics/export', () => {
     expect(text.startsWith('﻿')).toBe(true);
     const lines = text.slice(1).split('\r\n');
     expect(lines[0]).toBe(HEADER);
-    expect(lines).toContain(`${today};${await localTime(boughtAt)};Продаж;Круасан;2;47,50;95,00;так`);
-    expect(lines.filter((l) => l.includes(';Продаж;Круасан;1;47,50;47,50;ні'))).toHaveLength(1);
-    expect(lines).toContain(`${today};${await localTime(ended)};Списання;Круасан;4;50,00;200,00;`);
-    expect(lines.filter((l) => l.includes(`;Списання;"'=HYPERLINK(""x"")";2;10,00;20,00;`))).toHaveLength(1);
+    expect(lines).toContain(`${today};${await localTime(boughtAt)};Продаж;Круасан;2;47,50;95,00;так;ні`);
+    expect(lines.filter((l) => l.includes(';Продаж;Круасан;1;47,50;47,50;ні;ні'))).toHaveLength(1);
+    expect(lines).toContain(`${today};${await localTime(ended)};Списання;Круасан;4;50,00;200,00;;ні`);
+    expect(lines.filter((l) => l.includes(`;Списання;"'=HYPERLINK(""x"")";2;10,00;20,00;;ні`))).toHaveLength(1);
     expect(text).not.toContain('Ще в продажу');
     expect(lines.at(-1)).toBe('');
     expect(lines).toHaveLength(6);
+  });
+
+  it('marks surprise lots in the 9th column «Сюрприз»: «так» only for them, formulas still escaped (TC-12.12, TC-12.13)', async () => {
+    const now = Date.now();
+    const midnight = await venueMidnight(t.pool, 'Europe/Kyiv');
+    const ended = new Date(now - SECOND);
+    const surprise = await insertLot(t.pool, { venueId, name: 'Сюрприз · =1+1', priceMinor: 13000, quantity: 1, pickupFrom: midnight, pickupTo: ended, surprise: { hint: '=1+1', valueMinor: 26000 } });
+    await insertOrder(t.pool, { venueId, lotId: surprise, quantity: 2, unitPriceMinor: 13000, purchasedAt: new Date(now - 5 * 60 * SECOND) });
+    const plain = await insertLot(t.pool, { venueId, name: 'Круасан', priceMinor: 5000, quantity: 0, pickupFrom: midnight, pickupTo: ended });
+    await insertOrder(t.pool, { venueId, lotId: plain, quantity: 1, unitPriceMinor: 5000, purchasedAt: new Date(now - 4 * 60 * SECOND) });
+
+    const lines = ((await get(`from=${today}&to=${today}`).expect(200)).body as string).slice(1).split('\r\n').filter(Boolean);
+    expect(lines[0]).toBe(HEADER);
+    for (const line of lines) expect(line.split(';')).toHaveLength(9);
+    expect(lines.filter((l) => l.includes(';Продаж;Сюрприз · =1+1;2;130,00;260,00;ні;так'))).toHaveLength(1);
+    expect(lines.filter((l) => l.includes(';Списання;Сюрприз · =1+1;1;130,00;130,00;;так'))).toHaveLength(1);
+    expect(lines.filter((l) => l.includes(';Продаж;Круасан;1;50,00;50,00;ні;ні'))).toHaveLength(1);
   });
 
   it('gives only the header for a period without sales or write-offs, only for this venue', async () => {

@@ -54,6 +54,7 @@ describe('«Знайдено на фото»', () => {
   it('пропозиція набору: додати створює набір-чернетку', async () => {
     const { user, backend } = await setup();
     const spy = jest.spyOn(backend.lots, 'create');
+    await user.press(screen.getByRole('tab', { name: 'Набір' }));
     expect(screen.getByText('Сет «Круасан + кава»')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Додати набір до чернеток' }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ bundle_items: expect.any(Array), base_price_minor: 6900, quantity: expect.any(Number) })));
@@ -62,8 +63,10 @@ describe('«Знайдено на фото»', () => {
 
   it('пропозицію набору можна закрити', async () => {
     const { user } = await setup();
+    await user.press(screen.getByRole('tab', { name: 'Набір' }));
     await user.press(screen.getByRole('button', { name: 'Не треба' }));
     expect(screen.queryByText('Пропонуємо набір')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Набір' })).toBeNull();
   });
 
   it('«Опублікувати всі» публікує чернетки цього фото', async () => {
@@ -133,6 +136,7 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
   it('збій додавання набору — банер помилки, пропозиція лишається', async () => {
     const { user, backend } = await setup();
     jest.spyOn(backend.lots, 'create').mockRejectedValueOnce(new Error('offline'));
+    await user.press(screen.getByRole('tab', { name: 'Набір' }));
     await user.press(screen.getByRole('button', { name: 'Додати набір до чернеток' }));
     expect(await screen.findByText(REVIEW_ERROR)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Додати набір до чернеток' })).toBeOnTheScreen();
@@ -157,6 +161,7 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
   it('закриття пропозиції набору не створює лот; набір береться з кількістю набору', async () => {
     const { user, backend } = await setup();
     const spy = jest.spyOn(backend.lots, 'create');
+    await user.press(screen.getByRole('tab', { name: 'Набір' }));
     await user.press(screen.getByRole('button', { name: 'Не треба' }));
     expect(spy).not.toHaveBeenCalled();
   });
@@ -216,15 +221,52 @@ describe('Зауваження Марії (2026-12-10)', () => {
     }
   });
 
-  it('порядок: спершу невпевнені («Перевірте»), далі пропозиція набору, далі готові чернетки', async () => {
-    await setup();
+  it('вкладки «Страви · Набір · Сюрприз»: на «Стравах» — «Перевірте» й чернетки без пропозицій (рішення Марії 2026-12-22)', async () => {
+    const { user } = await setup();
+    expect(screen.getByRole('tab', { name: /^Страви \d+$/ })).toBeSelected();
     const order = screen.getAllByText(/Пропонуємо набір|Не впевнені|Круасан з мигдалем/).map((n) => String(n.props.children));
-    const review = order.findIndex((x) => x.startsWith('Не впевнені'));
-    const bundle = order.indexOf('Пропонуємо набір');
-    // Назва чернетки — окремий рядок (у картці набору вона лише частина складу).
-    const draft = order.indexOf('Круасан з мигдалем');
-    expect(review).toBe(0);
-    expect(bundle).toBeGreaterThan(review);
-    expect(draft).toBeGreaterThan(bundle);
+    expect(order.findIndex((x) => x.startsWith('Не впевнені'))).toBe(0);
+    expect(order).not.toContain('Пропонуємо набір');
+    await user.press(screen.getByRole('tab', { name: 'Набір' }));
+    expect(screen.getByText('Пропонуємо набір')).toBeOnTheScreen();
+    expect(screen.queryByTestId('review-card')).toBeNull();
+    // Без обробника «Зробити сюрпризом» вкладки «Сюрприз» немає.
+    expect(screen.queryByRole('tab', { name: 'Сюрприз' })).toBeNull();
+  });
+});
+
+describe('«Знайдено на фото» — «Зробити сюрпризом» (PRD 4.13.5, 4.14.2)', () => {
+  const setupSurprise = async () => {
+    const backend = createMockBackend({ delayMs: 0, processingPolls: 0 });
+    const { job_id } = await backend.recognition.createJob({ uri: 'file:///shot.jpg', mimeType: 'image/jpeg', fileSize: 1 });
+    const job = await backend.recognition.getJob(job_id);
+    const onMakeSurprise = jest.fn();
+    const user = userEvent.setup();
+    await render(<ThemeProvider><ResultsScreen jobId={job_id} recognition={backend.recognition} lots={backend.lots} menu={backend.menu} onOpenLot={jest.fn()} onSaved={jest.fn()} onPublished={jest.fn()} onClose={jest.fn()} onMakeSurprise={onMakeSurprise} /></ThemeProvider>);
+    await screen.findByText('Круасан з мигдалем');
+    return { backend, job, user, onMakeSurprise };
+  };
+
+  it('вкладка «Сюрприз»: картка з назвою й ціною; дія передає позначені й запропоновані позиції меню, чернетки лишаються', async () => {
+    const { backend, job, user, onMakeSurprise } = await setupSurprise();
+    const draftsBefore = (await backend.lots.list('draft')).length;
+    await user.press(screen.getByRole('tab', { name: 'Сюрприз' }));
+    expect(await screen.findByText('Можна зробити сюрпризом')).toBeOnTheScreen();
+    expect(await screen.findByText(/^Сюрприз · /)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Зробити сюрпризом' }));
+    const expected = {
+      checked: job.items.filter((i) => i.menu_item_id && (i.review_status === 'auto_accepted' || i.review_status === 'accepted')).map((i) => i.menu_item_id),
+      suggested: job.items.filter((i) => i.menu_item_id && i.review_status === 'pending_review').map((i) => i.menu_item_id),
+    };
+    expect(onMakeSurprise).toHaveBeenCalledWith({ checked: [...new Set(expected.checked)], suggested: [...new Set(expected.suggested)].filter((id) => !expected.checked.includes(id)) });
+    expect((await backend.lots.list('draft')).length).toBe(draftsBefore);
+  });
+
+  it('«Не треба» прибирає пропозицію сюрпризу й вкладку', async () => {
+    const { user } = await setupSurprise();
+    await user.press(screen.getByRole('tab', { name: 'Сюрприз' }));
+    await user.press(await screen.findByRole('button', { name: 'Не треба' }));
+    expect(screen.queryByRole('tab', { name: 'Сюрприз' })).toBeNull();
+    expect(screen.getByRole('tab', { name: /^Страви/ })).toBeSelected();
   });
 });

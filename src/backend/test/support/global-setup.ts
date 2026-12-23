@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import { validateWorkerEnv } from '../../src/config/env';
-import { S3ImageStorage } from '../../src/recognition/s3-image-storage';
+import { S3ImageStorage } from '../../src/storage/s3-image-storage';
 import { loadTestEnv, TEST_DB_SCHEMA } from './test-env';
 
 /** Recreates the test schema from the migration files before the test run. */

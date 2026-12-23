@@ -12,10 +12,10 @@ import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
 import { CreateVenueRequest, NewAdminRequest, UpdateVenueRequest } from './platform.dto';
 import { ApiKeyInfo, apiKeysRepository, CreatedApiKey, MAX_ACTIVE_KEYS } from './api-keys.repository';
 import { insertVenueAdmin, VenueNotFoundError } from './platform-setup';
-import { detectImageType } from '../recognition/image-signature';
-import type { ImageStoragePort } from '../recognition/image-storage.port';
-import { IMAGE_STORAGE } from '../recognition/recognition.tokens';
-import { ImageSanitizer } from '../recognition-worker/image-sanitizer';
+import { detectImageType } from '../storage/image-signature';
+import type { ImageStoragePort } from '../storage/image-storage.port';
+import { IMAGE_STORAGE } from '../storage/storage.tokens';
+import { ImageSanitizer } from '../storage/image-sanitizer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

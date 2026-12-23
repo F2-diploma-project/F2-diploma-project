@@ -9,6 +9,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** Картки на всіх екранах тепер мають однаковий внутрішній відступ.
 **Details:** За рішенням Марії внутрішній відступ картки — 12 з усіх боків (раніше частина карток мала 16): вхід, видача, профіль, допомога, Snap & Sell, персонал, аналітика, екрани оператора. Нижні панелі з кнопками й рядки налаштувань не змінено.
 
+### Add surprise lots — 15:07 UTC
+
+**Summary:** Venues can sell a "surprise" pack of leftovers at a fixed price; buyers see the category and a photo, not the exact contents.
+**Details:** A two-step wizard on «Лоти» (or «Зробити сюрпризом» from Snap & Sell) picks menu items with photo selection rows, suggests the value and a price from the venue discount in «Ціни лотів», never below the pack's cost floor (sum of the items' floors; a lower typed price is marked «Нижче собівартості»), and takes a pack photo. Buyers see the name, photo and allergens only. Staff see a «Сюрприз» tag in lots, pickup and the shift report; the CSV gains a «Сюрприз» column.
+**Technical details:** New staff endpoints for the surprise price quote and the pack photo, a public rate-limited photo route for buyers, and new surprise fields on lots, orders, pickup and the shift report (contract changes marked pending agreement). One database migration adds surprise data. A new required setting gives the public address of the API. Mobile: a new wizard screen and a shared selection-row component.
+
 ### Підключення каси Poster — 14:48 UTC
 
 **Summary:** Адміністратор може підключити касу Poster, і товари з її складу щодня самі стають лотами.
