@@ -72,7 +72,7 @@ export function ApiKeysScreen({ service, onAdd }: { service: PlatformService; on
         {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
         <View style={{ height: t.space.sm }} />
         {load.list.map((k) => (
-          <View key={k.id} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+          <View key={k.id} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
             <IconChip icon="key" color={c.primary} background={c.primaryContainer} />
             <View style={[styles.flex, { gap: 2 }]}>
               <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={1}>{k.name}</Text>

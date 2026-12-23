@@ -151,7 +151,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     body = (
       <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.md }}>
         {banner}
-        <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+        <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
           <View style={styles.row}>
             <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>Код {order.confirmation_code}</Text>
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>

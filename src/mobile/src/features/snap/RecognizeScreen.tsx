@@ -68,7 +68,7 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
             <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell</Text>
           </View>
         </View>
-        <View testID="recognize-progress" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
+        <View testID="recognize-progress" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
           <Text accessibilityLiveRegion="polite" style={[t.type.titleMedium, { color: c.onSurface }]}>Розпізнаємо позиції…</Text>
           <View
             accessible
