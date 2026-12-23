@@ -188,8 +188,8 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
               <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
-                <Icon name={fromPos ? 'sync' : 'edit'} color={c.primary} size={t.size.iconTag} />
-                <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? 'З каси' : 'додано вручну'}</Text>
+                <Icon name={fromPos ? 'cached' : 'edit'} color={c.primary} size={t.size.iconTag} />
+                <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? `З каси ${provider}` : 'Додано вручну'}</Text>
               </View>
             </View>
           ) : null}
