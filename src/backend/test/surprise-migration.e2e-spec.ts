@@ -4,7 +4,7 @@ import { Pool } from 'pg';
 import { TEST_DB_SCHEMA } from './support/test-env';
 
 /** The surprise migration; renamed to a later timestamp once the POS integration is merged (plan, slice 10). */
-export const SURPRISE_MIGRATION = '1765929600000_surprise-lots';
+export const SURPRISE_MIGRATION = '1766102400000_surprise-lots';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_surprisemig`;
 const HOUR = 60 * 60 * 1000;
