@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Checkbox } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, LotCard, TextField, TopBar } from '../../components/ui';
+import { AppButton, Banner, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
 import { formatPrice, formatTime } from '../../data/format';
 import type { MenuItem, MenuService } from '../../data/menu';
 import { LotError, type LotsService, type PhotoFile, type StaffLot, type SurpriseQuote } from '../../data/types';
@@ -240,20 +239,14 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                 {items && [...items].sort((a, b) => Number(suggestedMenuItemIds.includes(b.id)) - Number(suggestedMenuItemIds.includes(a.id))).map((item) => {
                   const checked = selected.includes(item.id);
                   return (
-                    <Pressable
+                    <SelectRow
                       key={item.id}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked }}
-                      accessibilityLabel={`${item.name}, ${formatPrice(item.base_price_minor)}`}
+                      title={item.name}
+                      trailing={formatPrice(item.base_price_minor)}
+                      photo={item.photo}
+                      selected={checked}
                       onPress={() => toggle(item.id)}
-                      style={[styles.row, { minHeight: t.size.touchMin, gap: t.space.md }]}
-                    >
-                      <View pointerEvents="none">
-                        <Checkbox.Android status={checked ? 'checked' : 'unchecked'} color={c.primary} uncheckedColor={c.onSurfaceVariant} />
-                      </View>
-                      <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{item.name}</Text>
-                      <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant }]}>{formatPrice(item.base_price_minor)}</Text>
-                    </Pressable>
+                    />
                   );
                 })}
                 {touched[1] && stepOneErrors.menuItemIds ? <Text style={[t.type.bodySmall, { color: c.error }]}>{stepOneErrors.menuItemIds}</Text> : null}
