@@ -57,8 +57,8 @@ export function PricingSettingsScreen({ service, onBack, onSaved }: { service: P
               icon={forbidden ? 'error' : 'cloud_off'}
               title={forbidden ? 'Немає доступу' : 'Немає зв’язку'}
               text={forbidden ? FORBIDDEN_TEXT : 'Не вдалося відкрити ціни лотів. Перевірте інтернет і спробуйте ще раз.'}
-              actionLabel="Спробувати ще раз"
-              onAction={() => {
+              actionLabel={forbidden ? undefined : 'Спробувати ще раз'}
+              onAction={forbidden ? undefined : () => {
                 setLoad({ state: 'loading' });
                 setReloadKey((k) => k + 1);
               }}

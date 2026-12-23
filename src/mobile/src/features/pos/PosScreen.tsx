@@ -311,7 +311,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
             <View style={{ gap: t.space.sm }}>
               <TextField
                 label="Акаунт Poster"
-                background="screen"
+                background="surface"
                 value={account}
                 onChangeText={setAccount}
                 hint="Частина адреси до .joinposter.com"
@@ -323,7 +323,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
               />
               <TextField
                 label="Ключ інтеграції"
-                background="screen"
+                background="surface"
                 value={token}
                 onChangeText={setToken}
                 hint="Адмінка Poster → Доступ → Інтеграції"
@@ -413,7 +413,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
   }
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: formMode ? c.surface : c.screen }]}>
       <TopBar title="Каса" onBack={onBack} />
       {body}
       <ConfirmDialog
