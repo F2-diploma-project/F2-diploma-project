@@ -182,11 +182,11 @@ describe('Каса · підключена (TC-2.12, 3.3, 10.3)', () => {
     expect(await screen.findByText('Імпортів ще не було')).toBeOnTheScreen();
   });
 
-  it('помилка журналу → повне речення й «Повторити» повторює запит', async () => {
+  it('помилка журналу → повне речення й «Спробувати ще раз» повторює запит', async () => {
     const listImports = jest.fn().mockRejectedValueOnce(new PosError('UNAVAILABLE')).mockResolvedValue(RUNS);
     const { user } = await open(fake({ listImports }));
     expect(await screen.findByText(/Не вдалося завантажити журнал.*\.$/)).toBeOnTheScreen();
-    await user.press(screen.getByRole('button', { name: 'Повторити' }));
+    await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
     expect(await screen.findByText('Сьогодні, 21:00')).toBeOnTheScreen();
     expect(listImports).toHaveBeenCalledTimes(2);
   });
@@ -248,7 +248,7 @@ describe('Каса · помилка імпорту (TC-8.6, екран 12)', ()
     expect(await screen.findByText('Не вдалося імпортувати залишки. Poster не прийняв ключ — підключіть касу ще раз.')).toBeOnTheScreen();
     expect(screen.getByText('Не вдалося: Poster не прийняв ключ')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Підключити знову' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Повторити' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Спробувати ще раз' })).toBeNull();
     expect(screen.getByText('Створено 8, оновлено 2, пропущено 1')).toBeOnTheScreen();
   });
 
@@ -259,13 +259,13 @@ describe('Каса · помилка імпорту (TC-8.6, екран 12)', ()
     expect(screen.getByLabelText('Ключ інтеграції').props.value ?? '').toBe('');
   });
 
-  it('Poster недоступний: інший банер і дія «Повторити» (запускає імпорт), без «Підключити знову»', async () => {
+  it('Poster недоступний: інший банер і дія «Спробувати ще раз» (запускає імпорт), без «Підключити знову»', async () => {
     const svc = fake({ get: jest.fn().mockResolvedValue(failed('pos_unavailable')), listImports: jest.fn().mockResolvedValue(runs('pos_unavailable')) });
     const { user } = await open(svc);
     expect(await screen.findByText(/Poster зараз недоступний/)).toBeOnTheScreen();
     expect(screen.getByText('Не вдалося: Poster недоступний')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Підключити знову' })).toBeNull();
-    await user.press(screen.getByRole('button', { name: 'Повторити' }));
+    await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
     expect(svc.importNow).toHaveBeenCalledTimes(1);
   });
 });
@@ -277,11 +277,11 @@ describe('Каса · доступ (TC-9.5) і мережа', () => {
     expect(screen.queryByLabelText('Ключ інтеграції')).toBeNull();
   });
 
-  it('збій завантаження стану → повне речення й «Повторити»', async () => {
+  it('збій завантаження стану → повне речення й «Спробувати ще раз»', async () => {
     const get = jest.fn().mockRejectedValueOnce(new PosError('NETWORK')).mockResolvedValue(CONN);
     const { user } = await open(fake({ get }));
     expect(await screen.findByText(/Не вдалося завантажити.*\.$/)).toBeOnTheScreen();
-    await user.press(screen.getByRole('button', { name: 'Повторити' }));
+    await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
     expect(await screen.findByText('Poster підключено · pekarnia-zhyto')).toBeOnTheScreen();
   });
 

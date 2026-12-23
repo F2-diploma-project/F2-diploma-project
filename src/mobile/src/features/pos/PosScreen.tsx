@@ -266,7 +266,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
       ) : journal.state === 'error' ? (
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{`Не вдалося завантажити журнал імпортів. ${NETWORK_TEXT}`}</Text>
-          <AppButton variant="tonal" size="medium" icon="refresh" label="Повторити" onPress={() => void loadJournal()} />
+          <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => void loadJournal()} />
         </View>
       ) : journal.runs.length === 0 ? (
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md }}>
@@ -294,7 +294,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
           tone={forbidden ? 'error' : 'primary'}
           title={forbidden ? 'Немає доступу' : 'Немає зв’язку'}
           text={forbidden ? FORBIDDEN_TEXT : `Не вдалося завантажити дані каси. ${NETWORK_TEXT}`}
-          actionLabel={forbidden ? undefined : 'Повторити'}
+          actionLabel={forbidden ? undefined : 'Спробувати ще раз'}
           onAction={forbidden ? undefined : () => {
             setLoad({ state: 'loading' });
             setReloadKey((k) => k + 1);
@@ -359,7 +359,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
         </ScrollView>
         {code === 'token_rejected'
           ? footer('Підключити знову', openReconnect, 'link')
-          : footer('Повторити', () => void runImport(), 'refresh', importing)}
+          : footer('Спробувати ще раз', () => void runImport(), 'refresh', importing)}
       </>
     );
   } else if (conn) {
