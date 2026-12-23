@@ -1,18 +1,22 @@
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { ThemeProvider } from '../../../theme';
 import { createMockBackend } from '../../../data/mockStore';
-import { LotError } from '../../../data/types';
+import { LotError, type StaffLot } from '../../../data/types';
 import { DraftLotScreen } from '../DraftLotScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 const mockPick = jest.fn();
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (...a: unknown[]) => mockPick(...a) }));
 
-const setup = async (lotId = 'lot-syrnyk') => {
+const setup = async (lotId = 'lot-syrnyk', opts: { admin?: boolean; lot?: Partial<StaffLot> } = {}) => {
   const backend = createMockBackend({ delayMs: 0 });
+  if (opts.lot) {
+    const real = await backend.lots.get(lotId);
+    jest.spyOn(backend.lots, 'get').mockResolvedValue({ ...real, ...opts.lot });
+  }
   const props = { onBack: jest.fn(), onSaved: jest.fn(), onPublished: jest.fn() };
   const user = userEvent.setup();
-  await render(<ThemeProvider><DraftLotScreen lotId={lotId} service={backend.lots} {...props} /></ThemeProvider>);
+  await render(<ThemeProvider><DraftLotScreen lotId={lotId} service={backend.lots} admin={opts.admin} {...props} /></ThemeProvider>);
   await screen.findByDisplayValue('Сирник із родзинками');
   return { backend, user, ...props };
 };
@@ -84,6 +88,57 @@ describe('Чернетка лота', () => {
     expect(screen.queryByText(/Перевірте звʼязок/)).toBeNull();
   });
 
+});
+
+describe('Нижче собівартості (TC-12.12, TC-12.13)', () => {
+  const BELOW = { below_cost: true, price_floor_minor: 7000 };
+
+  it('адміністратор: ціна нижче порога — підказка із сумою «70,00 ₴»', async () => {
+    const { user } = await setup('lot-syrnyk', { admin: true, lot: BELOW });
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '50');
+    expect(screen.getByText('Нижче собівартості (70,00 ₴).')).toBeOnTheScreen();
+  });
+
+  it('адміністратор: підказка оновлюється наживо й зникає, коли ціна не нижча за поріг', async () => {
+    const { user } = await setup('lot-syrnyk', { admin: true, lot: BELOW });
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '80');
+    expect(screen.queryByText(/Нижче собівартості/)).toBeNull();
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '69,99');
+    expect(screen.getByText('Нижче собівартості (70,00 ₴).')).toBeOnTheScreen();
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '70');
+    expect(screen.queryByText(/Нижче собівартості/)).toBeNull();
+  });
+
+  it('адміністратор: без порога (немає собівартості) підказки немає', async () => {
+    await setup('lot-syrnyk', { admin: true, lot: { below_cost: false, price_floor_minor: null } });
+    expect(screen.queryByText(/Нижче собівартості/)).toBeNull();
+  });
+
+  it('касир: лише текст «Нижче собівартості.» без суми', async () => {
+    await setup('lot-syrnyk', { lot: { below_cost: true } });
+    expect(screen.getByText('Нижче собівартості.')).toBeOnTheScreen();
+    expect(screen.queryByText(/70,00/)).toBeNull();
+    expect(screen.queryByText(/₴\)/)).toBeNull();
+  });
+
+  it('касир: below_cost=false — підказки немає', async () => {
+    await setup('lot-syrnyk', { lot: { below_cost: false } });
+    expect(screen.queryByText(/Нижче собівартості/)).toBeNull();
+  });
+
+  it('ціна нижче порога не блокує збереження (TC-12.11)', async () => {
+    const { user, backend, onSaved } = await setup('lot-syrnyk', { admin: true, lot: BELOW });
+    const spy = jest.spyOn(backend.lots, 'update');
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '50');
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledWith('lot-syrnyk', expect.objectContaining({ base_price_minor: 5000 }));
+  });
 });
 
 describe('Нова чернетка (лот вручну)', () => {

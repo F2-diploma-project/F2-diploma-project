@@ -8,8 +8,7 @@ export interface Category {
 
 /**
  * Позиція меню (`MenuItem`). `photo` — `photo_url` з API (у заглушці ще й вбудоване фото).
- * `source` — звідки позиція: з каси чи додана вручну; в API його немає, бо каси на сервері ще немає,
- * тож позиції з сервера — завжди `manual`.
+ * `source` — звідки позиція: з каси чи додана вручну.
  */
 export interface MenuItem {
   id: string;
@@ -23,16 +22,17 @@ export interface MenuItem {
   updated_at: string;
   photo: number | string | null;
   source: 'pos' | 'manual';
+  /** Лише для адміністратора: собівартість у копійках, `null` — невідома. У позиції з каси — лише читання. */
+  cost_price_minor?: number | null;
+  /** Лише для адміністратора: власна знижка позиції для лотів, % (10–90); `null` — діє знижка закладу. */
+  discount_percent?: number | null;
 }
 
 /** Нова позиція (`MenuItemInput`). */
-export type MenuItemInput = Pick<MenuItem, 'name' | 'category_id' | 'base_price_minor'> & { allergens?: MenuItem['allergens'] };
+export type MenuItemInput = Pick<MenuItem, 'name' | 'category_id' | 'base_price_minor'> & Partial<Pick<MenuItem, 'allergens' | 'cost_price_minor' | 'discount_percent'>>;
 
 /** Зміна позиції (`MenuItemPatch`): прочитана версія й лише змінювані поля. */
-export type MenuItemPatch = Pick<MenuItem, 'version'> & Partial<Pick<MenuItem, 'name' | 'category_id' | 'base_price_minor' | 'allergens'>>;
-
-/** Тимчасово (до слайсу 8): типи каси переїхали в `data/pos.ts`, звідси лише ре-експорт. */
-export type { PosService, PosStatus } from './pos';
+export type MenuItemPatch = Pick<MenuItem, 'version'> & Partial<Pick<MenuItem, 'name' | 'category_id' | 'base_price_minor' | 'allergens' | 'cost_price_minor' | 'discount_percent'>>;
 
 /**
  * `VALIDATION` — 400, сервер не прийняв дані; `FORBIDDEN` — 403, немає доступу; `VERSION_CONFLICT` — позицію щойно

@@ -177,10 +177,10 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
       expect(mismatches(apiItem, schemaOf('MenuItem'))).toEqual([]);
       expect(extraKeys(apiItem, 'MenuItem')).toEqual([]);
     }
-    const input: Required<MenuItemInput> = { name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: ['gluten'] };
+    const input: Required<MenuItemInput> = { name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: ['gluten'], cost_price_minor: 3800, discount_percent: 30 };
     expect(mismatches(input, schemaOf('MenuItemInput'))).toEqual([]);
     expect(extraKeys(input, 'MenuItemInput')).toEqual([]);
-    const patch: Required<MenuItemPatch> = { version: 1, name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: [] };
+    const patch: Required<MenuItemPatch> = { version: 1, name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: [], cost_price_minor: null, discount_percent: null };
     expect(mismatches(patch, schemaOf('MenuItemPatch'))).toEqual([]);
     expect(extraKeys(patch, 'MenuItemPatch')).toEqual([]);
   });

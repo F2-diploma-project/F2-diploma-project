@@ -27,7 +27,7 @@ const staffSummary = (list: Awaited<ReturnType<StaffService['list']>>) => {
 };
 
 interface Props {
-  /** `admin` — «Налаштування» адміністратора: замість підсумку дня — каса й імпорт залишків. */
+  /** `admin` — «Налаштування» адміністратора: замість підсумку дня — персонал, каса й ціни лотів. */
   variant?: 'cashier' | 'admin';
   login: string;
   service: ProfileService;
@@ -35,7 +35,7 @@ interface Props {
   staffService?: Pick<StaffService, 'list'>;
   onStaff?: () => void;
   onPos?: () => void;
-  onImport?: () => void;
+  onPricing?: () => void;
   onNotifications: () => void;
   onHelp: () => void;
   onSignOut: () => void;
@@ -58,7 +58,7 @@ function Metric({ icon, value, label }: { icon: IconName; value: number; label: 
 }
 
 /** Профіль касира (хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід) або «Налаштування» адміністратора. */
-export function ProfileScreen({ variant = 'cashier', login, service, posService, staffService, onStaff, onPos, onImport, onNotifications, onHelp, onSignOut }: Props) {
+export function ProfileScreen({ variant = 'cashier', login, service, posService, staffService, onStaff, onPos, onPricing, onNotifications, onHelp, onSignOut }: Props) {
   const isAdmin = variant === 'admin';
   const t = useTheme();
   const c = t.colors;
@@ -143,22 +143,21 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
           </View>
         </View>
         ) : null}
-        {pos || staff ? (
+        {isAdmin ? (
           <View style={[card, { paddingVertical: t.space.xs }]}>
-            {staff ? <SettingsRow icon="group" title="Персонал" subtitle={staff} onPress={onStaff} /> : null}
-            {staff && pos ? <SettingsDivider /> : null}
+            {staff ? (
+              <>
+                <SettingsRow icon="group" title="Персонал" subtitle={staff} onPress={onStaff} />
+                <SettingsDivider />
+              </>
+            ) : null}
             {pos ? (
               <>
                 <SettingsRow icon="point_of_sale" title="Каса" subtitle={pos.connected ? `${pos.provider} · підключено` : 'Не підключено'} onPress={onPos} />
                 <SettingsDivider />
-                <SettingsRow
-                  icon="sync"
-                  title="Імпорт залишків"
-                  subtitle={pos.connected && pos.import_time ? `Щодня о ${pos.import_time}` : 'Після підключення каси'}
-                  onPress={pos.connected ? onImport : undefined}
-                />
               </>
             ) : null}
+            <SettingsRow icon="sell" title="Ціни лотів" subtitle="Знижка й мінімальна націнка" onPress={onPricing} />
           </View>
         ) : null}
       </>

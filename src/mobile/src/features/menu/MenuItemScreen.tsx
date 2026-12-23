@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource, toMinor } from '../../data/format';
-import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService, type PosService, type PosStatus } from '../../data/menu';
-import { posStatus } from '../../data/pos';
+import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
+import { posStatus, type PosService, type PosStatus } from '../../data/pos';
+import { DISCOUNT_RANGE_TEXT, isValidDiscount, parsePercent } from '../../data/pricing';
 import type { AllergenCode } from '../../data/types';
 import { size, space, useTheme } from '../../theme';
 
@@ -18,6 +19,9 @@ interface Form {
   price: string;
   categoryId: string;
   allergens: AllergenCode[];
+  /** Собівартість, ₴ і знижка позиції, % — лише адміністратор; порожньо — невідома / діє знижка закладу. */
+  cost: string;
+  discount: string;
 }
 
 /** Однаковий відбиток форми для порівняння з початковими значеннями (порядок алергенів не важливий). */
@@ -25,13 +29,27 @@ const fingerprint = (f: Form) => JSON.stringify({ ...f, allergens: [...f.allerge
 
 const fromMinor = (minor: number) => (minor % 100 ? (minor / 100).toFixed(2).replace('.', ',') : String(minor / 100));
 
-/** «Позиція меню»: для позицій з каси змінюються лише категорія й алергени; `itemId = 'new'` — нова позиція вручну. */
+/** Порожнє поле — `null`; інакше число або `undefined`, якщо значення неправильне. */
+const optional = <T,>(v: string, parse: (s: string) => T | null): T | null | undefined => (v.trim() ? (parse(v) ?? undefined) : null);
+const parseDiscount = (v: string) => {
+  const n = parsePercent(v);
+  return isValidDiscount(n) ? n : null;
+};
+const parseCost = (v: string) => {
+  const n = toMinor(v);
+  return n !== null && n <= MENU_PRICE_MAX_MINOR ? n : null;
+};
+
+/**
+ * «Позиція меню»: для позицій з каси змінюються лише категорія, знижка й алергени; `itemId = 'new'` — нова позиція вручну.
+ * Собівартість і знижку позиції сервер повертає лише адміністраторові — без цих ключів полів немає.
+ */
 export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }: { itemId: string; service: MenuService; posService: PosService; onBack: () => void; onSaved: () => void }) {
   const t = useTheme();
   const c = t.colors;
   const isNew = itemId === 'new';
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [form, setForm] = useState<Form>({ name: '', price: '', categoryId: '', allergens: [] });
+  const [form, setForm] = useState<Form>({ name: '', price: '', categoryId: '', allergens: [], cost: '', discount: '' });
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +65,15 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
         if (!alive) return;
         setLoad({ state: 'ready', item, categories, pos });
         const loaded: Form = item
-          ? { name: item.name, price: fromMinor(item.base_price_minor), categoryId: item.category_id, allergens: [...item.allergens] }
-          : { name: '', price: '', categoryId: categories[0]?.id ?? '', allergens: [] };
+          ? {
+              name: item.name,
+              price: fromMinor(item.base_price_minor),
+              categoryId: item.category_id,
+              allergens: [...item.allergens],
+              cost: item.cost_price_minor != null ? fromMinor(item.cost_price_minor) : '',
+              discount: item.discount_percent != null ? String(item.discount_percent) : '',
+            }
+          : { name: '', price: '', categoryId: categories[0]?.id ?? '', allergens: [], cost: '', discount: '' };
         setForm(loaded);
         setInitial(fingerprint(loaded));
       },
@@ -82,10 +107,16 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
   const provider = pos.provider ?? 'касі';
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const toggle = (a: AllergenCode) => set({ allergens: form.allergens.includes(a) ? form.allergens.filter((x) => x !== a) : [...form.allergens, a] });
+  // Нову позицію створює лише адміністратор; у наявної поля є, коли сервер їх повернув (адміністратору).
+  const admin = !item || 'cost_price_minor' in item || 'discount_percent' in item;
   const priceMinor = toMinor(form.price);
+  const cost = optional(form.cost, parseCost);
+  const discount = optional(form.discount, parseDiscount);
   const errors = {
     name: fromPos ? null : !form.name.trim() ? 'Вкажіть назву' : form.name.trim().length > MENU_NAME_MAX ? `Не довше ${MENU_NAME_MAX} символів` : null,
     price: fromPos ? null : priceMinor === null || priceMinor < 1 || priceMinor > MENU_PRICE_MAX_MINOR ? 'Вкажіть ціну, наприклад 95 або 95,50' : null,
+    cost: fromPos || !admin || cost !== undefined ? null : 'Вкажіть собівартість, наприклад 38 або 38,50',
+    discount: !admin || discount !== undefined ? null : DISCOUNT_RANGE_TEXT,
   };
   const show = (key: keyof typeof errors) => (touched ? errors[key] : null);
   const category = categories.find((x) => x.id === form.categoryId);
@@ -93,17 +124,19 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
   const save = async () => {
     setTouched(true);
     setError(null);
-    if (errors.name || errors.price) return;
+    if (Object.values(errors).some(Boolean)) return;
     setBusy(true);
     try {
       // Алергени — у порядку довідника, щоб збереження не залежало від порядку натискань.
       const allergens = ALLERGENS.filter((a) => form.allergens.includes(a));
+      // Собівартість позиції з каси задає каса — її не надсилаємо; знижку можна змінювати завжди.
+      const pricing = admin ? { ...(fromPos ? {} : { cost_price_minor: cost ?? null }), discount_percent: discount ?? null } : {};
       if (!item) {
-        await service.create({ name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens });
+        await service.create({ name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens, ...pricing });
       } else if (fromPos) {
-        await service.update(item.id, { version: item.version, category_id: form.categoryId, allergens });
+        await service.update(item.id, { version: item.version, category_id: form.categoryId, allergens, ...pricing });
       } else {
-        await service.update(item.id, { version: item.version, name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens });
+        await service.update(item.id, { version: item.version, name: form.name.trim(), base_price_minor: priceMinor ?? 0, category_id: form.categoryId, allergens, ...pricing });
       }
       onSaved();
     } catch (e) {
@@ -112,6 +145,38 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
       setBusy(false);
     }
   };
+
+  const priceField = (
+    <TextField background="surface" containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
+  );
+  const categoryPicker = (
+    <Menu
+      visible={menuOpen}
+      onDismiss={() => setMenuOpen(false)}
+      anchorPosition="bottom"
+      contentStyle={{ backgroundColor: c.card }}
+      anchor={
+        <Pressable accessibilityRole="button" accessibilityLabel={`Категорія: ${category?.name ?? 'не вибрано'}`} onPress={() => setMenuOpen(true)}>
+          {/* Усередині кнопки — лише неінтерактивне поле й декоративний шеврон (без «кнопки в кнопці» у вебі). */}
+          <View pointerEvents="none">
+            <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="chevron_right" accessible={false} importantForAccessibility="no-hide-descendants" />
+          </View>
+        </Pressable>
+      }
+    >
+      {categories.map((cat) => (
+        <Menu.Item
+          key={cat.id}
+          title={cat.name}
+          titleStyle={[t.type.bodyLarge, { color: c.onSurface }]}
+          onPress={() => {
+            set({ categoryId: cat.id });
+            setMenuOpen(false);
+          }}
+        />
+      ))}
+    </Menu>
+  );
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
@@ -123,46 +188,45 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
               <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
-                <Icon name={fromPos ? 'point_of_sale' : 'edit'} color={c.primary} size={t.size.iconTag} />
-                <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? `з каси ${provider}` : 'додано вручну'}</Text>
+                <Icon name={fromPos ? 'sync' : 'edit'} color={c.primary} size={t.size.iconTag} />
+                <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? 'З каси' : 'додано вручну'}</Text>
               </View>
             </View>
           ) : null}
-          {fromPos ? <Banner kind="info" icon="point_of_sale" text={`Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`} /> : null}
+          {fromPos ? (
+            <Banner
+              kind="info"
+              icon="point_of_sale"
+              text={admin ? `Назва, ціна й собівартість змінюються в ${provider}. Тут — категорія, знижка й алергени.` : `Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`}
+            />
+          ) : null}
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="menu-fields" style={{ gap: t.space.sm }}>
           <TextField background="surface" label="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={show('name')} maxLength={MENU_NAME_MAX} />
-          <View style={[styles.row, styles.top, { gap: t.space.md }]}>
-            <TextField background="surface" containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
-            <View style={styles.flex}>
-              <Menu
-                visible={menuOpen}
-                onDismiss={() => setMenuOpen(false)}
-                anchorPosition="bottom"
-                contentStyle={{ backgroundColor: c.card }}
-                anchor={
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Категорія: ${category?.name ?? 'не вибрано'}`} onPress={() => setMenuOpen(true)}>
-                    {/* Усередині кнопки — лише неінтерактивне поле й декоративний шеврон (без «кнопки в кнопці» у вебі). */}
-                    <View pointerEvents="none">
-                      <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="chevron_right" accessible={false} importantForAccessibility="no-hide-descendants" />
-                    </View>
-                  </Pressable>
-                }
-              >
-                {categories.map((cat) => (
-                  <Menu.Item
-                    key={cat.id}
-                    title={cat.name}
-                    titleStyle={[t.type.bodyLarge, { color: c.onSurface }]}
-                    onPress={() => {
-                      set({ categoryId: cat.id });
-                      setMenuOpen(false);
-                    }}
-                  />
-                ))}
-              </Menu>
+          {admin ? (
+            <>
+              <View style={[styles.row, styles.top, { gap: t.space.md }]}>
+                {priceField}
+                <TextField background="surface" containerStyle={styles.flex} label="Собівартість, ₴" value={form.cost} onChangeText={(cost) => set({ cost })} disabled={fromPos} keyboardType="decimal-pad" error={show('cost')} />
+              </View>
+              {categoryPicker}
+              <TextField
+                background="surface"
+                label="Знижка для цієї страви, %"
+                value={form.discount}
+                onChangeText={(discount) => set({ discount })}
+                keyboardType="number-pad"
+                maxLength={3}
+                error={show('discount')}
+                hint="Порожньо — діє знижка закладу"
+              />
+            </>
+          ) : (
+            <View style={[styles.row, styles.top, { gap: t.space.md }]}>
+              {priceField}
+              <View style={styles.flex}>{categoryPicker}</View>
             </View>
-          </View>
+          )}
           </View>
           <View style={{ gap: t.space.sm }}>
             <View style={{ gap: t.space.xs }}>

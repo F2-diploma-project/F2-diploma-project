@@ -5,7 +5,7 @@ import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, TopBar } from '../../components/ui';
-import { ALLERGEN_LABEL, formatDiscount, formatPrice, formatTime, imageSource } from '../../data/format';
+import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
 import { FORBIDDEN_TEXT } from '../../data/staff';
@@ -122,10 +122,24 @@ function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo']; status
   );
 }
 
+/**
+ * Підказка «Нижче собівартості» (PRD 4.13) — лише підказка, збереження не блокує. Адміністратор бачить поріг і суму наживо,
+ * касир — лише текст за збереженою ціною (`below_cost`), без собівартості.
+ */
+function belowCostHint(lot: StaffLot, priceMinor: number, admin: boolean): string | null {
+  if (admin) {
+    const floor = lot.price_floor_minor;
+    return floor != null && priceMinor > 0 && priceMinor < floor ? `Нижче собівартості (${formatMoney(floor)}).` : null;
+  }
+  return lot.below_cost ? 'Нижче собівартості.' : null;
+}
+
 /** Редагування й публікація чернетки лота (з фото вітрини) або нова чернетка вручну (`lotId === 'new'`). */
-export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }: {
+export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved, onPublished }: {
   lotId: string;
   service: LotsService;
+  /** Адміністратор бачить поріг «Не в збиток» із сумою. */
+  admin?: boolean;
   onBack: () => void;
   onSaved: () => void;
   onPublished: (lotId: string) => void;
@@ -183,6 +197,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
   const priceMinor = toMinor(form.price) ?? 0;
   const regularMinor = isNew ? toMinor(form.regular) : lot.regular_price_minor;
   const discount = priceMinor > 0 ? formatDiscount(priceMinor, regularMinor) : null;
+  const belowCost = belowCostHint(lot, priceMinor, admin);
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const toggle = (a: AllergenCode) => set({ allergens: form.allergens.includes(a) ? form.allergens.filter((x) => x !== a) : [...form.allergens, a] });
 
@@ -266,7 +281,7 @@ export function DraftLotScreen({ lotId, service, onBack, onSaved, onPublished }:
           ) : (
             <TextField
               {...field('Нова ціна, ₴', 'price')}
-              hint={lot.regular_price_minor ? `Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ') : null}
+              hint={belowCost ?? (lot.regular_price_minor ? `Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ') : null)}
               value={form.price}
               onChangeText={(price) => set({ price })}
               keyboardType="decimal-pad"

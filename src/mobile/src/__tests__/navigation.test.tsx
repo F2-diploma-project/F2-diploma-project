@@ -186,7 +186,7 @@ describe('Навігація адміністратора', () => {
     expect(screen.getByRole('tab', { name: 'Меню' })).toBeSelected();
     await user.press(await screen.findByRole('button', { name: /^Круасан з мигдалем/ }, { timeout: 3000 }));
     expect(await screen.findByRole('header', { name: 'Позиція меню' })).toBeOnTheScreen();
-    expect(await screen.findByText('з каси Poster', {}, { timeout: 3000 })).toBeOnTheScreen();
+    expect(await screen.findByText('З каси', {}, { timeout: 3000 })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     expect(await screen.findByRole('header', { name: 'Меню' })).toBeOnTheScreen();
   });

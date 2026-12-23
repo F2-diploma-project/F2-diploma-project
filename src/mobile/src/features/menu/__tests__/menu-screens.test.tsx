@@ -93,8 +93,8 @@ describe('Меню', () => {
 describe('Позиція меню', () => {
   it('з каси: назва й ціна лише для читання, пояснення, мітка «з каси Poster»', async () => {
     await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={jest.fn()} onSaved={jest.fn()} />);
-    expect(await screen.findByText('з каси Poster')).toBeOnTheScreen();
-    expect(screen.getByText(/Назва й ціна змінюються в Poster/)).toBeOnTheScreen();
+    expect(await screen.findByText('З каси')).toBeOnTheScreen();
+    expect(screen.getByText('Назва, ціна й собівартість змінюються в Poster. Тут — категорія, знижка й алергени.')).toBeOnTheScreen();
     expect(screen.getByLabelText('Назва')).toHaveDisplayValue('Круасан з мигдалем');
     expect(screen.getByLabelText('Назва')).not.toBeEnabled();
     expect(screen.getByLabelText('Ціна, ₴')).toHaveDisplayValue('95');
@@ -175,6 +175,89 @@ describe('Позиція меню', () => {
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     await user.press(screen.getByRole('button', { name: 'Вийти без збереження' }));
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Собівартість і знижка позиції (TC-4.13, TC-12.17)', () => {
+  const open = async (itemId: string, service?: MenuService) => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const onSaved = jest.fn();
+    await wrap(<MenuItemScreen itemId={itemId} service={service ?? backend.menu} posService={backend.pos} onBack={jest.fn()} onSaved={onSaved} />);
+    return { backend, onSaved, user: userEvent.setup() };
+  };
+
+  it('позиція з каси: собівартість лише для читання, знижка редагується, підказка «Порожньо — діє знижка закладу»', async () => {
+    await open('menu-croissant');
+    const cost = await screen.findByLabelText('Собівартість, ₴');
+    expect(cost).toHaveDisplayValue('38');
+    expect(cost).not.toBeEnabled();
+    expect(screen.getByLabelText('Знижка для цієї страви, %')).toHaveDisplayValue('30');
+    expect(screen.getByLabelText('Знижка для цієї страви, %')).toBeEnabled();
+    expect(screen.getByText('Порожньо — діє знижка закладу')).toBeOnTheScreen();
+  });
+
+  it('позиція з каси: знижку можна змінити, назва й ціна лишаються без змін', async () => {
+    const { backend, onSaved, user } = await open('menu-croissant');
+    const spy = jest.spyOn(backend.menu, 'update');
+    await user.clear(await screen.findByLabelText('Знижка для цієї страви, %'));
+    await user.type(screen.getByLabelText('Знижка для цієї страви, %'), '45');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const patch = spy.mock.calls[0][1];
+    expect(patch).toMatchObject({ discount_percent: 45 });
+    expect(patch).not.toHaveProperty('name');
+    expect(patch).not.toHaveProperty('base_price_minor');
+    expect(patch).not.toHaveProperty('cost_price_minor');
+    expect((await backend.menu.get('menu-croissant')).discount_percent).toBe(45);
+  });
+
+  it('порожня знижка зберігається як null (діє знижка закладу)', async () => {
+    const { backend, onSaved, user } = await open('menu-croissant');
+    await user.clear(await screen.findByLabelText('Знижка для цієї страви, %'));
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect((await backend.menu.get('menu-croissant')).discount_percent).toBeNull();
+  });
+
+  it('додана вручну: собівартість редагується й зберігається в копійках', async () => {
+    const { backend, onSaved, user } = await open('menu-lemonade');
+    const cost = await screen.findByLabelText('Собівартість, ₴');
+    expect(cost).toBeEnabled();
+    await user.type(cost, '22,50');
+    await user.type(screen.getByLabelText('Знижка для цієї страви, %'), '40');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(await backend.menu.get('menu-lemonade')).toMatchObject({ cost_price_minor: 2250, discount_percent: 40 });
+  });
+
+  it.each([['9'], ['91'], ['abc']])('знижка «%s» — помилка «Від 10 до 90», не зберігає', async (value) => {
+    const { backend, onSaved, user } = await open('menu-lemonade');
+    const spy = jest.spyOn(backend.menu, 'update');
+    await user.type(await screen.findByLabelText('Знижка для цієї страви, %'), value);
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Від 10 до 90')).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('сервер повернув VALIDATION на знижку — текст про дані позиції', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const service: MenuService = { ...backend.menu, update: () => Promise.reject(new MenuError('VALIDATION')) };
+    const { user } = await open('menu-lemonade', service);
+    await user.type(await screen.findByLabelText('Знижка для цієї страви, %'), '40');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText(/Сервер не прийняв дані позиції/)).toBeOnTheScreen();
+  });
+
+  it('відповідь без полів собівартості й знижки (не адміністратор) — полів немає', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const base = await backend.menu.get('menu-lemonade');
+    const { cost_price_minor: _c, discount_percent: _d, ...cashierView } = base;
+    const service: MenuService = { ...backend.menu, get: () => Promise.resolve(cashierView) };
+    await open('menu-lemonade', service);
+    await screen.findByLabelText('Назва');
+    expect(screen.queryByLabelText('Собівартість, ₴')).toBeNull();
+    expect(screen.queryByLabelText('Знижка для цієї страви, %')).toBeNull();
   });
 });
 
