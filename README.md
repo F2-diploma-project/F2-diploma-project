@@ -26,6 +26,7 @@
 | `src/backend/` | Серверна частина: NestJS API та обробник черги розпізнавання |
 | `src/mobile/` | Мобільний застосунок Expo (React Native) для касира й адміністратора |
 | `contracts/` | REST-контракт B2B ↔ B2C (OpenAPI) |
+| `deploy/` | Розгортання на сервері: Docker Compose, Caddy (HTTPS), автоматичне оновлення сервера |
 | `docs/` | Пояснювальна записка, SRS, ADR, специфікація API, UML |
 
 ## Технологічний стек
@@ -58,7 +59,7 @@ npm run admin:create -- --login admin.taras --name "Тарас Бойко" --ven
 
 ### Фото вітрини: MinIO і Worker
 
-Фото зберігаються в S3-сховищі. Локально це MinIO, він запускається тією самою командою `docker compose up -d --wait` разом із PostgreSQL і Redis. Образ `pgsty/minio` зафіксований за дайджестом: це збірка спільноти, бо офіційного образу `minio/minio` на Docker Hub більше немає. Вона потрібна лише для локальної розробки й CI. Консоль MinIO відкривається на порту 9001. Порти MinIO (9000 і 9001) відкриті лише на `127.0.0.1`, тобто з цього комп'ютера.
+Фото зберігаються в S3-сховищі. Локально це MinIO, він запускається тією самою командою `docker compose up -d --wait` разом із PostgreSQL і Redis. Образ `pgsty/minio` зафіксований за дайджестом: це збірка спільноти, бо офіційного образу `minio/minio` на Docker Hub більше немає. Вона використовується для локальної розробки, CI і на сервері (див. «Розгортання»). Консоль MinIO відкривається на порту 9001. Порти MinIO (9000 і 9001) відкриті лише на `127.0.0.1`, тобто з цього комп'ютера.
 
 Один раз після першого запуску MinIO створіть бакет (з `src/backend/`, після `npm run build`):
 
@@ -89,3 +90,19 @@ npm run start:worker:dev   # режим розробки, перезапуск �
 ```bash
 npm ci && npx expo start
 ```
+
+## Розгортання
+
+Система працює на одному безкоштовному сервері Oracle Cloud у Docker Compose: API, Worker, PostgreSQL, Redis, MinIO і Caddy, який дає HTTPS-адресу `https://<IP-з-дефісами>.sslip.io`. Міграції застосовуються автоматично перед кожним запуском API. Після кожного мерджу в `main` із зеленим Backend CI конвеєр [Deploy](.github/workflows/deploy.yml) оновлює сервер. Покрокова інструкція — [`deploy/README.md`](deploy/README.md).
+
+Перевірити збірку локально (з `deploy/`):
+
+```bash
+./init-env.sh localhost && docker compose -f docker-compose.prod.yml up -d --build --wait
+curl -k https://localhost/v1/health
+docker compose -f docker-compose.prod.yml down -v && rm .env
+```
+
+## E2E-тести (Maestro)
+
+Сценарії в `src/mobile/.maestro/` проходять застосунок у симуляторі iOS на тестових даних: касир видає замовлення за кодом, адміністратор відкриває форму нового касира. Запуск і вимоги — [`src/mobile/.maestro/README.md`](src/mobile/.maestro/README.md). У CI не запускаються: потрібен macOS-раннер із симулятором.
