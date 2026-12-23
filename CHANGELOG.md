@@ -5,6 +5,7 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 ## 2026-12-23
 
 ### Розгортання на сервері й E2E-тести — 17:43 UTC
+
 **Summary:** Систему можна запустити на безкоштовному сервері з постійною HTTPS-адресою, а сценарії касира й адміністратора перевіряються автоматично в симуляторі.
 **Details:** Додано збірку бекенду в Docker-образ, набір сервісів для сервера (API, воркер, база, Redis, сховище фото, HTTPS через Caddy), автоматичні міграції перед запуском, скрипт, що сам створює секрети на сервері, і автоматичне оновлення сервера з GitHub після зеленого CI на main. Сценарії Maestro вперше запущено: 2 з 2 пройшли.
 **Technical details:** New production deployment for a single Oracle Cloud Always Free VM: one backend image (API, Worker, migrations as one-off job), internal-only PostgreSQL/Redis/MinIO, Caddy with automatic Let's Encrypt on an sslip.io name, and a GitHub Actions deploy job over SSH gated on Backend CI. No application code, API contract or schema changes.
