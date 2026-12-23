@@ -5,6 +5,7 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 ## 2026-12-23
 
 ### Підключення каси Poster — 14:48 UTC
+
 **Summary:** Адміністратор може підключити касу Poster, і товари з її складу щодня самі стають лотами.
 **Details:** Підключення каси Poster за ключем і назвою акаунта: сервер перевіряє, що ключ належить саме цьому акаунту. Імпорт меню й залишків за розкладом чи кнопкою «Імпортувати зараз»; лоти — лише з товарів (страви додаються через Snap & Sell). Списання в касі одразу зменшує лот. Журнал імпортів. Екран «Ціни лотів»: знижка закладу, мінімальна націнка; ціна лота не нижча за собівартість. Локальний імітатор Poster.
 **Technical details:** Adds role-gated (admin) API endpoints for the POS connection, import journal and pricing settings, plus a public signature-protected Poster webhook. The Worker gets a new import queue with a daily per-venue scheduler. Mobile app: a new «Каса» flow and a «Ціни лотів» screen. Needs a database migration (new tables, new columns on venues, menu items and lots) and new configuration (token encryption key, Poster application secret). Snap & Sell drafts now use the same pricing rule.
