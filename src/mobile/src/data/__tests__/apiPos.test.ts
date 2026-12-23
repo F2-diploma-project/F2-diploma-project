@@ -34,7 +34,9 @@ describe('сервіс каси через бекенд (/v1/venue/pos-connectio
   });
 
   it.each([
-    ['400 → TOKEN_REJECTED', json(400, { code: 'VALIDATION_ERROR', message: 'x', details: { field: 'token' } }), 'TOKEN_REJECTED'],
+    ['400 → TOKEN_REJECTED', json(400, { code: 'VALIDATION_ERROR', message: 'x', details: { fields: [{ field: 'token', issue: 'was rejected by the POS' }] } }), 'TOKEN_REJECTED'],
+    ['400 account_mismatch → ACCOUNT_MISMATCH', json(400, { code: 'VALIDATION_ERROR', message: 'x', details: { fields: [{ field: 'account', issue: 'account_mismatch' }] } }), 'ACCOUNT_MISMATCH'],
+    ['400 інша помилка поля account → VALIDATION', json(400, { code: 'VALIDATION_ERROR', message: 'x', details: { fields: [{ field: 'account', issue: 'must contain only lowercase latin letters' }] } }), 'VALIDATION'],
     ['409 → ACCOUNT_TAKEN', json(409, { code: 'POS_ACCOUNT_TAKEN', message: 'x' }), 'ACCOUNT_TAKEN'],
     ['503 → UNAVAILABLE', json(503, { code: 'SERVICE_UNAVAILABLE', message: 'x' }), 'UNAVAILABLE'],
     ['немає зв’язку → NETWORK', 'offline' as const, 'NETWORK'],

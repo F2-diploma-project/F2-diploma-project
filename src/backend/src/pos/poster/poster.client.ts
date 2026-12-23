@@ -1,5 +1,6 @@
 import type { PosLeftover, PosMenu, PosMenuProduct, PosProvider } from '../pos-provider.port';
 import { PosTokenRejectedError, PosUnavailableError } from '../pos-provider.port';
+import { ACCOUNT_MAX, normalizePosterAccount } from '../pos.dto';
 
 export const DEFAULT_POSTER_API_BASE_URL = 'https://joinposter.com/api';
 const REQUEST_TIMEOUT_MS = 5000;
@@ -13,6 +14,7 @@ const PRICE_MAX = 10_000_000;
 const FALLBACK_CATEGORY = 'Без категорії';
 /** `ingredients_type` of storage.getStorageLeftovers: 1 ingredient, 2 goods. Only goods become lots. */
 const GOODS_LEFTOVER_TYPE = '2';
+const ACCOUNT_NAME = new RegExp(`^[a-z0-9-]{1,${String(ACCOUNT_MAX)}}$`);
 
 type Json = Record<string, unknown>;
 
@@ -106,6 +108,15 @@ export class PosterClient implements PosProvider {
     if (!Array.isArray(response)) throw new PosUnavailableError('bad_response');
     const products = response.map(toPosMenuProduct).filter((p): p is PosMenuProduct => p !== null);
     return { products, skipped: response.length - products.length };
+  }
+
+  /** settings.getAllSettings → COMPANY_ID, the account name of the token (e.g. `pekarnia-zhito`). */
+  async fetchAccount(token: string): Promise<string> {
+    const response = await this.call('settings.getAllSettings', token);
+    if (!isObject(response)) throw new PosUnavailableError('bad_response');
+    const account = normalizePosterAccount(response.COMPANY_ID);
+    if (typeof account !== 'string' || !ACCOUNT_NAME.test(account)) throw new PosUnavailableError('bad_response');
+    return account;
   }
 
   async fetchLeftovers(token: string): Promise<PosLeftover[]> {

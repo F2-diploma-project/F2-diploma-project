@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { TokenCipher } from './token-cipher';
+import { CURRENT_TOKEN_KEY_ID, TokenCipher, TokenKeyMismatchError } from './token-cipher';
 
 const TOKEN = '686d9d17e7b4a2f11f3e1f3a9c1c1ea0:9f2b7a4c';
 
@@ -10,7 +10,7 @@ describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
   it('decrypts what it encrypted (TC-1.14)', () => {
     const encrypted = cipher.encrypt(TOKEN, venueId);
 
-    expect(cipher.decrypt(encrypted, venueId)).toBe(TOKEN);
+    expect(cipher.decrypt(encrypted, venueId, CURRENT_TOKEN_KEY_ID)).toBe(TOKEN);
   });
 
   it('uses a 12-byte nonce and a 16-byte tag, and keeps the plaintext out of the ciphertext', () => {
@@ -33,13 +33,13 @@ describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
   it('does not decrypt for another venue id (AAD mismatch, TC-1.15)', () => {
     const encrypted = cipher.encrypt(TOKEN, venueId);
 
-    expect(() => cipher.decrypt(encrypted, randomUUID())).toThrow();
+    expect(() => cipher.decrypt(encrypted, randomUUID(), CURRENT_TOKEN_KEY_ID)).toThrow();
   });
 
   it('does not decrypt with another key', () => {
     const encrypted = cipher.encrypt(TOKEN, venueId);
 
-    expect(() => new TokenCipher(randomBytes(32)).decrypt(encrypted, venueId)).toThrow();
+    expect(() => new TokenCipher(randomBytes(32)).decrypt(encrypted, venueId, CURRENT_TOKEN_KEY_ID)).toThrow();
   });
 
   it('rejects a tampered ciphertext without leaking the plaintext', () => {
@@ -49,7 +49,7 @@ describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
 
     let message = '';
     try {
-      cipher.decrypt({ ...encrypted, ciphertext: tampered }, venueId);
+      cipher.decrypt({ ...encrypted, ciphertext: tampered }, venueId, CURRENT_TOKEN_KEY_ID);
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
     }
@@ -63,7 +63,22 @@ describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
     const tag = Buffer.from(encrypted.tag);
     tag[0] = (tag[0] ?? 0) ^ 0xff;
 
-    expect(() => cipher.decrypt({ ...encrypted, tag }, venueId)).toThrow();
+    expect(() => cipher.decrypt({ ...encrypted, tag }, venueId, CURRENT_TOKEN_KEY_ID)).toThrow();
+  });
+
+  it('fails closed when the stored key id is not the key in use (no guessing with the current key)', () => {
+    const encrypted = cipher.encrypt(TOKEN, venueId);
+
+    let caught: unknown;
+    try {
+      cipher.decrypt(encrypted, venueId, CURRENT_TOKEN_KEY_ID + 1);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(TokenKeyMismatchError);
+    expect((caught as TokenKeyMismatchError).code).toBe('token_key_mismatch');
+    expect((caught as Error).message).not.toContain(TOKEN);
   });
 
   it('rejects a key that is not 32 bytes', () => {

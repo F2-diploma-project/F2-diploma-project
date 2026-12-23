@@ -76,6 +76,7 @@ describe('POS connection management (slice 3)', () => {
       const other = await t.createVenue({ name: 'Інший', timezone: 'Europe/Warsaw' });
       await t.createStaff({ venueId: other, login: 'admin.pl', role: 'admin' });
       const token = (await t.login('admin.pl')).access_token;
+      poster.accounts.set(TOKEN_2, 'cafe-pl');
       await connect({ account: 'cafe-pl', token: TOKEN_2 }, token).expect(200);
 
       expect((await schedulerFor(other))?.tz).toBe('Europe/Warsaw');
@@ -220,6 +221,52 @@ describe('POS connection management (slice 3)', () => {
       expect((await t.pool.query(`SELECT 1 FROM pos_connections WHERE venue_id = $1`, [venueId])).rowCount).toBe(0);
     });
 
+    it('a key of another Poster account: 400 account_mismatch, nothing saved, nothing queued (Gate 3)', async () => {
+      poster.accounts.set(TOKEN_2, 'pekarnia-insha');
+      const log = captureLogs();
+      let body: { code: string; details?: { fields?: { field: string; issue: string }[] } };
+      try {
+        body = (await connect({ account: ACCOUNT, token: TOKEN_2 }).expect(400)).body as typeof body;
+      } finally { log.restore(); }
+
+      expect(body.code).toBe('VALIDATION_ERROR');
+      expect(body.details?.fields).toEqual([{ field: 'account', issue: 'account_mismatch' }]);
+      expect(poster.requests.some((r) => r.method === 'settings.getAllSettings' && r.query.token === TOKEN_2)).toBe(true);
+      expect(log.lines.some((l) => l.includes('pos.account_mismatch'))).toBe(true);
+      expect(log.lines.join('\n')).not.toContain(TOKEN_2);
+      expect((await t.pool.query(`SELECT 1 FROM pos_connections`)).rowCount).toBe(0);
+      expect((await t.pool.query(`SELECT 1 FROM pos_import_runs`)).rowCount).toBe(0);
+      expect(await schedulerFor(venueId)).toBeUndefined();
+    });
+
+    it('a key of another account does not change an existing connection (Gate 3)', async () => {
+      await connect().expect(200);
+      const before = await t.pool.query(`SELECT account, token_ciphertext, version FROM pos_connections`);
+      poster.accounts.set(TOKEN_2, 'pekarnia-sosed');
+
+      await connect({ account: 'cafe-new', token: TOKEN_2 }).expect(400);
+
+      expect((await t.pool.query(`SELECT account, token_ciphertext, version FROM pos_connections`)).rows).toEqual(before.rows);
+    });
+
+    it('stores the account Poster confirmed for the key (typed as the full address)', async () => {
+      poster.accounts.set(TOKEN_2, 'Cafe-Zhyto');
+
+      const response = await connect({ account: 'https://cafe-zhyto.joinposter.com/', token: TOKEN_2 }).expect(200);
+
+      expect((response.body as ConnBody).account).toBe(ACCOUNT);
+      expect((await t.pool.query(`SELECT account FROM pos_connections`)).rows).toEqual([{ account: ACCOUNT }]);
+    });
+
+    it('Poster down while reading the account: 503 and nothing saved', async () => {
+      poster.failNext = 1;
+      poster.failOnly = 'settings.getAllSettings';
+
+      await connect().expect(503);
+
+      expect((await t.pool.query(`SELECT 1 FROM pos_connections`)).rowCount).toBe(0);
+    });
+
     it('changing the account clears external_id of pos items (TC-1.8)', async () => {
       await connect().expect(200);
       const category = await t.pool.query<{ id: string }>(`INSERT INTO categories (venue_id, name) VALUES ($1, 'К') RETURNING id`, [venueId]);
@@ -227,6 +274,7 @@ describe('POS connection management (slice 3)', () => {
         `INSERT INTO menu_items (venue_id, category_id, name, base_price_minor, source, external_id) VALUES ($1, $2, 'Борщ', 9500, 'pos', '102')`,
         [venueId, category.rows[0]?.id]);
 
+      poster.accounts.set(TOKEN_2, 'cafe-new');
       await connect({ account: 'cafe-new', token: TOKEN_2 }).expect(200);
 
       const items = await t.pool.query<{ external_id: string | null; source: string }>(`SELECT external_id, source FROM menu_items WHERE venue_id = $1`, [venueId]);
@@ -262,6 +310,7 @@ describe('POS connection management (slice 3)', () => {
       const other = await t.createVenue({ name: 'Інший' });
       await t.createStaff({ venueId: other, login: 'admin.other', role: 'admin' });
       const otherToken = (await t.login('admin.other')).access_token;
+      poster.accounts.set(TOKEN_2, 'cafe-other');
       await connect({ account: 'cafe-other', token: TOKEN_2 }, otherToken).expect(200);
       const jobsOf = async (id: string) =>
         (await queue.getJobs(['waiting', 'delayed', 'prioritized'])).filter((j) => (j.data as { venueId?: string }).venueId === id);

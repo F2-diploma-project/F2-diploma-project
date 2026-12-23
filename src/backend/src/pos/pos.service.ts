@@ -41,12 +41,12 @@ export class PosService {
 
   /**
    * Connects the venue (or replaces its key): the account must not belong to another venue, the POS must accept
-   * the token, then the encrypted token is saved, the first menu import is queued and the daily scheduler is set (UC-1).
+   * the token and confirm that it belongs to the typed account (Poster answers a token on any subdomain), then the encrypted token is saved, the first menu import is queued and the daily scheduler is set (UC-1).
    * A new account forgets the POS ids of the venue's items: they belong to the old account.
    */
-  async connect(userId: string, venueId: string, account: string, token: string): Promise<PosConnectionRecord> {
-    if (await posRepository.isAccountTakenElsewhere(this.pool, venueId, account)) throw this.accountTaken(userId, venueId);
-    await this.verifyToken(userId, venueId, token);
+  async connect(userId: string, venueId: string, typedAccount: string, token: string): Promise<PosConnectionRecord> {
+    if (await posRepository.isAccountTakenElsewhere(this.pool, venueId, typedAccount)) throw this.accountTaken(userId, venueId);
+    const account = await this.verifyToken(userId, venueId, typedAccount, token);
     const encrypted = this.cipher.encrypt(token, venueId);
 
     let saved: { connection: PosConnectionRecord; runId: string | null; accountChanged: boolean };
@@ -176,9 +176,12 @@ export class PosService {
     return ApiError.posAccountTaken();
   }
 
-  private async verifyToken(userId: string, venueId: string, token: string): Promise<void> {
+  /** Checks the token and returns the account Poster confirmed for it; another account than the typed one is a 400. */
+  private async verifyToken(userId: string, venueId: string, account: string, token: string): Promise<string> {
+    let confirmed: string;
     try {
       await this.provider.fetchMenu(token);
+      confirmed = await this.provider.fetchAccount(token);
     } catch (error) {
       if (error instanceof PosTokenRejectedError) {
         this.logger.warn(JSON.stringify({ event: 'pos.token_rejected', venue_id: venueId, user_id: userId }));
@@ -187,5 +190,10 @@ export class PosService {
       this.logger.warn(JSON.stringify({ event: 'pos.verify_failed', venue_id: venueId, error: describeError(error) }));
       throw ApiError.serviceUnavailable();
     }
+    if (confirmed !== account) {
+      this.logger.warn(JSON.stringify({ event: 'pos.account_mismatch', venue_id: venueId, user_id: userId, account }));
+      throw ApiError.validation([{ field: 'account', issue: 'account_mismatch' }]);
+    }
+    return confirmed;
   }
 }

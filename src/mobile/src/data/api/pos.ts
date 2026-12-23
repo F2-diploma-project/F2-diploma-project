@@ -4,9 +4,22 @@ import { ApiRequestError, type ApiClient } from './client';
 
 const PATH = '/v1/venue/pos-connection';
 
+/** Поля помилки `400 VALIDATION_ERROR`: `details.fields: [{ field, issue }]` (контракт `BadRequest`). */
+function invalidFields(details: Record<string, unknown> | undefined): { field: unknown; issue: unknown }[] {
+  const fields = details?.fields;
+  return Array.isArray(fields) ? fields.filter((f): f is { field: unknown; issue: unknown } => typeof f === 'object' && f !== null) : [];
+}
+
+function validationError(details: Record<string, unknown> | undefined): PosError {
+  const fields = invalidFields(details);
+  if (fields.some((f) => f.field === 'account' && f.issue === 'account_mismatch')) return new PosError('ACCOUNT_MISMATCH');
+  if (fields.some((f) => f.field === 'token')) return new PosError('TOKEN_REJECTED');
+  return new PosError('VALIDATION');
+}
+
 function toPosError(e: unknown): PosError {
   if (e instanceof ApiRequestError) {
-    if (e.status === 400) return new PosError(e.details?.field === 'token' ? 'TOKEN_REJECTED' : 'VALIDATION');
+    if (e.status === 400) return validationError(e.details);
     if (e.status === 403) return new PosError('FORBIDDEN');
     if (e.status === 409) return new PosError('ACCOUNT_TAKEN');
     if (e.status === 503) return new PosError('UNAVAILABLE');

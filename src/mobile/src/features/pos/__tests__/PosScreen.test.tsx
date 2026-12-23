@@ -115,6 +115,18 @@ describe('Каса · не підключено (TC-1.18)', () => {
     expect(screen.getByRole('button', { name: 'Підключити' })).toBeEnabled();
   });
 
+  it('Gate 3: ключ іншого акаунта Poster → речення під полем акаунта', async () => {
+    const svc = notConnected();
+    svc.connect.mockRejectedValue(new PosError('ACCOUNT_MISMATCH'));
+    const { user } = await open(svc);
+    await user.type(await screen.findByLabelText('Акаунт Poster'), 'pekarnia-zhyto');
+    await user.type(screen.getByLabelText('Ключ інтеграції'), TOKEN);
+    await user.press(screen.getByRole('button', { name: 'Підключити' }));
+    expect(await screen.findByText('Ключ належить іншому акаунту Poster. Перевірте назву закладу.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Сервер не прийняв дані/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Підключити' })).toBeEnabled();
+  });
+
   it('мережева помилка → повне речення з діями, не «NETWORK»', async () => {
     const svc = notConnected();
     svc.connect.mockRejectedValue(new PosError('NETWORK'));

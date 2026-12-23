@@ -32,7 +32,7 @@ export class ImportMenuUseCase {
       return;
     }
 
-    const token = this.cipher.decrypt(secret.token, run.venueId);
+    const token = this.cipher.decrypt(secret.token, run.venueId, secret.tokenKeyId);
     const menu = await this.provider.fetchMenu(token);
 
     const counts = await withTransaction(this.pool, async (client) => {

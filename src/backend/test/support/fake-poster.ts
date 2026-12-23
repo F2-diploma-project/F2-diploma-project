@@ -4,7 +4,8 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 /**
  * In-process stand-in for the Poster API (https://dev.joinposter.com/docs/v3/web), for e2e tests.
  * Requests look like `GET <base>/<method>?token=...`, answers are `{ response: ... }` or `{ error: { code, message } }`.
- * Only what the integration reads: menu.getProducts, storage.getStorageLeftovers, error 11 (bad token),
+ * Only what the integration reads: menu.getProducts, storage.getStorageLeftovers, settings.getAllSettings (COMPANY_ID,
+ * the account the token belongs to), error 11 (bad token),
  * and a signed `stock` webhook builder. Never part of the production routes.
  */
 
@@ -57,6 +58,9 @@ export interface FakePosterRequest {
   query: Record<string, string>;
   rawUrl: string;
 }
+
+/** The account (COMPANY_ID) a valid token belongs to unless `accounts` names another; the tests connect with it. */
+export const DEFAULT_ACCOUNT = 'cafe-zhyto';
 
 export const TOKEN_REJECTED = { error: { code: 11, message: 'Bad access token' } } as const;
 
@@ -132,6 +136,8 @@ export interface FakePoster {
   baseUrl: string;
   /** Tokens the fake accepts; any other token gets error 11. */
   validTokens: Set<string>;
+  /** COMPANY_ID that settings.getAllSettings answers per token; a token not listed belongs to DEFAULT_ACCOUNT. */
+  accounts: Map<string, string>;
   products: PosterProduct[];
   leftovers: PosterLeftover[];
   /** Every request the fake received, in order. */
@@ -155,6 +161,7 @@ export async function startFakePoster(port: number): Promise<FakePoster> {
   const fake: FakePoster = {
     baseUrl: `http://127.0.0.1:${String(port)}/api`,
     validTokens: new Set<string>(),
+    accounts: new Map<string, string>(),
     products: structuredClone(DEFAULT_PRODUCTS),
     leftovers: [],
     requests: [],
@@ -163,6 +170,7 @@ export async function startFakePoster(port: number): Promise<FakePoster> {
     leftoversDelayMs: 0,
     reset: () => {
       fake.validTokens.clear();
+      fake.accounts.clear();
       fake.products = structuredClone(DEFAULT_PRODUCTS);
       fake.leftovers = [];
       fake.requests = [];
@@ -194,6 +202,11 @@ export async function startFakePoster(port: number): Promise<FakePoster> {
     }
     if (method === 'menu.getProducts') {
       send(res, 200, { response: fake.products });
+      return;
+    }
+    if (method === 'settings.getAllSettings') {
+      const account = fake.accounts.get(query.token) ?? DEFAULT_ACCOUNT;
+      send(res, 200, { response: { COMPANY_ID: account, company_name: `Заклад ${account}`, currency: { currency_code_iso: 'UAH' } } });
       return;
     }
     if (method === 'storage.getStorageLeftovers') {

@@ -1,4 +1,5 @@
 import { PosTokenRejectedError, PosUnavailableError } from '../pos/pos-provider.port';
+import { TokenKeyMismatchError } from '../pos/token-cipher';
 import { POS_IMPORT_ATTEMPTS, POS_IMPORT_BACKOFF_MS } from '../pos/pos.queue';
 import { classifyPosFailure, posRetryJobOptions } from './pos-retry.policy';
 
@@ -33,6 +34,10 @@ describe('POS import retry policy (TC-8.1-8.3)', () => {
 
     it('never retries a rejected token (error 11): token_rejected on the first attempt', () => {
       expect(classifyPosFailure(new PosTokenRejectedError(), mid)).toEqual({ retry: false, code: 'token_rejected' });
+    });
+
+    it('never retries a token stored under another key id: internal_error on the first attempt', () => {
+      expect(classifyPosFailure(new TokenKeyMismatchError(2), mid)).toEqual({ retry: false, code: 'internal_error' });
     });
 
     it('treats an unknown error as retryable and, on the last attempt, internal_error', () => {

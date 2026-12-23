@@ -5,14 +5,18 @@ import { createServer, IncomingMessage, ServerResponse } from 'node:http';
  * Development stand-in for the Poster API: `npm run fake-poster`, then set
  * POSTER_API_BASE_URL=http://127.0.0.1:<port>/api in src/backend/.env and connect with the printed key.
  * Answers like Poster: `GET /api/<method>?token=...` → `{ response }`, a wrong key → error 11.
- * Only menu.getProducts and storage.getStorageLeftovers. Never part of the production routes.
+ * Only menu.getProducts, storage.getStorageLeftovers and settings.getAllSettings (COMPANY_ID: the account the key
+ * belongs to; connect accepts only that account). Never part of the production routes.
  * Self-contained on purpose (only node: imports), so Node runs this file directly.
  *
- * FAKE_POSTER_PORT (default 18700), FAKE_POSTER_TOKEN (default: a new random key, printed at start).
+ * FAKE_POSTER_PORT (default 18700), FAKE_POSTER_TOKEN (default: a new random key, printed at start),
+ * FAKE_POSTER_ACCOUNT (default cafe-zhyto, printed at start).
  */
 
 const port = Number(process.env.FAKE_POSTER_PORT ?? '18700');
 const token = process.env.FAKE_POSTER_TOKEN ?? `${randomBytes(16).toString('hex')}:${randomBytes(6).toString('hex')}`;
+
+const account = process.env.FAKE_POSTER_ACCOUNT ?? 'cafe-zhyto';
 
 const spot = (price: string): { spot_id: string; price: string; visible: '1' } => ({ spot_id: '1', price, visible: '1' });
 
@@ -61,12 +65,13 @@ const server = createServer((req: IncomingMessage, res: ServerResponse) => {
   }
   if (method === 'menu.getProducts') send(res, 200, { response: PRODUCTS });
   else if (method === 'storage.getStorageLeftovers') send(res, 200, { response: LEFTOVERS });
+  else if (method === 'settings.getAllSettings') send(res, 200, { response: { COMPANY_ID: account, company_name: `Заклад ${account}` } });
   else send(res, 200, { error: { code: 30, message: 'Unknown method' } });
 });
 
 server.listen(port, '127.0.0.1', () => {
   process.stdout.write(
     `Fake Poster: http://127.0.0.1:${String(port)}/api\n` +
-      `Set POSTER_API_BASE_URL=http://127.0.0.1:${String(port)}/api and connect with any account and the key:\n${token}\n`,
+      `Set POSTER_API_BASE_URL=http://127.0.0.1:${String(port)}/api and connect with the account ${account} and the key:\n${token}\n`,
   );
 });

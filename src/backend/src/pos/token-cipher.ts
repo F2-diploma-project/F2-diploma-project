@@ -16,6 +16,19 @@ export interface EncryptedToken {
 export const CURRENT_TOKEN_KEY_ID = 1;
 
 /**
+ * The stored token was encrypted under a key id this build does not hold (`internal_error`, never retried): the token
+ * is not tried with the current key, so a rotation mistake fails closed instead of decrypting with the wrong key.
+ */
+export class TokenKeyMismatchError extends Error {
+  readonly code = 'token_key_mismatch';
+
+  constructor(storedKeyId: number) {
+    super(`POS token key id ${String(storedKeyId)} is not the key in use (${String(CURRENT_TOKEN_KEY_ID)})`);
+    this.name = 'TokenKeyMismatchError';
+  }
+}
+
+/**
  * AES-256-GCM for POS tokens (NFR-POS-03): a random 12-byte nonce per encryption, a 16-byte tag, and the venue id
  * as additional authenticated data, so a ciphertext copied to another venue does not decrypt.
  * Errors never carry the token.
@@ -41,7 +54,9 @@ export class TokenCipher {
     return { ciphertext, nonce, tag: cipher.getAuthTag() };
   }
 
-  decrypt(encrypted: EncryptedToken, venueId: string): string {
+  /** `keyId` is the stored pos_connections.token_key_id; another id than the current one raises TokenKeyMismatchError. */
+  decrypt(encrypted: EncryptedToken, venueId: string, keyId: number): string {
+    if (keyId !== CURRENT_TOKEN_KEY_ID) throw new TokenKeyMismatchError(keyId);
     try {
       const decipher = createDecipheriv(ALGORITHM, this.key, encrypted.nonce, { authTagLength: TAG_BYTES });
       decipher.setAAD(Buffer.from(venueId, 'utf8'));

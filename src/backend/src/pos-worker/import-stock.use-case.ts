@@ -70,7 +70,7 @@ export class ImportStockUseCase {
       await posRepository.skipRun(this.pool, runId);
       return;
     }
-    const token = this.cipher.decrypt(secret.token, venueId);
+    const token = this.cipher.decrypt(secret.token, venueId, secret.tokenKeyId);
     const menu = await this.provider.fetchMenu(token);
     const leftovers = await this.provider.fetchLeftovers(token);
 

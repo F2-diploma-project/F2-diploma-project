@@ -25,6 +25,11 @@ export interface PosLeftover {
 export interface PosProvider {
   /** Reads the menu; also the check of a new token on connect. */
   fetchMenu(token: string): Promise<PosMenu>;
+  /**
+   * The account name the token belongs to (Poster: COMPANY_ID of settings.getAllSettings), normalised like a typed
+   * account. Poster answers a token on any subdomain, so connect binds the typed account to the token with this.
+   */
+  fetchAccount(token: string): Promise<string>;
   /** Reads the stock leftovers of all storages. */
   fetchLeftovers(token: string): Promise<PosLeftover[]>;
 }

@@ -51,6 +51,12 @@ function runSummary(r: PosImportRun): string {
   return `Створено ${r.created}, оновлено ${r.updated}, пропущено ${r.skipped}`;
 }
 
+/** Помилки підключення, які показуються під полем акаунта. */
+const ACCOUNT_ERROR_TEXT = {
+  ACCOUNT_TAKEN: 'Цей акаунт Poster уже підключено до іншого закладу.',
+  ACCOUNT_MISMATCH: 'Ключ належить іншому акаунту Poster. Перевірте назву закладу.',
+} as const;
+
 function connectErrorText(code: PosErrorCode): string {
   if (code === 'FORBIDDEN') return FORBIDDEN_TEXT;
   if (code === 'UNAVAILABLE') return 'Не вдалося перевірити ключ: Poster зараз недоступний. Спробуйте ще раз за кілька хвилин.';
@@ -150,9 +156,9 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
   const formMode = load.state === 'ready' && (!conn || reconnect);
 
   const errors = validatePosConnect({ account, token });
-  const accountError = touched ? errors.account : connectError === 'ACCOUNT_TAKEN' ? 'Цей акаунт Poster уже підключено до іншого закладу.' : null;
+  const accountError = touched ? errors.account : connectError === 'ACCOUNT_TAKEN' || connectError === 'ACCOUNT_MISMATCH' ? ACCOUNT_ERROR_TEXT[connectError] : null;
   const tokenError = touched && errors.token ? errors.token : connectError === 'TOKEN_REJECTED' ? 'Poster не прийняв ключ. Перевірте його в адмінці Poster і вставте ще раз.' : null;
-  const connectProblem = connectError && connectError !== 'ACCOUNT_TAKEN' && connectError !== 'TOKEN_REJECTED' ? connectErrorText(connectError) : null;
+  const connectProblem = connectError && connectError !== 'ACCOUNT_TAKEN' && connectError !== 'ACCOUNT_MISMATCH' && connectError !== 'TOKEN_REJECTED' ? connectErrorText(connectError) : null;
 
   const submit = async () => {
     if (errors.account || errors.token) {
