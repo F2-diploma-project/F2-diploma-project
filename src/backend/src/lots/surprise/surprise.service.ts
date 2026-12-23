@@ -6,8 +6,9 @@ import { ApiError } from '../../common/api-error';
 import { PG_POOL } from '../../database/database.module';
 import { withTransaction } from '../../database/transaction';
 import type { LotResponse, VenueLotResponse } from '../lots.dto';
+import type { StaffRole } from '../../auth/access-policy';
 import { LotFields, LotRecord, LotStatus, lotsRepository } from '../lots.repository';
-import { estimateValue, suggestPrice, surpriseDiscountPercent, surpriseName, unionAllergens } from './surprise-pricing';
+import { estimateValue, suggestPrice, surpriseFloor, surpriseName, unionAllergens, venueSurprisePricing } from './surprise-pricing';
 import { LotWithSurprise, VenueLotWithSurprise, withFeedSurpriseFields, withVenueSurpriseFields } from './surprise-response';
 import { CreateSurpriseRequest, SurpriseChanges, SurpriseQuoteResponse } from './surprise.dto';
 import { SurpriseMenuItem, surpriseRepository } from './surprise.repository';
@@ -53,7 +54,7 @@ export class SurpriseService {
       const estimatedValueManual = body.estimated_value_minor !== undefined;
       const priceManual = body.base_price_minor !== undefined;
       const value = body.estimated_value_minor ?? estimateValue(items);
-      const price = body.base_price_minor ?? suggestPrice(value, await surpriseDiscountPercent(client, venueId));
+      const price = body.base_price_minor ?? (await this.suggestion(client, venueId, value, items));
       checkPrice(price, value);
 
       const lotId = await lotsRepository.insert(client, {
@@ -135,7 +136,7 @@ export class SurpriseService {
     const priceManual = changes.base_price_minor !== undefined || current.priceManual;
     const value = changes.estimated_value_minor ?? (current.estimatedValueManual ? current.estimatedValueMinor : estimateValue(items));
     const price =
-      changes.base_price_minor ?? (current.priceManual ? lot.basePriceMinor : suggestPrice(value, await surpriseDiscountPercent(client, venueId)));
+      changes.base_price_minor ?? (current.priceManual ? lot.basePriceMinor : await this.suggestion(client, venueId, value, items));
     checkPrice(price, value);
 
     const hint = changes.surprise_hint ?? current.surpriseHint;
@@ -177,21 +178,29 @@ export class SurpriseService {
     }
   }
 
-  /** The suggestion for the wizard; read-only (PRD 4.4, 4.13.1). */
-  async quote(userId: string, venueId: string, menuItemIds: string[]): Promise<SurpriseQuoteResponse> {
+  /** The suggestion for the wizard; read-only (PRD 4.4, 4.13.1). The floor is shown to the admin only (PRD 4.13). */
+  async quote(userId: string, venueId: string, menuItemIds: string[], role: StaffRole): Promise<SurpriseQuoteResponse> {
     return withTransaction(this.pool, async (client) => {
       const items = await this.ownItems(client, userId, venueId, menuItemIds);
       const value = estimateValue(items);
-      const discount = await surpriseDiscountPercent(client, venueId);
+      const pricing = await venueSurprisePricing(client, venueId);
+      const floor = surpriseFloor(items.map((item) => item.costPriceMinor), pricing.minMarkupPercent);
       const byId = new Map(items.map((item) => [item.id, item]));
       return {
         estimated_value_minor: value,
-        suggested_price_minor: suggestPrice(value, discount),
-        discount_percent: discount,
+        suggested_price_minor: suggestPrice(value, pricing.discountPercent, floor),
+        discount_percent: pricing.discountPercent,
         allergens: unionAllergens(menuItemIds.map((id) => byId.get(id) ?? { allergens: [] })),
         menu_items_without_allergens: menuItemIds.filter((id) => (byId.get(id)?.allergens.length ?? 0) === 0),
+        ...(role === 'admin' ? { price_floor_minor: floor } : {}),
       };
     });
+  }
+
+  /** The suggested price for these items: the venue discount, lifted to the pack's «не в збиток» floor. */
+  private async suggestion(client: PoolClient, venueId: string, value: number, items: readonly SurpriseMenuItem[]): Promise<number | null> {
+    const pricing = await venueSurprisePricing(client, venueId);
+    return suggestPrice(value, pricing.discountPercent, surpriseFloor(items.map((item) => item.costPriceMinor), pricing.minMarkupPercent));
   }
 
   /** Locks the venue's items; any id of another venue or none at all is one 404, logged as a probe. */

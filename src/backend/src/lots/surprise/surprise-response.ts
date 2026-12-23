@@ -22,8 +22,15 @@ export type LotWithSurprise = LotResponse & {
 };
 
 export function withVenueSurpriseFields(lot: VenueLotResponse, fields: SurpriseFields | undefined): VenueLotWithSurprise {
+  // A surprise has no linked item, so its «не в збиток» floor is the pack's; the admin-only field stays admin-only.
+  const floor = fields?.isSurprise ? fields.priceFloorMinor : undefined;
+  const pricing =
+    floor === undefined
+      ? {}
+      : { below_cost: floor !== null && lot.base_price_minor < floor, ...('price_floor_minor' in lot ? { price_floor_minor: floor } : {}) };
   return {
     ...lot,
+    ...pricing,
     is_surprise: fields?.isSurprise ?? false,
     estimated_value_minor: fields?.estimatedValueMinor ?? null,
     surprise_hint: fields?.surpriseHint ?? null,

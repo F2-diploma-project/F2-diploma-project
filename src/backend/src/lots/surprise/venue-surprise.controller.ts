@@ -42,7 +42,7 @@ export class VenueSurpriseController {
   @Post('surprise-quote')
   @HttpCode(HttpStatus.OK)
   async quote(@CurrentUser() user: AuthenticatedUser, @Body() body: SurpriseQuoteRequest): Promise<SurpriseQuoteResponse> {
-    return this.surprises.quote(user.userId, user.venueId, body.menu_item_ids);
+    return this.surprises.quote(user.userId, user.venueId, body.menu_item_ids, user.role);
   }
 
   /** Sets or replaces the pack photo; there is no route to remove it (PRD 4.14.4). */

@@ -92,6 +92,8 @@ export interface SurpriseQuoteResponse {
   allergens: string[];
   /** Ticked items with no allergens given: the wizard warns that the buyer sees only the known ones. */
   menu_items_without_allergens: string[];
+  /** Admin only (PRD 4.13): the pack's «не в збиток» floor; null without any known cost. */
+  price_floor_minor?: number | null;
 }
 
 /** Fields that only a surprise PATCH may carry; any of them routes the body to `UpdateSurpriseRequest`. */

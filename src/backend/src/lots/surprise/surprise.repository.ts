@@ -1,4 +1,5 @@
 import { Pool, PoolClient } from 'pg';
+import { surpriseFloor } from './surprise-pricing';
 
 type Db = Pool | PoolClient;
 
@@ -6,6 +7,8 @@ export interface SurpriseMenuItem {
   id: string;
   basePriceMinor: number;
   allergens: string[];
+  /** Null when the cost is unknown: the item adds nothing to the pack's floor. */
+  costPriceMinor: number | null;
 }
 
 /** The surprise columns of a lot; `menuItemIds` is staff-only and never reaches the B2C module. */
@@ -17,6 +20,8 @@ export interface SurpriseFields {
   priceManual: boolean;
   photoKey: string | null;
   menuItemIds: string[];
+  /** «Не в збиток» floor of the pack at today's costs and markup; null without any known cost. */
+  priceFloorMinor: number | null;
 }
 
 export type FeedSurpriseFields = Pick<SurpriseFields, 'isSurprise' | 'estimatedValueMinor' | 'surpriseHint' | 'photoKey'>;
@@ -37,6 +42,19 @@ interface FieldsRow {
   price_manual: boolean;
   photo_key: string | null;
   menu_item_ids: string[];
+  item_costs: (number | null)[];
+  min_markup_percent: number;
+}
+
+interface ItemRow {
+  id: string;
+  base_price_minor: number;
+  allergens: string[];
+  cost_price_minor: number | null;
+}
+
+function toItem(row: ItemRow): SurpriseMenuItem {
+  return { id: row.id, basePriceMinor: row.base_price_minor, allergens: row.allergens, costPriceMinor: row.cost_price_minor };
 }
 
 export const surpriseRepository = {
@@ -45,23 +63,23 @@ export const surpriseRepository = {
    * Items of another venue are simply not returned, so the caller sees fewer rows than ids.
    */
   async lockMenuItems(client: PoolClient, venueId: string, ids: readonly string[]): Promise<SurpriseMenuItem[]> {
-    const result = await client.query<{ id: string; base_price_minor: number; allergens: string[] }>(
-      `SELECT id, base_price_minor, allergens FROM menu_items
+    const result = await client.query<ItemRow>(
+      `SELECT id, base_price_minor, allergens, cost_price_minor FROM menu_items
        WHERE venue_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE`,
       [venueId, ids],
     );
-    return result.rows.map((row) => ({ id: row.id, basePriceMinor: row.base_price_minor, allergens: row.allergens }));
+    return result.rows.map(toItem);
   },
 
   /** The lot's current items, locked in id order after the lot itself (the order every writer uses). */
   async lockCurrentItems(client: PoolClient, lotId: string): Promise<SurpriseMenuItem[]> {
-    const result = await client.query<{ id: string; base_price_minor: number; allergens: string[] }>(
-      `SELECT m.id, m.base_price_minor, m.allergens FROM lot_surprise_items s
+    const result = await client.query<ItemRow>(
+      `SELECT m.id, m.base_price_minor, m.allergens, m.cost_price_minor FROM lot_surprise_items s
        JOIN menu_items m ON m.venue_id = s.venue_id AND m.id = s.menu_item_id
        WHERE s.lot_id = $1 ORDER BY m.id FOR SHARE OF m`,
       [lotId],
     );
-    return result.rows.map((row) => ({ id: row.id, basePriceMinor: row.base_price_minor, allergens: row.allergens }));
+    return result.rows.map(toItem);
   },
 
   async isSurprise(db: Db, lotId: string): Promise<boolean> {
@@ -134,8 +152,11 @@ export const surpriseRepository = {
       `SELECT l.id, l.is_surprise, l.estimated_value_minor, l.surprise_hint, l.estimated_value_manual, l.price_manual,
          l.photo_key,
          COALESCE((SELECT array_agg(s.menu_item_id ORDER BY s.menu_item_id) FROM lot_surprise_items s WHERE s.lot_id = l.id),
-           '{}') AS menu_item_ids
-       FROM lots l WHERE l.id = ANY($1::uuid[])`,
+           '{}') AS menu_item_ids,
+         COALESCE((SELECT array_agg(m.cost_price_minor ORDER BY m.id) FROM lot_surprise_items s
+           JOIN menu_items m ON m.venue_id = s.venue_id AND m.id = s.menu_item_id WHERE s.lot_id = l.id), '{}') AS item_costs,
+         v.min_markup_percent
+       FROM lots l JOIN venues v ON v.id = l.venue_id WHERE l.id = ANY($1::uuid[])`,
       [lotIds],
     );
     return new Map(
@@ -149,6 +170,7 @@ export const surpriseRepository = {
           priceManual: row.price_manual,
           photoKey: row.photo_key,
           menuItemIds: row.menu_item_ids,
+          priceFloorMinor: row.is_surprise ? surpriseFloor(row.item_costs, row.min_markup_percent) : null,
         },
       ]),
     );

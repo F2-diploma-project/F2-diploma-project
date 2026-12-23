@@ -1,3 +1,4 @@
+import { catalogRepository } from '../src/catalog/catalog.repository';
 import { createApiKey } from '../src/cli/api-key-setup';
 import { createTestApp, TestApp } from './support/test-app';
 
@@ -215,6 +216,62 @@ describe('Surprise lots: create, publish, B2C feed (tracer)', () => {
       await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [foreignItem] }).expect(404);
       await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [] }).expect(400);
       await t.http().post('/v1/venue/lots/surprise-quote').send({ menu_item_ids: [m1] }).expect(401);
+    });
+  });
+
+  describe('«не в збиток» for a pack (PRD 4.12, Maria 2026-12-23)', () => {
+    async function adminToken(): Promise<string> {
+      await t.createStaff({ venueId, login: 'admin.iryna', role: 'admin' });
+      return (await t.login('admin.iryna')).access_token;
+    }
+
+    beforeEach(async () => {
+      await t.pool.query('UPDATE venues SET min_markup_percent = 10 WHERE id = $1', [venueId]);
+      await t.pool.query('UPDATE menu_items SET cost_price_minor = 4000 WHERE id = $1', [m1]);
+      await t.pool.query('UPDATE menu_items SET cost_price_minor = 3000 WHERE id = $1', [m2]);
+    });
+
+    it('lifts the suggestion to the sum of the cost floors; only the admin sees the floor', async () => {
+      const admin = await adminToken();
+      const forAdmin = await t.http().post('/v1/venue/lots/surprise-quote').set('Authorization', `Bearer ${admin}`).send({ menu_item_ids: [m1, m2] }).expect(200);
+      expect(forAdmin.body).toMatchObject({ estimated_value_minor: 10000, suggested_price_minor: 7700, price_floor_minor: 7700 });
+      const forCashier = await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [m1, m2] }).expect(200);
+      expect(forCashier.body).toMatchObject({ suggested_price_minor: 7700 });
+      expect(forCashier.body).not.toHaveProperty('price_floor_minor');
+      const created = await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise()).expect(201);
+      expect(created.body).toMatchObject({ base_price_minor: 7700, below_cost: false, price_manual: false });
+    });
+
+    it('keeps a manual price below the floor and marks it below cost', async () => {
+      const created = await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise({ base_price_minor: 6000 })).expect(201);
+      const id = (created.body as SurpriseBody).id;
+      expect(created.body).toMatchObject({ base_price_minor: 6000, below_cost: true });
+      expect(created.body).not.toHaveProperty('price_floor_minor');
+      const admin = await adminToken();
+      const seen = await t.http().get(`/v1/venue/lots/${id}`).set('Authorization', `Bearer ${admin}`).expect(200);
+      expect(seen.body).toMatchObject({ below_cost: true, price_floor_minor: 7700 });
+    });
+
+    it('suggests nothing when the floor reaches the value; no costs means no floor', async () => {
+      await t.pool.query('UPDATE menu_items SET cost_price_minor = 9500 WHERE id = $1', [m1]);
+      const high = await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [m1, m2] }).expect(200);
+      expect(high.body).toMatchObject({ suggested_price_minor: null });
+      await t.pool.query('UPDATE menu_items SET cost_price_minor = NULL WHERE venue_id = $1', [venueId]);
+      const created = await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise()).expect(201);
+      expect(created.body).toMatchObject({ base_price_minor: 5000, below_cost: false });
+    });
+  });
+
+  describe('POS menu sync (TC-15.14, architecture §6)', () => {
+    it('updates and releases POS items in place: the surprise keeps its items', async () => {
+      await t.pool.query(`UPDATE menu_items SET source = 'pos', external_id = 'poster-1' WHERE id = $1`, [m1]);
+      const created = await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise()).expect(201);
+      const category = await t.pool.query<{ id: string }>('SELECT category_id AS id FROM menu_items WHERE id = $1', [m1]);
+      const input = { externalId: 'poster-1', externalStockId: null, name: 'Круасан (каса)', categoryName: 'Випічка', basePriceMinor: 6500, costPriceMinor: 2000 };
+      expect(await catalogRepository.upsertPosItem(t.pool, venueId, category.rows[0]?.id ?? '', input)).toBe('updated');
+      expect(await catalogRepository.releaseGonePosItems(t.pool, venueId, [])).toBe(1);
+      const lot = await t.http().get(`/v1/venue/lots/${(created.body as SurpriseBody).id}`).set(...bearer()).expect(200);
+      expect((lot.body as SurpriseBody).menu_item_ids).toEqual([m1, m2]);
     });
   });
 
