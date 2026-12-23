@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
 import { filterByName } from '../../data/search';
-import { MenuError, menuLoadError, type Category, type MenuErrorCode, type MenuItem, type MenuService, type PosService, type PosStatus } from '../../data/menu';
+import { MenuError, menuLoadError, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
+import { posStatus, type PosService, type PosStatus } from '../../data/pos';
 import { space, useTheme } from '../../theme';
 import { MenuItemCard } from './MenuItemCard';
 
@@ -35,7 +36,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
   useEffect(() => {
     let alive = true;
     // Список беремо цілком (як `GET /menu-items` без фільтра) і фільтруємо на місці — перемикання категорій без очікування.
-    Promise.all([service.list(), service.categories(), posService.pos()]).then(
+    Promise.all([service.list(), service.categories(), posStatus(posService)]).then(
       ([items, categories, pos]) => alive && setLoad({ state: 'ready', items, categories, pos }),
       (e: unknown) => alive && setLoad({ state: 'error', code: e instanceof MenuError ? e.code : 'NETWORK' }),
     );

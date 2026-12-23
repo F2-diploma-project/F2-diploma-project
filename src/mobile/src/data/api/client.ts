@@ -4,7 +4,7 @@
  */
 import type { KeyValueStorage } from './storage';
 
-export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
+export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -44,7 +44,7 @@ export interface ApiClient {
   get<T>(path: string): Promise<T>;
   /** GET, що повертає текст (напр. файл CSV), а не JSON. */
   getText(path: string): Promise<string>;
-  /** Запит із ключем (POST, PATCH) — з тим самим тихим оновленням, що й `get`. */
+  /** Запит із ключем (POST, PATCH, PUT, DELETE) — з тим самим тихим оновленням, що й `get`. */
   request<T>(method: Method, path: string, body?: unknown): Promise<T>;
   /** Чи є збережений вхід (без звернення до сервера). */
   hasSession(): Promise<boolean>;

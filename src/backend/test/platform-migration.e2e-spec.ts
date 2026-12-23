@@ -39,6 +39,7 @@ describe('Platform operator migration', () => {
     expect(await columns(pool, 'users')).toContainEqual({ column_name: 'venue_id', is_nullable: 'YES' });
     expect((await columns(pool, 'venues')).map((c) => c.column_name)).toContain('suspended_at');
 
+    migrate('down', MIGRATION_SCHEMA); // the POS integration migration, newer than this one
     migrate('down', MIGRATION_SCHEMA);
     expect(await columns(pool, 'users')).toContainEqual({ column_name: 'venue_id', is_nullable: 'NO' });
     expect((await columns(pool, 'venues')).map((c) => c.column_name)).not.toContain('suspended_at');

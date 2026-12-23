@@ -60,6 +60,8 @@ tags:
     description: Фінансова аналітика закладу (роль `admin`).
   - name: Platform
     description: Підключення закладів і ключі API (роль `operator`).
+  - name: POS
+    description: Підключення каси Poster та імпорт меню (роль `admin`).
   - name: Lots
     description: Лоти для B2C-модуля.
   - name: Orders
@@ -624,7 +626,8 @@ paths:
       summary: Зміна позиції меню
       description: |
         Роль: `admin`. Передаються лише змінювані поля разом із `version`, яку клієнт прочитав
-        (оптимістичне блокування, як у лотів).
+        (оптимістичне блокування, як у лотів). У позиції з каси (`source: pos`) назву, ціну й собівартість
+        задає каса: їх зміна — `400 VALIDATION_ERROR`; знижку позиції змінювати можна (PRD 4.13).
       x-required-roles: [admin]
       parameters:
         - $ref: '#/components/parameters/MenuItemId'
@@ -1309,6 +1312,299 @@ paths:
                 message: Order not found.
                 details:
                   order_id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/venue/pos-connection:
+    get:
+      tags: [POS]
+      operationId: getPosConnection
+      summary: Стан підключення каси
+      description: 'Роль: `admin`. Ключ інтеграції ніколи не повертається (ні повністю, ні частково). Каса не підключена — `404`.'
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Підключення каси закладу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosConnection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [POS]
+      operationId: putPosConnection
+      summary: Підключення каси ключем інтеграції або зміна налаштувань імпорту
+      description: |
+        Роль: `admin`; заклад — з JWT. Тіло — один із двох варіантів:
+
+        - **Ключ** (`account` + `token`): підключення або заміна ключа. Акаунт, підключений до іншого закладу, —
+          `409 POS_ACCOUNT_TAKEN` (Poster не викликається). Ключ спершу перевіряється запитом до Poster
+          (`menu.getProducts`), потім `settings.getAllSettings` повертає акаунт, якому належить ключ (`COMPANY_ID`):
+          він має збігатися з `account` після нормалізації, інакше `400 VALIDATION_ERROR` з
+          `details.fields: [{ field: account, issue: account_mismatch }]`, нічого не змінено (Poster приймає ключ на
+          будь-якому піддомені, тож без цієї перевірки можна було б зайняти чужий акаунт). Зберігається акаунт,
+          підтверджений Poster. Далі ключ шифрується (AES-256-GCM) і зберігається; перший імпорт меню ставиться в чергу
+          (`trigger = connect`), щоденний розклад `pos-import:<venueId>` створюється на `import_time` (типово 21:00) за
+          часовим поясом закладу. Повторний виклик замінює ключ, запис лишається один; новий акаунт забуває Poster-ідентифікатори
+          позицій меню. Poster відхилив ключ — `400 VALIDATION_ERROR` (поле `token`), нічого не змінено; Poster недоступний — `503`.
+        - **Налаштування** (`import_time`, `pickup_from`, `pickup_to`, `publish_immediately`, будь-яка непорожня
+          підмножина): Poster не викликається, імпорт не ставиться в чергу; зміна `import_time` переносить розклад.
+          `pickup_to` має бути пізніше за `pickup_from` (з урахуванням збережених значень), інакше `400`.
+          Каса не підключена — `404`.
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/PosConnectionInput'
+                - $ref: '#/components/schemas/PosConnectionSettingsInput'
+      responses:
+        '200':
+          description: Касу підключено або налаштування змінено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosConnection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Зміна налаштувань, а каса закладу не підключена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: Resource not found.
+        '409':
+          description: Цей акаунт Poster уже підключено до іншого закладу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: POS_ACCOUNT_TAKEN
+                message: POS account is already connected to another venue.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [POS]
+      operationId: deletePosConnection
+      summary: Відключення каси
+      description: |
+        Роль: `admin`. В одній транзакції видаляється підключення разом із ключем, позиції меню з каси стають
+        ручними (`source = manual`, Poster-ідентифікатор лишається для повторного підключення), запуски в черзі
+        пропускаються (`skipped`); потім видаляються щоденний розклад і відкладені завдання закладу в черзі.
+        Лоти не змінюються. Каса не підключена — `404`.
+      x-required-roles: [admin]
+      responses:
+        '204':
+          description: Касу відключено.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/venue/pos-connection/imports:
+    get:
+      tags: [POS]
+      operationId: listPosImports
+      summary: Журнал імпортів з каси
+      description: |
+        Роль: `admin`. До 20 найновіших запусків закладу, новіші зверху (і після відключення каси).
+        `error_code` — лише з фіксованого списку.
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Журнал імпортів.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/PosImportRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [POS]
+      operationId: startPosImport
+      summary: Імпортувати зараз
+      description: |
+        Роль: `admin`. Ставить у чергу імпорт залишків (`kind = stock`, `trigger = manual`) і повертає його
+        ідентифікатор; Poster у цьому запиті не викликається. Якщо імпорт уже в черзі чи виконується — `202` з
+        ідентифікатором наявного запуску, новий не створюється. Каса не підключена — `404`; черга недоступна —
+        `503` (запуск не створено).
+      x-required-roles: [admin]
+      responses:
+        '202':
+          description: Імпорт поставлено в чергу (або вже виконується).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /v1/pos/poster/webhooks:
+    post:
+      tags: [POS]
+      operationId: receivePosterWebhook
+      summary: Вебхук Poster (зміна залишку)
+      description: |
+        Публічний: Poster викликає його без JWT, справжність перевіряє підпис
+        `verify = md5(account;object;object_id;action;[data;]time;secret)` із секретом застосунку Poster
+        (`data` — рядок саме в тому вигляді, як прийшов). Ліміт — 60 запитів за хвилину з однієї IP-адреси.
+        Обробляється лише `object = stock`: доступна кількість лота дня зменшується до
+        `min(лот, max(value_absolute − невидані замовлення, 0))` асинхронно, у Worker; повтор тієї самої доставки
+        нічого не змінює. Інші об'єкти, невідомий чи відключений акаунт і нечитабельне `data` — `200` без змін.
+        Секрет застосунку не налаштовано — `404`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account, object, object_id, action, time, verify]
+              properties:
+                account:
+                  type: string
+                object:
+                  type: string
+                  example: stock
+                object_id:
+                  type: string
+                action:
+                  type: string
+                  example: changed
+                data:
+                  type: string
+                  description: JSON-рядок, наприклад `{"element_id":"5001","value_absolute":6}`.
+                time:
+                  type: string
+                verify:
+                  type: string
+                  description: MD5-підпис (32 шістнадцяткові символи).
+      responses:
+        '200':
+          description: Доставку прийнято (або проігноровано).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/venue/pricing-settings:
+    get:
+      tags: [Staff]
+      operationId: getPricingSettings
+      summary: Налаштування «Ціни лотів»
+      description: |
+        Роль: `admin`. Знижка закладу для лотів і мінімальна націнка над собівартістю (PRD 4.12).
+        Діють для Snap & Sell та імпорту з каси; доступні й без підключеної каси.
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Поточні налаштування.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricingSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Staff]
+      operationId: updatePricingSettings
+      summary: Зміна налаштувань «Ціни лотів»
+      description: |
+        Роль: `admin`. Передаються лише змінювані поля, щонайменше одне; `null` не допускається.
+        Нові значення діють для наступних лотів, наявні лоти не змінюються.
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricingSettingsPatch'
+      responses:
+        '200':
+          description: Налаштування збережено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricingSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2747,6 +3043,7 @@ components:
             - INVALID_IMAGE
             - IMAGE_TOO_LARGE
             - ITEM_ALREADY_REVIEWED
+            - POS_ACCOUNT_TAKEN
             - VERSION_CONFLICT
             - INVALID_STATE_TRANSITION
             - LOT_HAS_ORDERS
@@ -3213,6 +3510,16 @@ components:
           maximum: 10000000
         allergens:
           $ref: '#/components/schemas/Allergens'
+        cost_price_minor:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000000
+          description: Собівартість у копійках; `null` — невідома. Лише для `admin`. У позиції з каси — лише читання.
+        discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 90
+          description: Власна знижка позиції для лотів; `null` — діє знижка закладу. Лише для `admin`.
 
     MenuItemPatch:
       type: object
@@ -3237,10 +3544,21 @@ components:
           maximum: 10000000
         allergens:
           $ref: '#/components/schemas/Allergens'
+        cost_price_minor:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10000000
+          description: Собівартість у копійках; `null` — невідома. Лише для `admin`. У позиції з каси — лише читання.
+        discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 90
+          description: Власна знижка позиції для лотів; `null` — діє знижка закладу. Лише для `admin`.
 
     MenuItem:
       type: object
-      required: [id, name, category_id, base_price_minor, allergens, photo_url, version, created_at, updated_at]
+      description: '`cost_price_minor` і `discount_percent` є лише у відповіді для `admin`; для `cashier` цих ключів немає (PRD 4.13).'
+      required: [id, name, category_id, base_price_minor, allergens, source, external_id, photo_url, version, created_at, updated_at]
       properties:
         id:
           type: string
@@ -3255,6 +3573,14 @@ components:
           minimum: 1
         allergens:
           $ref: '#/components/schemas/Allergens'
+        source:
+          type: string
+          enum: [manual, pos]
+          description: '`manual` — додано в застосунку; `pos` — імпортовано з каси.'
+        external_id:
+          type: [string, 'null']
+          maxLength: 64
+          description: Ідентифікатор позиції в касі (`product_id` Poster); для ручної позиції — `null`.
         photo_url:
           type: [string, 'null']
           format: uri
@@ -3263,6 +3589,214 @@ components:
           type: integer
           minimum: 1
           description: Версія для оптимістичного блокування; передається в `PATCH`.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        cost_price_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Лише для `admin`. Собівартість у копійках; `null` — невідома.
+        discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 90
+          description: Лише для `admin`. Власна знижка позиції; `null` — діє знижка закладу.
+
+    PricingSettings:
+      type: object
+      required: [lot_discount_percent, min_markup_percent]
+      additionalProperties: false
+      properties:
+        lot_discount_percent:
+          type: integer
+          minimum: 10
+          maximum: 90
+          description: Знижка закладу для лотів, % (за замовчуванням 50).
+        min_markup_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Мінімальна націнка над собівартістю, % (за замовчуванням 0) — поріг «Не в збиток».
+
+    PricingSettingsPatch:
+      type: object
+      description: Щонайменше одне поле; `null` не допускається.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        lot_discount_percent:
+          type: integer
+          minimum: 10
+          maximum: 90
+        min_markup_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    PosConnectionInput:
+      type: object
+      required: [account, token]
+      additionalProperties: false
+      properties:
+        account:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9-]+$'
+          description: Назва акаунта Poster (піддомен `<account>.joinposter.com`).
+        token:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 200
+          pattern: '^\S+$'
+          description: Ключ інтеграції Poster (Доступ → Інтеграції). Лише для запису; у відповідях не повертається.
+
+    PosConnectionSettingsInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        import_time:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          description: Час щоденного імпорту (місцевий час закладу), `HH:MM`.
+        pickup_from:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          description: Початок вікна видачі імпортованих лотів, `HH:MM`.
+        pickup_to:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          description: Кінець вікна видачі, `HH:MM`; пізніше за `pickup_from` (без переходу через північ).
+        publish_immediately:
+          type: boolean
+          description: Публікувати імпортовані лоти одразу чи створювати чернетки.
+
+    PosImportRun:
+      type: object
+      required:
+        - id
+        - kind
+        - trigger
+        - status
+        - created
+        - updated
+        - skipped
+        - floor_applied
+        - error_code
+        - warning_code
+        - created_at
+        - started_at
+        - finished_at
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [menu, stock, webhook]
+        trigger:
+          type: string
+          enum: [connect, schedule, manual, webhook]
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, skipped]
+        created:
+          type: integer
+          minimum: 0
+        updated:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        floor_applied:
+          type: integer
+          minimum: 0
+          description: Скільки лотів отримали ціну, підняту до порога собівартості (PRD 4.12).
+        error_code:
+          type: [string, 'null']
+          enum: [token_rejected, pos_unavailable, internal_error, null]
+        warning_code:
+          type: [string, 'null']
+          enum: [discrepancy, floor_above_menu, pickup_window_passed, null]
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: [string, 'null']
+          format: date-time
+        finished_at:
+          type: [string, 'null']
+          format: date-time
+
+    PosConnection:
+      type: object
+      required:
+        - provider
+        - account
+        - status
+        - import_time
+        - pickup_from
+        - pickup_to
+        - publish_immediately
+        - last_error_code
+        - last_error_at
+        - last_success_at
+        - last_failed_run_id
+        - last_warning_run_id
+        - version
+        - created_at
+        - updated_at
+      additionalProperties: false
+      properties:
+        provider:
+          type: string
+          enum: [poster]
+        account:
+          type: string
+        status:
+          type: string
+          enum: [connected, error]
+          description: '`error` — Poster відхилив збережений ключ; потрібно підключити касу знову.'
+        import_time:
+          type: [string, 'null']
+          pattern: '^\d{2}:\d{2}$'
+          description: Час щоденного імпорту (місцевий час закладу), типово `21:00`.
+        pickup_from:
+          type: [string, 'null']
+          pattern: '^\d{2}:\d{2}$'
+          description: Початок вікна видачі імпортованих лотів, типово `21:30`.
+        pickup_to:
+          type: [string, 'null']
+          pattern: '^\d{2}:\d{2}$'
+          description: Кінець вікна видачі, типово `22:30`.
+        publish_immediately:
+          type: boolean
+          description: Публікувати імпортовані лоти одразу (типово так) чи створювати чернетки.
+        last_error_code:
+          type: [string, 'null']
+          enum: [token_rejected, pos_unavailable, internal_error, null]
+        last_error_at:
+          type: [string, 'null']
+          format: date-time
+        last_success_at:
+          type: [string, 'null']
+          format: date-time
+        last_failed_run_id:
+          type: [string, 'null']
+          format: uuid
+        last_warning_run_id:
+          type: [string, 'null']
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
         created_at:
           type: string
           format: date-time
@@ -3472,10 +4006,13 @@ components:
         - is_bundle
         - bundle_items
         - status
+        - source
+        - below_cost
         - version
         - published_at
         - created_at
         - updated_at
+      description: '`price_floor_minor` є лише у відповіді для `admin` (PRD 4.13).'
       properties:
         id:
           type: string
@@ -3513,6 +4050,17 @@ components:
             $ref: '#/components/schemas/BundleItem'
         status:
           $ref: '#/components/schemas/VenueLotStatus'
+        source:
+          type: string
+          enum: [manual, pos]
+          description: '`pos` — лот з імпорту залишків каси; `manual` — Snap & Sell або вручну.'
+        below_cost:
+          type: boolean
+          description: Ціна нижча за поріг «Не в збиток» (собівартість позиції + мінімальна націнка). Лише підказка — ціна зберігається.
+        price_floor_minor:
+          type: [integer, 'null']
+          minimum: 0
+          description: Лише для `admin`. Поріг «Не в збиток» у копійках; `null` — немає позиції меню чи собівартості.
         version:
           type: integer
           minimum: 1

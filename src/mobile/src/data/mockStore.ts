@@ -3,7 +3,9 @@ import type { BundleSuggestion, PickedImage, RecognitionItem, RecognitionJob, Re
 import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from './orders';
-import { MenuError, type Category, type MenuItem, type MenuService, type PosService, type PosStatus } from './menu';
+import { MenuError, type Category, type MenuItem, type MenuService } from './menu';
+import { PosError, type PosConnection, type PosImportRun, type PosService } from './pos';
+import { isValidDiscount, PRICING_DEFAULTS, PricingError, validatePricing, type PricingService, type PricingSettings } from './pricing';
 import { addDays, isoDate, JOURNAL_MAX_DAYS, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type SaleRecord, type SaleState, type ShiftReportItem, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
 
@@ -53,13 +55,13 @@ export const FIXTURE_CATEGORIES: Category[] = [
 ];
 
 const created = '2026-11-01T09:00:00.000Z';
-const item = (id: string, name: string, category_id: string, price: number, allergens: MenuItem['allergens'], photo: number | null, source: MenuItem['source'] = 'pos'): MenuItem => ({
-  id, name, category_id, base_price_minor: price, allergens, version: 1, created_at: created, updated_at: created, photo, source,
+const item = (id: string, name: string, category_id: string, price: number, allergens: MenuItem['allergens'], photo: number | null, source: MenuItem['source'] = 'pos', cost: number | null = null, discount: number | null = null): MenuItem => ({
+  id, name, category_id, base_price_minor: price, allergens, version: 1, created_at: created, updated_at: created, photo, source, cost_price_minor: cost, discount_percent: discount,
 });
 
 /** Позиції меню закладу (ціни — звичайні, без знижки; від них рахується знижка лотів). */
 export const FIXTURE_MENU: MenuItem[] = [
-  item('menu-croissant', 'Круасан з мигдалем', 'cat-bakery', 9500, ['gluten', 'nuts', 'milk'], P.croissant),
+  item('menu-croissant', 'Круасан з мигдалем', 'cat-bakery', 9500, ['gluten', 'nuts', 'milk'], P.croissant, 'pos', 3800, 30),
   item('menu-syrnyk', 'Сирник із родзинками', 'cat-bakery', 8000, ['milk', 'eggs'], P.syrtea),
   item('menu-quiche', 'Кіш зі шпинатом', 'cat-bakery', 12000, ['gluten', 'eggs', 'milk'], P.quiche),
   item('menu-bread', 'Багет житній', 'cat-bakery', 4800, ['gluten'], P.bread),
@@ -378,7 +380,6 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     return found;
   };
   const menuWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new MenuError('NETWORK')) : resolve()), delayMs));
-  const posStatus: PosStatus = pos === 'none' ? { connected: false, provider: null, import_time: null, import_before_close_min: null } : { connected: true, provider: 'Poster', import_time: '20:00', import_before_close_min: 60 };
 
   const menuService: MenuService = {
     async categories() {
@@ -397,7 +398,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       await menuWait();
       if (!input.name.trim()) throw new MenuError('VALIDATION');
       const stamp = now().toISOString();
-      const created: MenuItem = { id: `menu-new-${++seq}`, allergens: [], ...input, version: 1, created_at: stamp, updated_at: stamp, photo: null, source: 'manual' };
+      const created: MenuItem = { id: `menu-new-${++seq}`, allergens: [], cost_price_minor: null, discount_percent: null, ...input, version: 1, created_at: stamp, updated_at: stamp, photo: null, source: 'manual' };
       menu = [...menu, created];
       return { ...created };
     },
@@ -406,18 +407,91 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       const current = findItem(id);
       if (patch.version !== current.version) throw new MenuError('VERSION_CONFLICT');
       // Назву й ціну позиції з каси змінюють у касі — при наступному імпорті вони однаково перезапишуться.
-      if (current.source === 'pos' && (patch.name !== undefined || patch.base_price_minor !== undefined)) throw new MenuError('READ_ONLY');
+      if (current.source === 'pos' && (patch.name !== undefined || patch.base_price_minor !== undefined || patch.cost_price_minor !== undefined)) throw new MenuError('READ_ONLY');
       if (patch.name !== undefined && !patch.name.trim()) throw new MenuError('VALIDATION');
+      if (patch.discount_percent != null && !isValidDiscount(patch.discount_percent)) throw new MenuError('VALIDATION');
       const next: MenuItem = { ...current, ...patch, version: current.version + 1, updated_at: now().toISOString() };
       menu = menu.map((m) => (m.id === id ? next : m));
       return { ...next };
     },
   };
 
+  // Каса: Poster «pekarnia-zhyto» з журналом трьох щоденних імпортів (як на макеті «11 Каса підключена»).
+  const posStamp = (daysAgo: number) => {
+    const d = new Date(now());
+    d.setDate(d.getDate() - daysAgo);
+    d.setHours(21, 0, 0, 0);
+    return d.toISOString();
+  };
+  const posRun = (id: string, daysAgo: number, created: number, updated: number, skipped: number, floor: number): PosImportRun => ({
+    id, kind: 'stock', trigger: 'schedule', status: 'succeeded', created, updated, skipped, floor_applied: floor,
+    error_code: null, warning_code: null, created_at: posStamp(daysAgo), started_at: posStamp(daysAgo), finished_at: posStamp(daysAgo),
+  });
+  const connectPos = (account: string): PosConnection => ({
+    provider: 'poster', account, status: 'connected', import_time: '21:00', pickup_from: '21:30', pickup_to: '22:30', publish_immediately: true,
+    last_error_code: null, last_error_at: null, last_success_at: posStamp(0), last_failed_run_id: null, last_warning_run_id: null,
+    version: 1, created_at: posStamp(3), updated_at: posStamp(0),
+  });
+  let posConn: PosConnection | null = pos === 'none' ? null : connectPos('pekarnia-zhyto');
+  let posRuns: PosImportRun[] = pos === 'none' ? [] : [posRun('pos-run-3', 0, 8, 2, 1, 2), posRun('pos-run-2', 1, 7, 0, 0, 0), posRun('pos-run-1', 3, 9, 1, 0, 0)];
+  const posWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new PosError('NETWORK')) : resolve()), delayMs));
+  const requirePos = () => {
+    if (!posConn) throw new PosError('VALIDATION');
+    return posConn;
+  };
+
   const posService: PosService = {
-    async pos() {
-      await menuWait();
-      return { ...posStatus };
+    async get() {
+      await posWait();
+      return posConn && { ...posConn };
+    },
+    async connect({ account, token }) {
+      await posWait();
+      // Заглушка «Poster не прийняв ключ» — щоб показати екран «10 Каса · ключ не підходить».
+      if (token.trim() === 'wrong') throw new PosError('TOKEN_REJECTED');
+      posConn = { ...connectPos(account.trim()), version: (posConn?.version ?? 0) + 1 };
+      return { ...posConn };
+    },
+    async updateSettings(patch) {
+      await posWait();
+      const current = requirePos();
+      posConn = { ...current, ...patch, version: current.version + 1, updated_at: now().toISOString() };
+      return { ...posConn };
+    },
+    async disconnect() {
+      await posWait();
+      requirePos();
+      posConn = null;
+    },
+    async listImports() {
+      await posWait();
+      return posRuns.map((r) => ({ ...r }));
+    },
+    async importNow() {
+      await posWait();
+      requirePos();
+      const stamp = now().toISOString();
+      const run: PosImportRun = { ...posRun(`pos-run-new-${++seq}`, 0, 0, 0, 0, 0), trigger: 'manual', created_at: stamp, started_at: stamp, finished_at: stamp };
+      posRuns = [run, ...posRuns].slice(0, 20);
+      return { id: run.id };
+    },
+  };
+
+  // «Ціни лотів»: типові 50 % і 0 %, межі — як на сервері.
+  let pricing: PricingSettings = { ...PRICING_DEFAULTS };
+  const pricingWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new PricingError('NETWORK')) : resolve()), delayMs));
+  const pricingService: PricingService = {
+    async get() {
+      await pricingWait();
+      return { ...pricing };
+    },
+    async update(patch) {
+      await pricingWait();
+      const next = { ...pricing, ...patch };
+      const errors = validatePricing(next);
+      if (errors.lot_discount_percent || errors.min_markup_percent) throw new PricingError('VALIDATION');
+      pricing = next;
+      return { ...pricing };
     },
   };
 
@@ -579,7 +653,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
-  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, orders: ordersService, profile: profileService, menu: menuService, pos: posService, analytics: analyticsService };
+  return { staff: staffService, lots: lotsService, recognition: recognitionService, pickup: pickupService, orders: ordersService, profile: profileService, menu: menuService, pos: posService, pricing: pricingService, analytics: analyticsService };
 }
 
 /** Один екземпляр на весь застосунок (поки немає API). */

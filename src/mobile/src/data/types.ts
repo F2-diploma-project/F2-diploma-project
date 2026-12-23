@@ -26,6 +26,10 @@ export interface StaffLot {
   version: number;
   photo: number | string | null;
   note?: string;
+  /** Ціна нижча за поріг «Не в збиток» (собівартість + мінімальна націнка) — лише підказка, ціна зберігається. */
+  below_cost?: boolean;
+  /** Лише для адміністратора: поріг «Не в збиток» у копійках; `null` — немає позиції меню чи собівартості. */
+  price_floor_minor?: number | null;
 }
 
 /** Зміна лота (`UpdateLotRequest`): версія обов'язкова для оптимістичного блокування. */

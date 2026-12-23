@@ -52,11 +52,26 @@ describe('меню (заглушка)', () => {
   it('каса не підключена → меню порожнє', async () => {
     const backend = createMockBackend({ delayMs: 0, pos: 'none' });
     expect(await backend.menu.list()).toEqual([]);
-    expect(await backend.pos.pos()).toEqual(expect.objectContaining({ connected: false }));
+    expect(await backend.pos.get()).toBeNull();
   });
 
-  it('стан каси: Poster підключено, імпорт о 20:00', async () => {
-    expect(await createMockBackend({ delayMs: 0 }).pos.pos()).toEqual({ connected: true, provider: 'Poster', import_time: '20:00', import_before_close_min: 60 });
+  it('стан каси: Poster підключено, імпорт о 21:00, ключа у відповіді немає', async () => {
+    const conn = await createMockBackend({ delayMs: 0 }).pos.get();
+    expect(conn).toMatchObject({ provider: 'poster', account: 'pekarnia-zhyto', import_time: '21:00' });
+    expect(conn).not.toHaveProperty('token');
+  });
+
+  it('каса: підключення, налаштування, імпорт і відключення', async () => {
+    const backend = createMockBackend({ delayMs: 0, pos: 'none' });
+    await expect(backend.pos.importNow()).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(backend.pos.connect({ account: 'a', token: 'wrong' })).rejects.toMatchObject({ code: 'TOKEN_REJECTED' });
+    await expect(backend.pos.connect({ account: ' kavarnia ', token: 'k' })).resolves.toMatchObject({ account: 'kavarnia' });
+    await expect(backend.pos.updateSettings({ publish_immediately: false })).resolves.toMatchObject({ publish_immediately: false, version: 2 });
+    const { id } = await backend.pos.importNow();
+    expect((await backend.pos.listImports())[0]).toMatchObject({ id, trigger: 'manual' });
+    await backend.pos.disconnect();
+    expect(await backend.pos.get()).toBeNull();
+    await expect(backend.pos.disconnect()).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
 

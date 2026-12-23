@@ -1,11 +1,12 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { Pool } from 'pg';
-import { catalogRepository } from '../catalog/catalog.repository';
+import { catalogRepository, type VenuePricing } from '../catalog/catalog.repository';
 import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
 import { classifyItem } from '../recognition/domain/confidence.policy';
-import { draftPrice, pickupWindow } from '../recognition/domain/draft-defaults';
+import { lotPrice } from '../lots/domain/lot-price';
+import { pickupWindow } from '../recognition/domain/draft-defaults';
 import { matchMenuItem, normalizeName } from '../recognition/domain/menu-matcher';
 import { VisionItem, VisionResponseValidator } from '../recognition/domain/vision-response.validator';
 import type { DraftLotWriter } from '../recognition/draft-lot-writer.port';
@@ -67,6 +68,7 @@ export class ProcessRecognitionUseCase {
     }
     const timezone = await recognitionRepository.venueTimezone(this.pool, job.venueId);
     const window = pickupWindow(job.createdAt, timezone);
+    const pricing = await catalogRepository.venuePricing(this.pool, job.venueId);
 
     const status = await withTransaction(this.pool, async (client) => {
       // Lock order: job, then menu item (inside createDraft), then lot.
@@ -75,7 +77,7 @@ export class ProcessRecognitionUseCase {
 
       const rows: NewItem[] = [];
       for (const [index, dish] of checked.items.entries()) {
-        rows.push(await this.buildItem(client, job, index + 1, dish, menu, window));
+        rows.push(await this.buildItem(client, job, index + 1, dish, menu, window, pricing));
       }
       await recognitionRepository.insertItems(client, rows);
       const finalStatus = rows.every((row) => row.reviewStatus === 'auto_accepted') ? 'completed' : 'needs_review';
@@ -108,6 +110,7 @@ export class ProcessRecognitionUseCase {
     dish: VisionItem,
     menu: Awaited<ReturnType<typeof catalogRepository.listItems>>,
     window: { startsAt: Date; endsAt: Date },
+    pricing: VenuePricing,
   ): Promise<NewItem> {
     // A name that is only spaces never matches a menu item; the item is kept for the cashier to review.
     const menuItem = normalizeName(dish.name) === '' ? null : matchMenuItem(dish.name, menu);
@@ -131,7 +134,12 @@ export class ProcessRecognitionUseCase {
           menuItemId: menuItem.id,
           name: menuItem.name,
           description: null,
-          basePriceMinor: draftPrice(menuItem.basePriceMinor),
+          basePriceMinor: lotPrice({
+            menuPriceMinor: menuItem.basePriceMinor,
+            itemDiscountPercent: menuItem.discountPercent,
+            costPriceMinor: menuItem.costPriceMinor,
+            ...pricing,
+          }).priceMinor,
           quantity: dish.quantity,
           pickupFrom: window.startsAt,
           pickupTo: window.endsAt,

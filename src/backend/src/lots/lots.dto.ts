@@ -17,6 +17,8 @@ import {
   ValidateNested,
   ValidationOptions,
 } from 'class-validator';
+import type { StaffRole } from '../auth/access-policy';
+import { costFloor } from './domain/lot-price';
 import type { FeedLotRecord, LotRecord, LotStatus } from './lots.repository';
 import { LOT_STATUSES } from './lots.repository';
 
@@ -187,14 +189,22 @@ export interface VenueLotResponse {
   is_bundle: boolean;
   bundle_items: BundleItemResponse[];
   status: LotStatus;
+  /** `pos` for a lot of the POS stock import, `manual` otherwise (Snap & Sell or by hand). */
+  source: 'manual' | 'pos';
+  /** The price is below the cost floor of the linked menu item (PRD 4.12); a hint, the price is still saved. */
+  below_cost: boolean;
+  /** Admin only (PRD 4.13): the cost floor; null without a linked item with a known cost. */
+  price_floor_minor?: number | null;
   version: number;
   published_at: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export function toVenueLotResponse(lot: LotRecord): VenueLotResponse {
-  return {
+/** Built per role: a cashier never sees the cost floor (PRD 4.13). */
+export function toVenueLotResponse(lot: LotRecord, role: StaffRole): VenueLotResponse {
+  const floor = lot.menuCostPriceMinor === null ? null : costFloor(lot.menuCostPriceMinor, lot.minMarkupPercent);
+  const response: VenueLotResponse = {
     id: lot.id,
     menu_item_id: lot.menuItemId,
     name: lot.name,
@@ -208,11 +218,15 @@ export function toVenueLotResponse(lot: LotRecord): VenueLotResponse {
     is_bundle: lot.isBundle,
     bundle_items: lot.bundleItems,
     status: lot.status,
+    source: lot.fromPos ? 'pos' : 'manual',
+    below_cost: floor !== null && lot.basePriceMinor < floor,
     version: lot.version,
     published_at: lot.publishedAt?.toISOString() ?? null,
     created_at: lot.createdAt.toISOString(),
     updated_at: lot.updatedAt.toISOString(),
   };
+  if (role === 'admin') response.price_floor_minor = floor;
+  return response;
 }
 
 export const FEED_PAGE_MAX = 200;

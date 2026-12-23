@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { validateEnv, validateWorkerEnv } from './env';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
@@ -18,11 +18,12 @@ const valid = {
   S3_BUCKET: 'b2b-photos',
   S3_ACCESS_KEY_ID: 'access-id',
   S3_SECRET_ACCESS_KEY: 'secret-access-key',
+  POS_TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
 };
 
 describe('validateEnv', () => {
   it('accepts valid variables and applies defaults for PORT and DB_SCHEMA', () => {
-    expect(validateEnv(valid)).toEqual({ ...valid, PORT: 3000, DB_SCHEMA: 'b2b' });
+    expect(validateEnv(valid)).toMatchObject({ ...valid, PORT: 3000, DB_SCHEMA: 'b2b' });
   });
 
   it('rejects a QR token secret shorter than 32 characters', () => {
@@ -43,6 +44,7 @@ describe('validateEnv', () => {
     'S3_BUCKET',
     'S3_ACCESS_KEY_ID',
     'S3_SECRET_ACCESS_KEY',
+    'POS_TOKEN_ENCRYPTION_KEY',
   ])('rejects missing %s', (name) => {
     const env = Object.fromEntries(Object.entries(valid).filter(([key]) => key !== name));
 
@@ -88,6 +90,40 @@ describe('validateEnv', () => {
   it('rejects an S3_BUCKET that is not a valid bucket name', () => {
     expect(() => validateEnv({ ...valid, S3_BUCKET: 'Bad_Bucket' })).toThrow('S3_BUCKET');
   });
+
+  describe('POS settings (TC-1.16)', () => {
+    it.each([
+      ['not base64', '!!!not-base64!!!'],
+      ['16 bytes', randomBytes(16).toString('base64')],
+      ['33 bytes', randomBytes(33).toString('base64')],
+      ['blank', '   '],
+    ])('rejects POS_TOKEN_ENCRYPTION_KEY that is %s', (_label, key) => {
+      expect(() => validateEnv({ ...valid, POS_TOKEN_ENCRYPTION_KEY: key })).toThrow('POS_TOKEN_ENCRYPTION_KEY');
+    });
+
+    it('never puts the key value into the error message', () => {
+      const bad = randomBytes(16).toString('base64');
+      expect(() => validateEnv({ ...valid, POS_TOKEN_ENCRYPTION_KEY: bad })).not.toThrow(bad);
+    });
+
+    it('treats POSTER_API_BASE_URL and POSTER_APPLICATION_SECRET as optional', () => {
+      const env = validateEnv(valid);
+
+      expect(env.POSTER_API_BASE_URL).toBeUndefined();
+      expect(env.POSTER_APPLICATION_SECRET).toBeUndefined();
+    });
+
+    it('passes POSTER_API_BASE_URL and POSTER_APPLICATION_SECRET through when set', () => {
+      const env = validateEnv({
+        ...valid,
+        POSTER_API_BASE_URL: 'http://127.0.0.1:18700/api',
+        POSTER_APPLICATION_SECRET: 'app-secret',
+      });
+
+      expect(env.POSTER_API_BASE_URL).toBe('http://127.0.0.1:18700/api');
+      expect(env.POSTER_APPLICATION_SECRET).toBe('app-secret');
+    });
+  });
 });
 
 describe('validateWorkerEnv', () => {
@@ -99,11 +135,12 @@ describe('validateWorkerEnv', () => {
     S3_BUCKET: valid.S3_BUCKET,
     S3_ACCESS_KEY_ID: valid.S3_ACCESS_KEY_ID,
     S3_SECRET_ACCESS_KEY: valid.S3_SECRET_ACCESS_KEY,
+    POS_TOKEN_ENCRYPTION_KEY: valid.POS_TOKEN_ENCRYPTION_KEY,
   };
   const geminiKey = 'gemini-key-value-that-must-stay-secret';
 
   it('needs no JWT keys and defaults to the fake provider with a daily limit of 400', () => {
-    expect(validateWorkerEnv(worker)).toEqual({
+    expect(validateWorkerEnv(worker)).toMatchObject({
       ...worker,
       DB_SCHEMA: 'b2b',
       VISION_PROVIDER: 'fake',
@@ -143,7 +180,15 @@ describe('validateWorkerEnv', () => {
     expect(() => validateWorkerEnv({ ...worker, GEMINI_DAILY_LIMIT: limit })).toThrow('GEMINI_DAILY_LIMIT');
   });
 
-  it.each(['DATABASE_URL', 'REDIS_URL', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'])(
+  it.each([
+    'DATABASE_URL',
+    'REDIS_URL',
+    'S3_ENDPOINT',
+    'S3_BUCKET',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+    'POS_TOKEN_ENCRYPTION_KEY',
+  ])(
     'rejects missing %s',
     (name) => {
       const env = Object.fromEntries(Object.entries(worker).filter(([key]) => key !== name));
@@ -151,6 +196,13 @@ describe('validateWorkerEnv', () => {
       expect(() => validateWorkerEnv(env)).toThrow(name);
     },
   );
+
+  it.each([
+    ['not base64', '!!!not-base64!!!'],
+    ['16 bytes', randomBytes(16).toString('base64')],
+  ])('rejects POS_TOKEN_ENCRYPTION_KEY that is %s (TC-1.16)', (_label, key) => {
+    expect(() => validateWorkerEnv({ ...worker, POS_TOKEN_ENCRYPTION_KEY: key })).toThrow('POS_TOKEN_ENCRYPTION_KEY');
+  });
 
   it('never puts the key value into an error message', () => {
     let message = '';

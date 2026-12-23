@@ -16,6 +16,9 @@ interface VenueLotBody {
   is_bundle: boolean;
   bundle_items: { name: string; quantity: number }[];
   status: string;
+  source?: string;
+  below_cost?: boolean;
+  price_floor_minor?: number | null;
   version: number;
   published_at: string | null;
   created_at: string;
@@ -54,6 +57,7 @@ function croissants(overrides: Record<string, unknown> = {}): Record<string, unk
 const VENUE_LOT_KEYS = [
   'allergens',
   'base_price_minor',
+  'below_cost',
   'bundle_items',
   'created_at',
   'currency',
@@ -66,6 +70,7 @@ const VENUE_LOT_KEYS = [
   'pickup_to',
   'published_at',
   'quantity',
+  'source',
   'status',
   'updated_at',
   'version',
@@ -328,7 +333,8 @@ describe('Venue lots', () => {
 
       const response = await t.http().get(`/v1/venue/lots/${lot.id}`).set(...bearer(adminToken)).expect(200);
 
-      expect(response.body).toEqual(lot);
+      // The cashier created it; the admin also sees the cost floor (PRD 4.13).
+      expect(response.body).toEqual({ ...lot, price_floor_minor: null });
     });
 
     it('answers 404 for a lot of another venue', async () => {
@@ -719,6 +725,87 @@ describe('Venue lots', () => {
       await publish(foreign.id, (await t.login('cashier.other')).access_token);
 
       await t.http().post(`/v1/venue/lots/${foreign.id}/unpublish`).set(...bearer(cashierToken)).expect(404);
+    });
+  });
+  describe('source and below-cost hint (PRD 4.12-4.13)', () => {
+    const adminGet = (id: string) => t.http().get(`/v1/venue/lots/${id}`).set(...bearer(adminToken));
+    const cashierGet = (id: string) => t.http().get(`/v1/venue/lots/${id}`).set(...bearer(cashierToken));
+
+    /** A menu item with a cost of 4000 kopiykas (floor 5000 at the 25 % markup), set up through SQL. */
+    async function costedItem(): Promise<string> {
+      await t.pool.query('UPDATE venues SET min_markup_percent = 25 WHERE id = $1', [venueId]);
+      const category = await t.pool.query<{ id: string }>(
+        `INSERT INTO categories (venue_id, name) VALUES ($1, 'Супи') RETURNING id`,
+        [venueId],
+      );
+      const item = await t.pool.query<{ id: string }>(
+        `INSERT INTO menu_items (venue_id, category_id, name, base_price_minor, cost_price_minor)
+         VALUES ($1, $2, 'Борщ', 12000, 4000) RETURNING id`,
+        [venueId, category.rows[0]?.id],
+      );
+      return item.rows[0]?.id as string;
+    }
+
+    it('gives a Snap & Sell or manual lot source manual and below_cost false, and hides the floor from a cashier', async () => {
+      const lot = await createLot(croissants());
+
+      const asCashier = (await cashierGet(lot.id).expect(200)).body as VenueLotBody;
+      expect(asCashier).toMatchObject({ source: 'manual', below_cost: false });
+      expect(asCashier).not.toHaveProperty('price_floor_minor');
+    });
+
+    it('gives a lot with pos_import_date source pos', async () => {
+      const lot = await createLot(croissants());
+      await t.pool.query(`UPDATE lots SET pos_import_date = CURRENT_DATE WHERE id = $1`, [lot.id]);
+
+      expect(((await cashierGet(lot.id).expect(200)).body as VenueLotBody).source).toBe('pos');
+      expect(((await adminGet(lot.id).expect(200)).body as VenueLotBody).source).toBe('pos');
+    });
+
+    it('shows the admin price_floor_minor (cost plus markup, rounded up) and null without a cost', async () => {
+      const menuItemId = await costedItem();
+      const costed = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 6000 }));
+      const plain = await createLot(croissants());
+
+      expect(((await adminGet(costed.id).expect(200)).body as VenueLotBody).price_floor_minor).toBe(5000);
+      expect(((await adminGet(plain.id).expect(200)).body as VenueLotBody).price_floor_minor).toBeNull();
+      expect(await cashierGet(costed.id).expect(200)).toHaveProperty('body.below_cost', false);
+      expect((await cashierGet(costed.id).expect(200)).body).not.toHaveProperty('price_floor_minor');
+    });
+
+    it('saves a manual price below the floor and flags it for every role', async () => {
+      const menuItemId = await costedItem();
+
+      const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 4999 }));
+
+      expect(lot).toMatchObject({ base_price_minor: 4999, below_cost: true });
+      expect(((await adminGet(lot.id).expect(200)).body as VenueLotBody)).toMatchObject({ below_cost: true, price_floor_minor: 5000 });
+      expect(((await cashierGet(lot.id).expect(200)).body as VenueLotBody).below_cost).toBe(true);
+    });
+
+    it('does not flag a price exactly at the floor, and re-evaluates after a price change', async () => {
+      const menuItemId = await costedItem();
+      const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 5000 }));
+      expect(lot.below_cost).toBe(false);
+
+      const lowered = await t
+        .http()
+        .patch(`/v1/venue/lots/${lot.id}`)
+        .set(...bearer(cashierToken))
+        .send({ version: lot.version, base_price_minor: 3000 })
+        .expect(200);
+      expect((lowered.body as VenueLotBody).below_cost).toBe(true);
+    });
+
+    it('carries source and below_cost in the list, with price_floor_minor for the admin only', async () => {
+      const menuItemId = await costedItem();
+      await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 4000 }));
+
+      const adminList = await t.http().get('/v1/venue/lots').set(...bearer(adminToken)).expect(200);
+      expect((adminList.body as PageBody).items[0]).toMatchObject({ source: 'manual', below_cost: true, price_floor_minor: 5000 });
+      const cashierList = await t.http().get('/v1/venue/lots').set(...bearer(cashierToken)).expect(200);
+      expect((cashierList.body as PageBody).items[0]).toMatchObject({ source: 'manual', below_cost: true });
+      expect((cashierList.body as PageBody).items[0]).not.toHaveProperty('price_floor_minor');
     });
   });
 });
