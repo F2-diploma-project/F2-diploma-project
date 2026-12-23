@@ -4,8 +4,8 @@ import { Pool } from 'pg';
 import { TEST_DB_SCHEMA } from './support/test-env';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_opmig`;
-/** Migrations newer than the platform-operator one, rolled back first (newest first): surprise lots. */
-const MIGRATIONS_AFTER_PLATFORM = 1;
+/** Migrations newer than the platform-operator one, rolled back first (newest first): surprise lots, POS integration. */
+const MIGRATIONS_AFTER_PLATFORM = 2;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {

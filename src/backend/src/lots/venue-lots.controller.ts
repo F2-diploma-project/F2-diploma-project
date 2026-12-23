@@ -28,7 +28,7 @@ export class VenueLotsController {
     @Query() query: ListVenueLotsQuery,
   ): Promise<{ items: VenueLotWithSurprise[]; next_cursor: string | null }> {
     const page = await this.lots.list(user.venueId, query.status, query.cursor, query.limit);
-    return { items: await this.surprises.decorateVenue(page.items.map(toVenueLotResponse)), next_cursor: page.nextCursor };
+    return { items: await this.surprises.decorateVenue(page.items.map((lot) => toVenueLotResponse(lot, user.role))), next_cursor: page.nextCursor };
   }
 
   @Post()
@@ -40,7 +40,7 @@ export class VenueLotsController {
       input.kind === 'surprise'
         ? await this.surprises.create(user.userId, user.venueId, input.body)
         : await this.lots.create(user.userId, user.venueId, input.body);
-    return this.surprises.decorateVenueOne(toVenueLotResponse(lot));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(lot, user.role));
   }
 
   @Get(':lotId')
@@ -48,7 +48,7 @@ export class VenueLotsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('lotId', lotIdPipe) lotId: string,
   ): Promise<VenueLotWithSurprise> {
-    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.get(user.userId, user.venueId, lotId)));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.get(user.userId, user.venueId, lotId), user.role));
   }
 
   @Patch(':lotId')
@@ -61,7 +61,7 @@ export class VenueLotsController {
       input.kind === 'surprise'
         ? await this.surprises.update(user.userId, user.venueId, lotId, input.body)
         : await this.lots.update(user.userId, user.venueId, lotId, input.body);
-    return this.surprises.decorateVenueOne(toVenueLotResponse(lot));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(lot, user.role));
   }
 
   @Post(':lotId/publish')
@@ -70,7 +70,7 @@ export class VenueLotsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('lotId', lotIdPipe) lotId: string,
   ): Promise<VenueLotWithSurprise> {
-    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.publish(user.userId, user.venueId, lotId)));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.publish(user.userId, user.venueId, lotId), user.role));
   }
 
   @Post(':lotId/withdraw')
@@ -79,7 +79,7 @@ export class VenueLotsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('lotId', lotIdPipe) lotId: string,
   ): Promise<VenueLotWithSurprise> {
-    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.withdraw(user.userId, user.venueId, lotId)));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.withdraw(user.userId, user.venueId, lotId), user.role));
   }
 
   @Post(':lotId/unpublish')
@@ -88,6 +88,6 @@ export class VenueLotsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('lotId', lotIdPipe) lotId: string,
   ): Promise<VenueLotWithSurprise> {
-    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.unpublish(user.userId, user.venueId, lotId)));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.unpublish(user.userId, user.venueId, lotId), user.role));
   }
 }

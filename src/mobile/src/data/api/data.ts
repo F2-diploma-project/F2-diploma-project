@@ -4,6 +4,7 @@
  */
 import type { AnalyticsService, AnalyticsSummary, SalesJournal, SalesTrend, ShiftReport } from '../analytics';
 import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
+import { PricingError, type PricingService, type PricingSettings } from '../pricing';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
 import { StaffError, type Staff, type StaffService } from '../staff';
@@ -23,6 +24,9 @@ interface VenueLot {
   is_bundle: boolean;
   bundle_items: { name: string; quantity: number }[];
   status: VenueLotStatus;
+  below_cost?: boolean;
+  /** Лише у відповіді адміністратору. */
+  price_floor_minor?: number | null;
   version: number;
   /** Лот-сюрприз (PRD 4); старі відповіді без поля — звичайний лот. */
   is_surprise?: boolean;
@@ -88,6 +92,8 @@ export function toStaffLot(v: VenueLot, photo: PhotoSource | null = null): Staff
     allergens: v.allergens,
     version: v.version,
     photo,
+    ...(v.below_cost !== undefined ? { below_cost: v.below_cost } : {}),
+    ...(v.price_floor_minor !== undefined ? { price_floor_minor: v.price_floor_minor } : {}),
   };
 }
 
@@ -251,14 +257,19 @@ interface ApiMenuItem {
   base_price_minor: number;
   allergens: AllergenCode[];
   photo_url: string | null;
+  source?: MenuItem['source'];
+  external_id?: string | null;
   version: number;
   created_at: string;
   updated_at: string;
+  /** Лише у відповіді адміністратору (у касира цих ключів немає). */
+  cost_price_minor?: number | null;
+  discount_percent?: number | null;
 }
 
-/** Каси на сервері ще немає, тож кожна позиція з сервера додана вручну. */
-export function toMenuItem({ photo_url, ...item }: ApiMenuItem): MenuItem {
-  return { ...item, photo: photo_url, source: 'manual' };
+/** `photo_url` → `photo`; ідентифікатор позиції в касі застосунку не потрібен. Без `source` (старий сервер) — додана вручну. */
+export function toMenuItem({ photo_url, source, external_id: _externalId, ...item }: ApiMenuItem): MenuItem {
+  return { ...item, photo: photo_url, source: source ?? 'manual' };
 }
 
 function toMenuError(e: unknown): MenuError {
@@ -291,6 +302,31 @@ export function createApiMenuService(client: ApiClient): MenuService {
     get: (id) => menuCall(async () => toMenuItem(await client.get<ApiMenuItem>(itemPath(id)))),
     create: (input) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('POST', '/v1/venue/menu-items', input))),
     update: (id, patch) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('PATCH', itemPath(id), patch))),
+  };
+}
+
+function toPricingError(e: unknown): PricingError {
+  if (e instanceof ApiRequestError) {
+    if (e.status === 400) return new PricingError('VALIDATION');
+    if (e.status === 403) return new PricingError('FORBIDDEN');
+  }
+  return new PricingError('NETWORK');
+}
+
+async function pricingCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw toPricingError(e);
+  }
+}
+
+/** «Ціни лотів»: знижка закладу й мінімальна націнка (`/v1/venue/pricing-settings`). */
+export function createApiPricingService(client: ApiClient): PricingService {
+  const PATH = '/v1/venue/pricing-settings';
+  return {
+    get: () => pricingCall(() => client.get<PricingSettings>(PATH)),
+    update: (patch) => pricingCall(() => client.request<PricingSettings>('PATCH', PATH, patch)),
   };
 }
 

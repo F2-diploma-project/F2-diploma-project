@@ -6,7 +6,8 @@ import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
 import { catalogRepository } from '../catalog/catalog.repository';
 import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
-import { draftPrice, pickupWindow } from './domain/draft-defaults';
+import { lotPrice } from '../lots/domain/lot-price';
+import { pickupWindow } from './domain/draft-defaults';
 import type { DraftLotWriter } from './draft-lot-writer.port';
 import { type BundleSuggestion, suggestBundle } from './domain/bundle-suggester';
 import type { ReviewRequest } from './recognition.dto';
@@ -87,11 +88,12 @@ export class RecognitionService {
       throw ApiError.notFound();
     }
     // Read-only: the set is computed on every GET and never saved (FR-16a).
-    const [components, pairs] = await Promise.all([
+    const [components, pairs, pricing] = await Promise.all([
       recognitionRepository.autoAcceptedComponents(this.pool, job.id),
       recognitionRepository.categoryPairs(this.pool, venueId),
+      catalogRepository.venuePricing(this.pool, venueId),
     ]);
-    return { ...job, bundleSuggestion: suggestBundle(components, pairs) };
+    return { ...job, bundleSuggestion: suggestBundle(components, pairs, pricing) };
   }
 
   /**
@@ -123,7 +125,15 @@ export class RecognitionService {
           item.menuItemId === null ? null : await catalogRepository.findItem(client, venueId, item.menuItemId, true);
         let price: number;
         if (menuItem) {
-          price = body.base_price_minor ?? draftPrice(menuItem.basePriceMinor);
+          // A price the cashier typed is taken as is: the «Не в збиток» floor applies only to the default.
+          price =
+            body.base_price_minor ??
+            lotPrice({
+              menuPriceMinor: menuItem.basePriceMinor,
+              itemDiscountPercent: menuItem.discountPercent,
+              costPriceMinor: menuItem.costPriceMinor,
+              ...(await catalogRepository.venuePricing(client, venueId)),
+            }).priceMinor;
           if (price > menuItem.basePriceMinor) {
             throw ApiError.validation([
               { field: 'base_price_minor', issue: `must not exceed the menu price ${String(menuItem.basePriceMinor)}` },

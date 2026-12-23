@@ -1,21 +1,4 @@
-import { draftPrice, pickupWindow } from './draft-defaults';
-
-describe('draftPrice', () => {
-  it.each([
-    [1, 1],
-    [2, 1],
-    [3, 2],
-    [12345, 6173],
-    [12000, 6000],
-    [100, 50],
-  ])('menu %i -> %i', (menu, expected) => {
-    expect(draftPrice(menu)).toBe(expected);
-  });
-
-  it('never goes below 1', () => {
-    expect(draftPrice(0)).toBe(1);
-  });
-});
+import { pickupWindow } from './draft-defaults';
 
 describe('pickupWindow', () => {
   const kyiv = 'Europe/Kyiv';

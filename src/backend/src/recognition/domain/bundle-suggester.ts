@@ -1,4 +1,5 @@
-import { draftPrice } from './draft-defaults';
+import type { VenuePricing } from '../../catalog/catalog.repository';
+import { lotPrice } from '../../lots/domain/lot-price';
 
 export interface BundleComponent {
   /** The menu item name (FR-16a builds the set name from it). */
@@ -6,7 +7,10 @@ export interface BundleComponent {
   categoryId: string;
   quantity: number;
   menuPriceMinor: number;
+  costPriceMinor?: number | null;
+  itemDiscountPercent?: number | null;
 }
+
 
 export interface CategoryPair {
   categoryAId: string;
@@ -21,22 +25,36 @@ export interface BundleSuggestion {
   regular_price_minor: number;
 }
 
-function build(parts: BundleComponent[]): BundleSuggestion {
+function build(parts: BundleComponent[], pricing: VenuePricing): BundleSuggestion {
   return {
     name: `Сет «${parts.map((part) => part.name).join(' + ')}»`,
     items: parts.map((part) => ({ name: part.name, quantity: 1 })),
     quantity: Math.min(...parts.map((part) => part.quantity)),
-    price_minor: parts.reduce((sum, part) => sum + draftPrice(part.menuPriceMinor), 0),
+    price_minor: parts.reduce(
+      (sum, part) =>
+        sum +
+        lotPrice({
+          menuPriceMinor: part.menuPriceMinor,
+          itemDiscountPercent: part.itemDiscountPercent,
+          costPriceMinor: part.costPriceMinor,
+          ...pricing,
+        }).priceMinor,
+      0,
+    ),
     regular_price_minor: parts.reduce((sum, part) => sum + part.menuPriceMinor, 0),
   };
 }
 
 /**
  * FR-16a: from the auto-accepted items returns at most one set, the candidate with the largest quantity.
- * A set of three needs all three category pairs. On equal quantity the set with more components
+ * The set price is the sum of the parts' lot prices. A set of three needs all three category pairs. On equal quantity the set with more components
  * wins, then the earlier one in input order (neither tie-break is in FR-16a; awaiting Maria's answer).
  */
-export function suggestBundle(items: BundleComponent[], pairs: CategoryPair[]): BundleSuggestion | null {
+export function suggestBundle(
+  items: BundleComponent[],
+  pairs: CategoryPair[],
+  pricing: VenuePricing,
+): BundleSuggestion | null {
   const paired = new Set<string>();
   for (const pair of pairs) {
     paired.add(`${pair.categoryAId}|${pair.categoryBId}`);
@@ -72,5 +90,5 @@ export function suggestBundle(items: BundleComponent[], pairs: CategoryPair[]): 
       bestQuantity = quantity;
     }
   }
-  return best === null ? null : build(best);
+  return best === null ? null : build(best, pricing);
 }

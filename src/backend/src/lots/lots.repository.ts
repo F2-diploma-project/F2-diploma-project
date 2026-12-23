@@ -35,6 +35,12 @@ export interface LotRecord {
   createdAt: Date;
   updatedAt: Date;
   position: LotPosition;
+  /** The lot came from the POS stock import (`pos_import_date` is set). */
+  fromPos: boolean;
+  /** Cost price of the linked menu item; null without a link or a known cost. */
+  menuCostPriceMinor: number | null;
+  /** The venue's minimum markup over the cost (PRD 4.12). */
+  minMarkupPercent: number;
 }
 
 export interface FeedVenue {
@@ -62,6 +68,20 @@ export interface NewLot {
   pickupTo: Date;
   allergens: string[];
   bundleItems: BundleItem[];
+}
+
+export interface NewPosLot {
+  venueId: string;
+  menuItemId: string;
+  name: string;
+  basePriceMinor: number;
+  quantity: number;
+  pickupFrom: Date;
+  pickupTo: Date;
+  allergens: string[];
+  status: 'draft' | 'active';
+  /** Venue local day, `YYYY-MM-DD`. */
+  importDate: string;
 }
 
 export interface LotFields {
@@ -94,6 +114,9 @@ interface LotRow {
   created_at: Date;
   updated_at: Date;
   position_at: string;
+  from_pos: boolean;
+  menu_cost_price_minor: number | null;
+  min_markup_percent: number;
 }
 
 interface FeedLotRow extends LotRow {
@@ -111,6 +134,10 @@ function lotColumns(status: string): string {
   l.pickup_from, l.pickup_to, l.allergens, l.is_bundle, ${status}, l.version, l.published_at,
   l.created_at, l.updated_at,
   to_char(l.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at,
+  l.pos_import_date IS NOT NULL AS from_pos,
+  (SELECT m.cost_price_minor FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
+    AS menu_cost_price_minor,
+  (SELECT pv.min_markup_percent FROM venues pv WHERE pv.id = l.venue_id) AS min_markup_percent,
   COALESCE(
     (SELECT json_agg(json_build_object('name', b.name, 'quantity', b.quantity) ORDER BY b.position)
      FROM lot_bundle_items b WHERE b.lot_id = l.id),
@@ -168,6 +195,9 @@ function toRecord(row: LotRow): LotRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     position: { at: row.position_at, id: row.id },
+    fromPos: row.from_pos,
+    menuCostPriceMinor: row.menu_cost_price_minor,
+    minMarkupPercent: row.min_markup_percent,
   };
 }
 
@@ -216,6 +246,63 @@ export const lotsRepository = {
       ]);
     }
     return row.id;
+  },
+
+  /** A lot from the POS stock import, with its day key (venue, menu item, venue local day). */
+  async insertFromPos(client: PoolClient, lot: NewPosLot): Promise<string> {
+    const result = await client.query<{ id: string }>(
+      `INSERT INTO lots (venue_id, menu_item_id, name, base_price_minor, quantity, pickup_from, pickup_to, allergens,
+                         status, published_at, pos_import_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::lot_status, CASE WHEN $9::lot_status = 'active' THEN clock_timestamp() END, $10::date)
+       RETURNING id`,
+      [
+        lot.venueId,
+        lot.menuItemId,
+        lot.name,
+        lot.basePriceMinor,
+        lot.quantity,
+        lot.pickupFrom,
+        lot.pickupTo,
+        lot.allergens,
+        lot.status,
+        lot.importDate,
+      ],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Lot was not inserted');
+    return row.id;
+  },
+
+  /** The POS lot of the menu item for the venue's day, locked until the end of the transaction. */
+  async findPosDayLot(
+    client: PoolClient,
+    venueId: string,
+    menuItemId: string,
+    importDate: string,
+  ): Promise<{ id: string; status: LotStatus; quantity: number } | null> {
+    const result = await client.query<{ id: string; status: LotStatus; quantity: number }>(
+      `SELECT id, status, quantity FROM lots
+       WHERE venue_id = $1 AND menu_item_id = $2 AND pos_import_date = $3::date FOR UPDATE`,
+      [venueId, menuItemId, importDate],
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async setQuantity(client: PoolClient, lotId: string, quantity: number): Promise<void> {
+    await client.query(`UPDATE lots SET quantity = $2, version = version + 1 WHERE id = $1`, [lotId, quantity]);
+  },
+
+  async setQuantityAndStatus(client: PoolClient, lotId: string, quantity: number, status: LotStatus): Promise<void> {
+    await client.query(`UPDATE lots SET quantity = $2, status = $3, version = version + 1 WHERE id = $1`, [lotId, quantity, status]);
+  },
+
+  /** Pieces of the lot bought and not yet handed out (confirmed, not redeemed orders). */
+  async unredeemedQuantity(db: Db, lotId: string): Promise<number> {
+    const result = await db.query<{ total: number }>(
+      `SELECT COALESCE(SUM(quantity), 0)::int AS total FROM orders WHERE lot_id = $1 AND status = 'confirmed'`,
+      [lotId],
+    );
+    return result.rows[0]?.total ?? 0;
   },
 
   /** A lot of the venue; `forUpdate` locks the row until the end of the transaction. */

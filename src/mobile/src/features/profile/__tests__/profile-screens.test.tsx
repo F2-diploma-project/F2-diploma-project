@@ -2,10 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockBackend } from '../../../data/mockStore';
+import { PricingError } from '../../../data/pricing';
 import { loadNotificationPrefs } from '../../../data/settings';
 import { ThemeProvider } from '../../../theme';
 import { HelpScreen } from '../HelpScreen';
 import { NotificationsScreen } from '../NotificationsScreen';
+import { PricingSettingsScreen } from '../PricingSettingsScreen';
 import { ProfileScreen } from '../ProfileScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
@@ -105,7 +107,7 @@ describe('Допомога', () => {
 describe('Налаштування адміністратора', () => {
   const admin = (extra: Partial<Parameters<typeof ProfileScreen>[0]> = {}, pos: 'connected' | 'none' = 'connected', staff: 'ok' | 'none' = 'ok') => {
     const backend = createMockBackend({ delayMs: 0, pos, staff });
-    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.pos} staffService={backend.staff} onStaff={jest.fn()} onPos={jest.fn()} onImport={jest.fn()} {...handlers()} {...extra} />;
+    return <ProfileScreen variant="admin" login="admin.maria" service={backend.profile} posService={backend.pos} staffService={backend.staff} onStaff={jest.fn()} onPos={jest.fn()} onPricing={jest.fn()} {...handlers()} {...extra} />;
   };
 
   it('рядок «Персонал»: скільки касирів і скільки вимкнено', async () => {
@@ -129,22 +131,111 @@ describe('Налаштування адміністратора', () => {
     expect(screen.queryByText('Сьогодні')).toBeNull();
   });
 
-  it('«Каса» й «Імпорт залишків» зі станом підключення', async () => {
+  it('«Каса» зі станом підключення; рядка «Імпорт залишків» більше немає', async () => {
     const onPos = jest.fn();
-    const onImport = jest.fn();
     const user = userEvent.setup();
-    await wrap(admin({ onPos, onImport }));
+    await wrap(admin({ onPos }));
     await user.press(await screen.findByRole('button', { name: 'Каса, Poster · підключено' }));
-    await user.press(screen.getByRole('button', { name: 'Імпорт залишків, Щодня о 20:00, за годину до закриття' }));
     expect(onPos).toHaveBeenCalled();
-    expect(onImport).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^Імпорт залишків/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Сповіщення, Замовлення, чернетки й помилки каси' })).toBeOnTheScreen();
+  });
+
+  it('TC-12.6: рядок «Ціни лотів» відкриває екран; є й без підключеної каси', async () => {
+    const onPricing = jest.fn();
+    const user = userEvent.setup();
+    await wrap(admin({ onPricing }, 'none'));
+    await user.press(await screen.findByRole('button', { name: 'Ціни лотів, Знижка й мінімальна націнка' }));
+    expect(onPricing).toHaveBeenCalled();
   });
 
   it('каса не підключена', async () => {
     await wrap(admin({}, 'none'));
     expect(await screen.findByRole('button', { name: 'Каса, Не підключено' })).toBeOnTheScreen();
-    expect(screen.getByText('Після підключення каси')).toBeOnTheScreen();
+  });
+});
+
+describe('Ціни лотів (TC-12.6)', () => {
+  const open = async (over: Partial<Parameters<typeof PricingSettingsScreen>[0]> = {}) => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const props = { onBack: jest.fn(), onSaved: jest.fn() };
+    await wrap(<PricingSettingsScreen service={backend.pricing} {...props} {...over} />);
+    await screen.findByLabelText('Знижка закладу, %');
+    return { backend, ...props, user: userEvent.setup() };
+  };
+
+  it('у касира рядка «Ціни лотів» немає', async () => {
+    await wrap(<ProfileScreen login="cashier.olena" service={createMockBackend({ delayMs: 0 }).profile} {...handlers()} />);
+    await screen.findByText('Олена Коваль');
+    expect(screen.queryByRole('button', { name: /^Ціни лотів/ })).toBeNull();
+  });
+
+  it('заголовок, типові значення 50 і 0, підказки', async () => {
+    await open();
+    expect(screen.getByRole('header', { name: 'Ціни лотів' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Знижка закладу, %')).toHaveDisplayValue('50');
+    expect(screen.getByLabelText('Мінімальна націнка над собівартістю, %')).toHaveDisplayValue('0');
+    expect(screen.getByText('Діє, якщо в позиції меню не задано свою знижку')).toBeOnTheScreen();
+    expect(screen.getByText('Ціна лота не буде нижчою за собівартість плюс цю націнку')).toBeOnTheScreen();
+  });
+
+  it('значення зберігаються через сервіс і відображаються після повторного відкриття', async () => {
+    const { backend, user, onSaved } = await open();
+    const spy = jest.spyOn(backend.pricing, 'update');
+    await user.clear(screen.getByLabelText('Знижка закладу, %'));
+    await user.type(screen.getByLabelText('Знижка закладу, %'), '40');
+    await user.clear(screen.getByLabelText('Мінімальна націнка над собівартістю, %'));
+    await user.type(screen.getByLabelText('Мінімальна націнка над собівартістю, %'), '15');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledWith({ lot_discount_percent: 40, min_markup_percent: 15 });
+    expect(await backend.pricing.get()).toEqual({ lot_discount_percent: 40, min_markup_percent: 15 });
+  });
+
+  it.each([['9'], ['91'], ['']])('знижка закладу «%s» — помилка, не зберігає', async (value) => {
+    const { backend, user, onSaved } = await open();
+    const spy = jest.spyOn(backend.pricing, 'update');
+    await user.clear(screen.getByLabelText('Знижка закладу, %'));
+    if (value) await user.type(screen.getByLabelText('Знижка закладу, %'), value);
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Від 10 до 90')).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('мінімальна націнка 101 — помилка; 100 і 0 — дозволено', async () => {
+    const { backend, user } = await open();
+    const spy = jest.spyOn(backend.pricing, 'update');
+    await user.clear(screen.getByLabelText('Мінімальна націнка над собівартістю, %'));
+    await user.type(screen.getByLabelText('Мінімальна націнка над собівартістю, %'), '101');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Від 0 до 100')).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText('Мінімальна націнка над собівартістю, %'));
+    await user.type(screen.getByLabelText('Мінімальна націнка над собівартістю, %'), '100');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ lot_discount_percent: 50, min_markup_percent: 100 }));
+  });
+
+  it('збій збереження — повне речення, екран лишається', async () => {
+    const { backend, user, onSaved } = await open();
+    jest.spyOn(backend.pricing, 'update').mockRejectedValueOnce(new PricingError('NETWORK'));
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(await screen.findByText('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('немає зв’язку при завантаженні — «Спробувати ще раз»', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    jest.spyOn(backend.pricing, 'get').mockRejectedValueOnce(new PricingError('NETWORK'));
+    await wrap(<PricingSettingsScreen service={backend.pricing} onBack={jest.fn()} onSaved={jest.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
+  });
+
+  it('«Назад»', async () => {
+    const { user, onBack } = await open();
+    await user.press(screen.getByRole('button', { name: 'Назад' }));
+    expect(onBack).toHaveBeenCalled();
   });
 });
 

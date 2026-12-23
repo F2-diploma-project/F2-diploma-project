@@ -19,7 +19,7 @@ export default function AdminSettings() {
       staffService={staffService}
       onStaff={() => router.push('/settings/staff')}
       onPos={() => router.push('/pos')}
-      onImport={() => router.push('/pos')}
+      onPricing={() => router.push('/settings/pricing')}
       onNotifications={() => router.push('/settings/notifications')}
       onHelp={() => router.push('/settings/help')}
       onSignOut={signOut}

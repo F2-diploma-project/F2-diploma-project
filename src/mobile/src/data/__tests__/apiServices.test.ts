@@ -1,7 +1,7 @@
 import { AuthError } from '../auth';
 import { createApiAuthService, createApiProfileService } from '../api/services';
 import { createApiClient } from '../api/client';
-import { posServiceFor, resolveDataSource } from '../services';
+import { posService, resolveDataSource } from '../services';
 import { createFakeApi, json, ME_ADMIN, tokenPair } from '../__fixtures__/fakeApi';
 
 const BASE = 'http://api.test';
@@ -115,10 +115,7 @@ describe('перемикач «тестові дані / бекенд»', () => 
     expect(() => resolveDataSource('api', '')).toThrow(/EXPO_PUBLIC_API_URL/);
   });
 
-  it('каса: на тестових даних — Poster; з бекендом — «не підключено» (каси на сервері ще немає)', async () => {
-    await expect(posServiceFor({ kind: 'mock' }).pos()).resolves.toMatchObject({ connected: true, provider: 'Poster' });
-    await expect(posServiceFor({ kind: 'api', baseUrl: 'http://api.test' }).pos()).resolves.toEqual({
-      connected: false, provider: null, import_time: null, import_before_close_min: null,
-    });
+  it('каса: на тестових даних — Poster підключено', async () => {
+    await expect(posService.get()).resolves.toMatchObject({ provider: 'poster', status: 'connected' });
   });
 });

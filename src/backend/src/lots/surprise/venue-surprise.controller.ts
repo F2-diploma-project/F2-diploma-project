@@ -57,7 +57,7 @@ export class VenueSurpriseController {
     @UploadedFile() file: { buffer: Buffer } | undefined,
   ): Promise<VenueLotWithSurprise> {
     await this.photos.setPhoto(user.userId, user.venueId, lotId, file?.buffer);
-    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.get(user.userId, user.venueId, lotId)));
+    return this.surprises.decorateVenueOne(toVenueLotResponse(await this.lots.get(user.userId, user.venueId, lotId), user.role));
   }
 
   @Get(':lotId/photo')

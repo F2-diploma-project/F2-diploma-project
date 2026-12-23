@@ -23,7 +23,8 @@
     "apikey:list": "node --env-file-if-exists=.env dist/cli/api-key.js list",
     "apikey:revoke": "node --env-file-if-exists=.env dist/cli/api-key.js revoke",
     "storage:setup": "node --env-file-if-exists=.env dist/cli/storage-setup.js",
-    "keys:generate": "node dist/cli/generate-jwt-keys.js"
+    "keys:generate": "node dist/cli/generate-jwt-keys.js",
+    "fake-poster": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli/fake-poster.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1190.0",

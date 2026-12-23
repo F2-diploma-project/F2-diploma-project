@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const SRC = join(__dirname, '..');
 
 function sourceFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []; // a module not created yet has nothing to import
   return readdirSync(dir).flatMap((entry) => {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) return sourceFiles(path);
@@ -44,11 +45,21 @@ describe('module boundaries', () => {
     expect(offenders(['orders', 'redemption', 'analytics'], /(^|\/)lots\/surprise(\/|$)/)).toEqual([]);
   });
 
+  it('lots and catalog never import pos or pos-worker (TC-12.10)', () => {
+    expect(offenders(['lots', 'catalog'], /(^|\/)pos(-worker)?(\/|$)/)).toEqual([]);
+  });
+
+  it('pos and pos-worker never import recognition or lots.repository (TC-12.10)', () => {
+    expect(offenders(['pos', 'pos-worker'], /(^|\/)recognition(-worker)?(\/|$)/)).toEqual([]);
+    expect(offenders(['pos', 'pos-worker'], /lots\.repository$/)).toEqual([]);
+  });
+
   it('the scanner sees the source tree (guards against a vacuous pass)', () => {
     expect(sourceFiles(join(SRC, 'recognition')).length).toBeGreaterThan(5);
     expect(sourceFiles(join(SRC, 'recognition-worker')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'lots')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'catalog')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'storage')).length).toBeGreaterThan(3);
+    expect(sourceFiles(join(SRC, 'pos')).length).toBeGreaterThan(0);
   });
 });

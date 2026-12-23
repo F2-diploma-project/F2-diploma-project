@@ -171,15 +171,16 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
 
   it('меню: категорії й позиції заглушки мають форму Category і MenuItem, запити — MenuItemInput і MenuItemPatch', () => {
     for (const cat of FIXTURE_CATEGORIES) expect(mismatches(cat, schemaOf('Category'))).toEqual([]);
-    for (const { photo, source: _source, ...item } of FIXTURE_MENU) {
-      const apiItem = { ...item, photo_url: photoToUrl(photo) };
+    for (const { photo, ...item } of FIXTURE_MENU) {
+      // `external_id` (ідентифікатор у касі) заглушка ще не моделює — застосунку він не потрібен.
+      const apiItem = { ...item, external_id: null, photo_url: photoToUrl(photo) };
       expect(mismatches(apiItem, schemaOf('MenuItem'))).toEqual([]);
       expect(extraKeys(apiItem, 'MenuItem')).toEqual([]);
     }
-    const input: Required<MenuItemInput> = { name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: ['gluten'] };
+    const input: Required<MenuItemInput> = { name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: ['gluten'], cost_price_minor: 3800, discount_percent: 30 };
     expect(mismatches(input, schemaOf('MenuItemInput'))).toEqual([]);
     expect(extraKeys(input, 'MenuItemInput')).toEqual([]);
-    const patch: Required<MenuItemPatch> = { version: 1, name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: [] };
+    const patch: Required<MenuItemPatch> = { version: 1, name: 'Круасан', category_id: 'cat-bakery', base_price_minor: 9500, allergens: [], cost_price_minor: null, discount_percent: null };
     expect(mismatches(patch, schemaOf('MenuItemPatch'))).toEqual([]);
     expect(extraKeys(patch, 'MenuItemPatch')).toEqual([]);
   });
