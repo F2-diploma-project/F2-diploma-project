@@ -12,6 +12,7 @@ import { ApiRequestError, type ApiClient } from './client';
 
 /** `VenueLot` з API (лише поля, які потрібні застосунку). */
 interface VenueLot {
+  description?: string | null;
   id: string;
   name: string;
   base_price_minor: number;
@@ -64,6 +65,7 @@ export function toStaffLot(v: VenueLot, photo: PhotoSource | null = null): Staff
   return {
     id: v.id,
     name: v.name,
+    ...(v.description ? { description: v.description } : {}),
     base_price_minor: v.base_price_minor,
     regular_price_minor: null,
     quantity: v.quantity,

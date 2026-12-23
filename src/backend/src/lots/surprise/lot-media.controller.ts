@@ -37,8 +37,9 @@ export class LotMediaController {
     const fileId = FILE.exec(file)?.[1]?.toLowerCase();
     if (!UUID.test(lotId) || !fileId) throw ApiError.notFound();
     // Visible to the B2C module (published, venue not suspended), else LOT_NOT_FOUND like GET /v1/lots/{id}.
-    await this.lots.getPublished(lotId).catch(() => {
-      throw ApiError.notFound();
+    // Only «not published» is a 404; a database failure stays a 500 (and is logged by the error filter).
+    await this.lots.getPublished(lotId).catch((error: unknown) => {
+      throw error instanceof ApiError && error.getStatus() === 404 ? ApiError.notFound() : error;
     });
     const key = await surpriseRepository.publicPhotoKeyOf(this.pool, lotId);
     if (!key || photoFileId(key) !== fileId) throw ApiError.notFound();

@@ -348,9 +348,9 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
               icon="shopping_bag"
               title={surpriseCategory ? `Сюрприз · ${surpriseCategory}` : 'Сюрприз'}
               subtitle={
-                dishes > 0 && surpriseQuote
-                  ? `${dishes} ${plural(dishes, ['страва', 'страви', 'страв'])} · на ~${formatPrice(surpriseQuote.estimated_value_minor)}`
-                  : 'Позначте страви з меню в майстрі'
+                dishes === 0
+                  ? 'Позначте страви з меню в майстрі'
+                  : `${dishes} ${plural(dishes, ['страва', 'страви', 'страв'])}${surpriseQuote ? ` · на ~${formatPrice(surpriseQuote.estimated_value_minor)}` : ''}`
               }
               photos={accepted.map((i) => drafts[i.lot_id as string]?.photo).filter((p): p is NonNullable<typeof p> => Boolean(p))}
               price={dishes > 0 ? (surpriseQuote?.suggested_price_minor ?? null) : null}

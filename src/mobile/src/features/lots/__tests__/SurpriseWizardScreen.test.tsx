@@ -116,6 +116,19 @@ describe('Майстер «Новий сюрприз»', () => {
     expect((await t.service.list('active')).filter((l) => l.is_surprise)).toHaveLength(1);
   });
 
+  it('меню не завантажилось — «Спробувати ще раз» завантажує його знову', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const list = backend.menu.list.bind(backend.menu);
+    let fail = true;
+    const menu = { ...backend.menu, list: () => (fail ? ((fail = false), Promise.reject(new Error('offline'))) : list()) };
+    const user = userEvent.setup();
+    await render(<ThemeProvider><SurpriseWizardScreen lots={backend.lots} menu={menu} onClose={jest.fn()} onSaved={jest.fn()} /></ThemeProvider>);
+    expect(await screen.findByText('Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
+    expect(await screen.findByRole('checkbox', { name: /Круасан з мигдалем/ })).toBeOnTheScreen();
+    expect(screen.queryByText('Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз.')).toBeNull();
+  });
+
   it('позиції без алергенів — банер-попередження (TC-1.9, PRD 4.13.1)', async () => {
     const t = setup((base) => ({
       ...base,
@@ -141,20 +154,23 @@ describe('Зі Snap & Sell (TC-6.7, PRD 4.13.5)', () => {
 describe('Зміна сюрпризу', () => {
   it('відкривається з поточними значеннями; зміна позицій йде на сервер, ручна ціна лишається (TC-7.17, TC-13.8)', async () => {
     const backend = createMockBackend({ delayMs: 0 });
-    const lot = await backend.lots.createSurprise({ surprise_hint: 'Випічка', menu_item_ids: ['menu-croissant', 'menu-bread'], base_price_minor: 6000, quantity: 3, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z' });
+    const lot = await backend.lots.createSurprise({ surprise_hint: 'Випічка', description: 'Залишки дня', menu_item_ids: ['menu-croissant', 'menu-bread'], base_price_minor: 6000, quantity: 3, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z' });
     const update = jest.spyOn(backend.lots, 'updateSurprise');
     const onSaved = jest.fn();
     const user = userEvent.setup();
     await render(<ThemeProvider><SurpriseWizardScreen lots={backend.lots} menu={backend.menu} lotId={lot.id} onClose={jest.fn()} onSaved={onSaved} /></ThemeProvider>);
     expect(await screen.findByText('Змінити сюрприз · 1/2')).toBeOnTheScreen();
     await waitFor(() => expect(screen.getByLabelText('Категорія')).toHaveDisplayValue('Випічка'));
+    expect(screen.getByLabelText('Опис (необовʼязково)')).toHaveDisplayValue('Залишки дня');
+    await user.clear(screen.getByLabelText('Опис (необовʼязково)'));
+    await user.type(screen.getByLabelText('Опис (необовʼязково)'), 'Вечірні залишки');
     expect(await screen.findByRole('checkbox', { name: /Багет житній/ })).toBeChecked();
     await user.press(screen.getByRole('checkbox', { name: /Багет житній/ }));
     await user.press(screen.getByRole('button', { name: 'Далі' }));
     expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('60,00');
     await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    expect(update.mock.calls[0]?.[1]).toMatchObject({ version: 1, menu_item_ids: ['menu-croissant'] });
+    expect(update.mock.calls[0]?.[1]).toMatchObject({ version: 1, menu_item_ids: ['menu-croissant'], description: 'Вечірні залишки' });
     expect(update.mock.calls[0]?.[1]).not.toHaveProperty('base_price_minor');
     expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ base_price_minor: 6000, price_manual: true, estimated_value_minor: 9500 });
   });

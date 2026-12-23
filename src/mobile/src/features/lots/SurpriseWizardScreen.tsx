@@ -68,6 +68,13 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
   // Зміна: лот, яким він був до правок; поки не завантажився — форма не показується.
   const [original, setOriginal] = useState<StaffLot | null>(null);
   const [loadProblem, setLoadProblem] = useState(false);
+  // «Спробувати ще раз» після збою завантаження сюрпризу чи меню.
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setLoadProblem(false);
+    setMenuProblem(false);
+    setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     if (!lotId) return;
@@ -77,6 +84,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
         if (cancelled) return;
         setOriginal(lot);
         setHint(lot.surprise_hint ?? '');
+        setDescription(lot.description ?? '');
         setSelected(lot.menu_item_ids ?? []);
         // Значення, введені вручну, лишаються в полях; підказки системи перераховуються (PRD 4.13.7).
         if (lot.estimated_value_manual && lot.estimated_value_minor) setValue(toField(lot.estimated_value_minor));
@@ -89,7 +97,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
     return () => {
       cancelled = true;
     };
-  }, [lots, lotId]);
+  }, [lots, lotId, attempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +108,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
     return () => {
       cancelled = true;
     };
-  }, [menu]);
+  }, [menu, attempt]);
 
   // Позиція, видалена з меню, зникає з вибору під час наступного редагування (PRD 4.13.3).
   const selectedKey = (items ? picked.filter((id) => items.some((item) => item.id === id)) : picked).join(',');
@@ -160,6 +168,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
         lot = await lots.updateSurprise(original.id, {
           version: original.version,
           ...(check.input.surprise_hint !== original.surprise_hint ? { surprise_hint: check.input.surprise_hint } : {}),
+          ...(description.trim() !== (original.description ?? '') ? { description: description.trim() || null } : {}),
           ...(same(check.input.menu_item_ids, original.menu_item_ids ?? []) ? {} : { menu_item_ids: check.input.menu_item_ids }),
           ...(value !== null && value !== suggestedValue && check.input.estimated_value_minor !== original.estimated_value_minor ? { estimated_value_minor: check.input.estimated_value_minor } : {}),
           ...(price !== null && price !== suggestedPrice && check.input.base_price_minor !== original.base_price_minor ? { base_price_minor: check.input.base_price_minor } : {}),
@@ -216,7 +225,8 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           {loadProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося відкрити сюрприз. Перевірте звʼязок і спробуйте ще раз." /> : null}
-          {lotId && !original && !loadProblem ? <ActivityIndicator color={c.primary} /> : null}
+          {loadProblem ? <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={retry} /> : null}
+          {lotId && !original && !loadProblem ? <ActivityIndicator color={c.primary} accessibilityLabel="Завантаження сюрпризу" /> : null}
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           {lotId && !original ? null : step === 1 ? (
             <>
@@ -234,8 +244,9 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
               </View>
               <View style={{ gap: t.space.sm }}>
                 {section('Що може потрапити в пакунок')}
-                {items === null && !menuProblem ? <ActivityIndicator color={c.primary} /> : null}
+                {items === null && !menuProblem ? <ActivityIndicator color={c.primary} accessibilityLabel="Завантаження меню" /> : null}
                 {menuProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз." /> : null}
+                {menuProblem && !loadProblem ? <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={retry} /> : null}
                 {items && [...items].sort((a, b) => Number(suggestedMenuItemIds.includes(b.id)) - Number(suggestedMenuItemIds.includes(a.id))).map((item) => {
                   const checked = selected.includes(item.id);
                   return (

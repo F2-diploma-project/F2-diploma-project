@@ -1,6 +1,6 @@
-import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool } from 'pg';
+import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';

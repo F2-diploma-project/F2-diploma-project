@@ -18,6 +18,8 @@ export type AllergenCode = 'gluten' | 'nuts' | 'milk' | 'eggs' | 'soy' | 'fish';
 export interface StaffLot {
   id: string;
   name: string;
+  /** Опис лота (у сюрпризу — необовʼязковий текст закладу). */
+  description?: string | null;
   base_price_minor: number;
   regular_price_minor: number | null;
   quantity: number;

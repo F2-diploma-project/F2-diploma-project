@@ -62,6 +62,7 @@ export class VenueSurpriseController {
 
   @Get(':lotId/photo')
   @Header('Cache-Control', 'private, max-age=86400')
+  @Header('X-Content-Type-Options', 'nosniff')
   async getPhoto(
     @CurrentUser() user: AuthenticatedUser,
     @Param('lotId', uuid('lotId')) lotId: string,

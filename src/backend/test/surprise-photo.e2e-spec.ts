@@ -79,6 +79,7 @@ describe('Surprise lots: the pack photo (Slice 5)', () => {
 
     const photo = await t.http().get(body.photo_url ?? '').set(...bearer()).buffer(true).expect(200);
     expect(photo.headers['content-type']).toBe('image/jpeg');
+    expect(photo.headers['x-content-type-options']).toBe('nosniff');
     const meta = await sharp(photo.body as Buffer).metadata();
     expect(meta.exif).toBeUndefined();
     expect(Math.max(meta.width, meta.height)).toBeLessThanOrEqual(1024);
