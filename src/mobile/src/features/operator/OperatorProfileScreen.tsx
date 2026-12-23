@@ -24,7 +24,7 @@ export function OperatorProfileScreen({ login, onSignOut }: { login: string; onS
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
       <ScreenHeader title="Профіль" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: inset, gap: t.space.md }}>
-        <View style={[card, styles.row, { padding: t.space.lg, gap: t.space.md }]}>
+        <View style={[card, styles.row, { padding: t.space.md, gap: t.space.md }]}>
           <View style={[styles.avatar, { width: t.size.thumb, height: t.size.thumb, borderRadius: t.size.thumb / 2, backgroundColor: c.primaryContainer }]}>
             <Icon name="person" color={c.onPrimaryContainer} />
           </View>

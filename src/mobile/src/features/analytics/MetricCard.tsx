@@ -10,7 +10,7 @@ export function MetricCard({ icon, label, value, delta, tone = 'primary' }: { ic
   const t = useTheme();
   const c = t.colors;
   return (
-    <View accessible accessibilityLabel={[label, value, delta].filter(Boolean).join(', ')} style={[styles.metric, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }]}>
+    <View accessible accessibilityLabel={[label, value, delta].filter(Boolean).join(', ')} style={[styles.metric, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.sm }]}>
       <View testID="metric-head" style={[styles.row, { gap: t.space.sm }]}>
         <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.sm }]}>
           <Icon name={icon} color={c.primary} size={t.size.iconSm} />

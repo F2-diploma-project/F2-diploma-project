@@ -43,7 +43,7 @@ export function HelpScreen({ onBack }: { onBack: () => void }) {
       <TopBar title="Допомога" onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingTop: t.space.sm, paddingBottom: t.space.xl, gap: t.space.md }}>
         {SECTIONS.map((s) => (
-          <View key={s.title} style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
+          <View key={s.title} style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
             <View style={[styles.row, { gap: t.space.md }]}>
               <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.plate }]}>
                 <Icon name={s.icon} color={c.primary} size={t.size.iconSm} />

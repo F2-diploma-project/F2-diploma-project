@@ -98,7 +98,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
     );
   } else if (load.state === 'error') {
     top = (
-      <View style={[card, { padding: t.space.lg, gap: t.space.md }]}>
+      <View style={[card, { padding: t.space.md, gap: t.space.md }]}>
         <View style={[styles.row, { gap: t.space.md }]}>
           <Icon name="cloud_off" color={c.onSurfaceVariant} />
           <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>Не вдалося завантажити профіль</Text>
@@ -118,7 +118,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
     const { me, today, pos, staff } = load;
     top = (
       <>
-        <View style={[card, styles.row, { padding: t.space.lg, gap: t.space.lg }]}>
+        <View style={[card, styles.row, { padding: t.space.md, gap: t.space.lg }]}>
           <View style={[styles.avatar, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full }]}>
             <Text style={[t.type.titleMedium, { color: c.onPrimaryContainer }]}>{initials(me.staff.display_name)}</Text>
           </View>
@@ -134,7 +134,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
           </View>
         </View>
         {today ? (
-        <View style={[card, { padding: t.space.lg, gap: t.space.md }]}>
+        <View style={[card, { padding: t.space.md, gap: t.space.md }]}>
           <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Сьогодні</Text>
           {/* Картки показників однакової висоти: ряд розтягує обидві до вищої (зауваження Марії, 2026-12-10). */}
           <View testID="metrics-row" style={[styles.metrics, { gap: t.space.sm }]}>
