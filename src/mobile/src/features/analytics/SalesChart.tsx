@@ -30,7 +30,7 @@ export function SalesChart({ points, period }: { points: TrendPoint[]; period: '
   const labelIdx = new Set([0, 7, 14, 21, points.length - 1]);
 
   return (
-    <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+    <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Text style={[t.type.titleSmall, { color: c.onSurface }]}>{title}</Text>
       <View accessible accessibilityLabel={summary} style={{ gap: t.space.xs }}>
         <View style={[styles.bars, { gap: week ? t.space.sm : 2, height: BAR_MAX + (week ? 22 : 0) }]}>

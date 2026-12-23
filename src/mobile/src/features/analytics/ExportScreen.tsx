@@ -110,7 +110,7 @@ export function ExportScreen({
     body = (
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }}>
         {shareFailed ? <Banner kind="error" icon="error" text="Не вдалося поділитися файлом. Спробуйте ще раз." /> : null}
-        <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
+        <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
           <View style={[styles.row, { gap: t.space.md }]}>
             <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.sm }]}>
               <Icon name="receipt_long" color={c.primary} size={t.size.iconSm} />

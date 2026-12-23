@@ -64,7 +64,7 @@ export function VenueCard({ venue, service, onPress, action }: { venue: Platform
   const c = t.colors;
   const photo = useVenuePhoto(service, venue);
   return (
-    <View testID="venue-card" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md, ...(action ? shadow.soft : null) }}>
+    <View testID="venue-card" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md, ...(action ? shadow.soft : null) }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${venue.name}, ${STATUS_LABEL[venue.status]}`}

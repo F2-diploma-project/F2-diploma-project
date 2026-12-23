@@ -72,7 +72,7 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
           </View>
 
           <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl, gap: t.space.md }}>
-            <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }]}>
+            <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.sm }]}>
               {message ? <Banner kind={message.kind} icon={message.kind === 'error' ? 'error' : 'person'} text={message.text} /> : null}
               <View>
                 <TextField

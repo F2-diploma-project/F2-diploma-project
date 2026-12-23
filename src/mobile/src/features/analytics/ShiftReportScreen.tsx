@@ -44,7 +44,7 @@ function ItemCard({ item }: { item: ShiftReportItem }) {
     ['Не продано', withMoney(item.unsold, item.unsold_minor)],
   ];
   return (
-    <View testID="shift-item" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
+    <View testID="shift-item" style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
       <View style={[styles.row, { gap: t.space.md }]}>
         <Thumb photo={item.photo_url} size={t.size.thumb} />
         <View style={[styles.flex, { gap: t.space.xs }]}>

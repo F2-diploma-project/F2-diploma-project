@@ -72,7 +72,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
     }
   };
   return (
-    <View testID="review-card" style={[styles.box, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+    <View testID="review-card" style={[styles.box, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <View style={[styles.row, { gap: t.space.md }]}>
         {photo !== null ? <PhotoCrop photo={photo} box={item.box} size={t.size.thumb} /> : null}
         <View style={[styles.flex, { gap: t.space.xs }]}>

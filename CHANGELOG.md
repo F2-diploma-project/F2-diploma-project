@@ -4,6 +4,11 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-23
 
+### Однакові відступи в картках — 15:09 UTC
+
+**Summary:** Картки на всіх екранах тепер мають однаковий внутрішній відступ.
+**Details:** За рішенням Марії внутрішній відступ картки — 12 з усіх боків (раніше частина карток мала 16): вхід, видача, профіль, допомога, Snap & Sell, персонал, аналітика, екрани оператора. Нижні панелі з кнопками й рядки налаштувань не змінено.
+
 ### Add surprise lots — 15:07 UTC
 
 **Summary:** Venues can sell a "surprise" pack of leftovers at a fixed price; buyers see the category and a photo, not the exact contents.

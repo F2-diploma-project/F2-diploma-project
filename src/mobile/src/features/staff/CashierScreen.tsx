@@ -51,7 +51,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
     }
   };
 
-  const card = { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg };
+  const card = { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md };
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>

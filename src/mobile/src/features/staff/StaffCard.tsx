@@ -43,7 +43,7 @@ export function StaffCard({ staff, onPress, trailing }: { staff: Staff; onPress?
   const status = statusOf(staff);
   const label = `${staff.display_name}, ${STATUS_LABEL[status]}`;
   return (
-    <View testID="staff-card" style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+    <View testID="staff-card" style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.main, { gap: t.space.md, opacity: pressed ? 0.7 : 1 }]}>
         <Avatar staff={staff} />
         <View style={[styles.text, { gap: 2 }]}>

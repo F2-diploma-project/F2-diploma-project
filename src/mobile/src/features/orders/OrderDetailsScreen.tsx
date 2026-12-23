@@ -84,7 +84,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
     body = (
       <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
         {showActions ? <Banner kind="info" icon="info" text="Попросіть у покупця QR-код або код. Без нього замовлення не видати." /> : null}
-        <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }}>
+        <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
           <View style={styles.row}>
             <Tag testID="order-status" accessibilityLabel={`Статус: ${status.label}`} icon={status.icon} label={status.label} tone={status.tone} />
             <View style={styles.flex} />

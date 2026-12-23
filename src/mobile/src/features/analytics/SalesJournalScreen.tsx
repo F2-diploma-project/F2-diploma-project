@@ -36,7 +36,7 @@ function SaleCard({ sale }: { sale: SaleRecord }) {
   const c = t.colors;
   const details = `× ${sale.quantity} · ${formatMoney(sale.unit_price_minor)} · куплено о ${formatTime(sale.purchased_at)}`;
   return (
-    <View testID="sale-card" accessible accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.md }]}>
+    <View testID="sale-card" accessible accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Thumb photo={sale.photo_url} size={t.size.thumbLg} />
       <View style={[styles.flex, { gap: t.space.sm }]}>
         <View style={[styles.top, { gap: t.space.md }]}>
