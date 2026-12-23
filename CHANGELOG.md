@@ -4,17 +4,17 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 
 ## 2026-12-23
 
+### Add surprise lots — 15:07 UTC
+
+**Summary:** Venues can sell a "surprise" pack of leftovers at a fixed price; buyers see the category and a photo, not the exact contents.
+**Details:** A two-step wizard on «Лоти» (or «Зробити сюрпризом» from Snap & Sell) picks menu items with photo selection rows, suggests the value and a price from the venue discount in «Ціни лотів», never below the pack's cost floor (sum of the items' floors; a lower typed price is marked «Нижче собівартості»), and takes a pack photo. Buyers see the name, photo and allergens only. Staff see a «Сюрприз» tag in lots, pickup and the shift report; the CSV gains a «Сюрприз» column.
+**Technical details:** New staff endpoints for the surprise price quote and the pack photo, a public rate-limited photo route for buyers, and new surprise fields on lots, orders, pickup and the shift report (contract changes marked pending agreement). One database migration adds surprise data. A new required setting gives the public address of the API. Mobile: a new wizard screen and a shared selection-row component.
+
 ### Підключення каси Poster — 14:48 UTC
 
 **Summary:** Адміністратор може підключити касу Poster, і товари з її складу щодня самі стають лотами.
 **Details:** Підключення каси Poster за ключем і назвою акаунта: сервер перевіряє, що ключ належить саме цьому акаунту. Імпорт меню й залишків за розкладом чи кнопкою «Імпортувати зараз»; лоти — лише з товарів (страви додаються через Snap & Sell). Списання в касі одразу зменшує лот. Журнал імпортів. Екран «Ціни лотів»: знижка закладу, мінімальна націнка; ціна лота не нижча за собівартість. Локальний імітатор Poster.
 **Technical details:** Adds role-gated (admin) API endpoints for the POS connection, import journal and pricing settings, plus a public signature-protected Poster webhook. The Worker gets a new import queue with a daily per-venue scheduler. Mobile app: a new «Каса» flow and a «Ціни лотів» screen. Needs a database migration (new tables, new columns on venues, menu items and lots) and new configuration (token encryption key, Poster application secret). Snap & Sell drafts now use the same pricing rule.
-
-### Add surprise lots — 10:22 UTC
-
-**Summary:** Venues can sell a "surprise" pack of leftovers at a fixed price; buyers see the category and a photo, not the exact contents.
-**Details:** A two-step wizard on «Лоти» (or «Зробити сюрпризом» from Snap & Sell) picks menu items, suggests the value and a price with the venue discount (50 % until the POS setting exists), and takes a pack photo. Buyers see the name, photo and allergens only. Staff see a «Сюрприз» tag in lots, pickup and the shift report; the CSV gains a «Сюрприз» column. Snap & Sell results are split into tabs «Страви · Набір · Сюрприз».
-**Technical details:** New staff endpoints for the surprise price quote and the pack photo, a public rate-limited photo route for buyers, and new surprise fields on lots, orders, pickup and the shift report (contract changes marked pending agreement). One database migration adds surprise data. A new required setting gives the public address of the API. Mobile: a new wizard screen and a shared selection-row component.
 
 ## 2026-12-22
 
