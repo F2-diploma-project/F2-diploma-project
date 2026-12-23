@@ -202,6 +202,15 @@ describe('Surprise lots: create, publish, B2C feed (tracer)', () => {
       expect(await count('lots')).toBe(0);
     });
 
+    it('starts from the venue discount setting, not the per-item POS discount (TC-3.13, FR-4.5)', async () => {
+      await t.pool.query('UPDATE venues SET lot_discount_percent = 30 WHERE id = $1', [venueId]);
+      await t.pool.query('UPDATE menu_items SET discount_percent = 80 WHERE id = $1', [m1]);
+      const quote = await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [m1, m2] }).expect(200);
+      expect(quote.body).toMatchObject({ estimated_value_minor: 10000, suggested_price_minor: 7000, discount_percent: 30 });
+      const created = await t.http().post('/v1/venue/lots').set(...bearer()).send(surprise()).expect(201);
+      expect(created.body).toMatchObject({ estimated_value_minor: 10000, base_price_minor: 7000, price_manual: false });
+    });
+
     it('answers 404 for a menu item of another venue, 400 for an empty list, 401 without a token (TC-3.6, TC-9.1, TC-9.2)', async () => {
       await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [foreignItem] }).expect(404);
       await t.http().post('/v1/venue/lots/surprise-quote').set(...bearer()).send({ menu_item_ids: [] }).expect(400);

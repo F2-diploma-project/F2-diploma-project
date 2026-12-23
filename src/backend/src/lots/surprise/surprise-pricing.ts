@@ -1,16 +1,19 @@
 import type { PoolClient } from 'pg';
 
-/**
- * The venue discount the suggested surprise price starts from. One place only: PRD 4.12 says 50 % until the POS
- * integration is merged, then the venue's own discount setting is read here (the signature already allows a query).
- */
+/** Fallback when the venue row is gone mid-transaction; the column itself defaults to the same 50 % (PRD 4.12). */
 export const DEFAULT_SURPRISE_DISCOUNT_PERCENT = 50;
 
 /** Reads a venue's discount inside the caller's transaction. */
 export type DiscountSource = (client: PoolClient, venueId: string) => Promise<number>;
 
-/** Until the venue setting exists every venue gets the default; the type already carries the future query's inputs. */
-export const surpriseDiscountPercent: DiscountSource = () => Promise.resolve(DEFAULT_SURPRISE_DISCOUNT_PERCENT);
+/**
+ * The venue discount the suggested surprise price starts from: the venue's own «Ціни лотів» setting (PRD 4.12).
+ * One place only; per-item POS discounts never apply to a surprise (FR-4.5). Fixed SQL text, no interpolation.
+ */
+export const surpriseDiscountPercent: DiscountSource = async (client, venueId) => {
+  const result = await client.query<{ lot_discount_percent: number }>('SELECT lot_discount_percent FROM venues WHERE id = $1', [venueId]);
+  return result.rows[0]?.lot_discount_percent ?? DEFAULT_SURPRISE_DISCOUNT_PERCENT;
+};
 
 /** Estimated value of the pack: one of each item at its regular menu price; per-item discounts do not apply (PRD 4.5). */
 export function estimateValue(items: readonly { basePriceMinor: number }[]): number {

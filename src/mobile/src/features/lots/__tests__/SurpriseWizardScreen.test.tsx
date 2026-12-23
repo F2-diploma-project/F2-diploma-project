@@ -63,6 +63,16 @@ describe('Майстер «Новий сюрприз»', () => {
     expect(lot).toMatchObject({ name: 'Сюрприз · Випічка', status: 'draft', base_price_minor: 7100, estimated_value_manual: false, price_manual: false });
   });
 
+  it('2/2: пропозиція ціни — від знижки закладу з «Ціни лотів» (TC-3.13)', async () => {
+    const t = setup();
+    await t.backend.pricing.update({ lot_discount_percent: 30 });
+    await t.show();
+    await fillStepOne(t.user);
+    await t.user.press(screen.getByRole('button', { name: 'Далі' }));
+    await waitFor(() => expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('100,00'));
+    expect(screen.getByText('Вартість мінус знижка закладу 30 %')).toBeOnTheScreen();
+  });
+
   it('ціна не менша за вартість — помилка під полем, нічого не збережено (TC-2.8, TC-2.11)', async () => {
     const t = setup();
     await t.show();

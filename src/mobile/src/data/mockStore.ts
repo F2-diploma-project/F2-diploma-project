@@ -199,14 +199,14 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     // Сюрприз — як на сервері: підказка з позицій меню заглушки, назва «Сюрприз · <категорія>», алергени — обʼєднання.
     async quoteSurprise(ids) {
       await wait();
-      return surpriseQuote(surpriseItems(ids));
+      return surpriseQuote(surpriseItems(ids), pricing.lot_discount_percent);
     },
     async createSurprise(input) {
       await wait();
       const items = surpriseItems(input.menu_item_ids);
-      const quote = surpriseQuote(items);
+      const quote = surpriseQuote(items, pricing.lot_discount_percent);
       const value = input.estimated_value_minor ?? quote.estimated_value_minor;
-      const price = input.base_price_minor ?? surpriseQuote(items).suggested_price_minor;
+      const price = input.base_price_minor ?? surpriseQuote(items, pricing.lot_discount_percent).suggested_price_minor;
       if (price === null || price < 100 || price >= value) throw new LotError('VALIDATION');
       return createLot({
         name: `Сюрприз · ${input.surprise_hint}`,
@@ -230,11 +230,11 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       if (!lot.is_surprise) throw new LotError('VALIDATION');
       if (patch.version !== lot.version) throw new LotError('VERSION_CONFLICT');
       const ids = patch.menu_item_ids ?? lot.menu_item_ids ?? [];
-      const quote = surpriseQuote(surpriseItems(ids));
+      const quote = surpriseQuote(surpriseItems(ids), pricing.lot_discount_percent);
       const valueManual = patch.estimated_value_minor !== undefined || lot.estimated_value_manual === true;
       const priceManual = patch.base_price_minor !== undefined || lot.price_manual === true;
       const value = patch.estimated_value_minor ?? (valueManual ? (lot.estimated_value_minor ?? quote.estimated_value_minor) : quote.estimated_value_minor);
-      const price = patch.base_price_minor ?? (priceManual ? lot.base_price_minor : surpriseQuote(surpriseItems(ids)).suggested_price_minor);
+      const price = patch.base_price_minor ?? (priceManual ? lot.base_price_minor : surpriseQuote(surpriseItems(ids), pricing.lot_discount_percent).suggested_price_minor);
       if (price === null || price < 100 || price >= value) throw new LotError('VALIDATION');
       const hint = patch.surprise_hint ?? lot.surprise_hint ?? '';
       return save({
