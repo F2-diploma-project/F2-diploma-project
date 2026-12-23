@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
-import type { PosService, PosStatus } from '../../data/menu';
+import { posStatus, type PosService, type PosStatus } from '../../data/pos';
 import { initials, type Me, type ProfileService, type TodaySummary } from '../../data/profile';
 import { isAnonymized, type StaffService } from '../../data/staff';
 import { size, space, useTheme, type ThemePreference } from '../../theme';
@@ -71,7 +71,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
     Promise.all([
       service.me(login),
       isAdmin ? null : service.today(),
-      isAdmin && posService ? posService.pos() : null,
+      isAdmin && posService ? posStatus(posService) : null,
       isAdmin && staffService ? staffService.list().then(staffSummary) : null,
     ]).then(
       ([me, today, pos, staff]) => alive && setLoad({ state: 'ready', me, today, pos, staff }),
@@ -154,7 +154,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
                 <SettingsRow
                   icon="sync"
                   title="Імпорт залишків"
-                  subtitle={pos.connected && pos.import_time ? `Щодня о ${pos.import_time}${pos.import_before_close_min === 60 ? ', за годину до закриття' : ''}` : 'Після підключення каси'}
+                  subtitle={pos.connected && pos.import_time ? `Щодня о ${pos.import_time}` : 'Після підключення каси'}
                   onPress={pos.connected ? onImport : undefined}
                 />
               </>

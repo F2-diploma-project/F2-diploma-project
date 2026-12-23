@@ -31,15 +31,8 @@ export type MenuItemInput = Pick<MenuItem, 'name' | 'category_id' | 'base_price_
 /** Зміна позиції (`MenuItemPatch`): прочитана версія й лише змінювані поля. */
 export type MenuItemPatch = Pick<MenuItem, 'version'> & Partial<Pick<MenuItem, 'name' | 'category_id' | 'base_price_minor' | 'allergens'>>;
 
-/** Стан підключення каси. В API ще немає — лише заглушка для екранів «Меню» й «Налаштування». */
-export interface PosStatus {
-  connected: boolean;
-  provider: 'Poster' | 'Syrve' | null;
-  /** Час щоденного імпорту залишків, «20:00». */
-  import_time: string | null;
-  /** За скільки хвилин до закриття закладу запускається імпорт. */
-  import_before_close_min: number | null;
-}
+/** Тимчасово (до слайсу 8): типи каси переїхали в `data/pos.ts`, звідси лише ре-експорт. */
+export type { PosService, PosStatus } from './pos';
 
 /**
  * `VALIDATION` — 400, сервер не прийняв дані; `FORBIDDEN` — 403, немає доступу; `VERSION_CONFLICT` — позицію щойно
@@ -59,11 +52,6 @@ export interface MenuService {
   get(id: string): Promise<MenuItem>;
   create(input: MenuItemInput): Promise<MenuItem>;
   update(id: string, patch: MenuItemPatch): Promise<MenuItem>;
-}
-
-/** Каса (підключення й імпорт меню). Лише заглушка: на сервері каси ще немає. */
-export interface PosService {
-  pos(): Promise<PosStatus>;
 }
 
 /** Обмеження з `MenuItemPatch`: назва 1–200 символів, ціна 1…10 000 000 копійок. */

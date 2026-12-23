@@ -3,7 +3,8 @@ import type { BundleSuggestion, PickedImage, RecognitionItem, RecognitionJob, Re
 import type { Me, ProfileService } from './profile';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from './pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from './orders';
-import { MenuError, type Category, type MenuItem, type MenuService, type PosService, type PosStatus } from './menu';
+import { MenuError, type Category, type MenuItem, type MenuService } from './menu';
+import { PosError, type PosConnection, type PosImportRun, type PosService } from './pos';
 import { addDays, isoDate, JOURNAL_MAX_DAYS, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type SaleRecord, type SaleState, type ShiftReportItem, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
 
@@ -378,7 +379,6 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     return found;
   };
   const menuWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new MenuError('NETWORK')) : resolve()), delayMs));
-  const posStatus: PosStatus = pos === 'none' ? { connected: false, provider: null, import_time: null, import_before_close_min: null } : { connected: true, provider: 'Poster', import_time: '20:00', import_before_close_min: 60 };
 
   const menuService: MenuService = {
     async categories() {
@@ -414,10 +414,64 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     },
   };
 
+  // Каса: Poster «pekarnia-zhyto» з журналом трьох щоденних імпортів (як на макеті «11 Каса підключена»).
+  const posStamp = (daysAgo: number) => {
+    const d = new Date(now());
+    d.setDate(d.getDate() - daysAgo);
+    d.setHours(21, 0, 0, 0);
+    return d.toISOString();
+  };
+  const posRun = (id: string, daysAgo: number, created: number, updated: number, skipped: number, floor: number): PosImportRun => ({
+    id, kind: 'stock', trigger: 'schedule', status: 'succeeded', created, updated, skipped, floor_applied: floor,
+    error_code: null, warning_code: null, created_at: posStamp(daysAgo), started_at: posStamp(daysAgo), finished_at: posStamp(daysAgo),
+  });
+  const connectPos = (account: string): PosConnection => ({
+    provider: 'poster', account, status: 'connected', import_time: '21:00', pickup_from: '21:30', pickup_to: '22:30', publish_immediately: true,
+    last_error_code: null, last_error_at: null, last_success_at: posStamp(0), last_failed_run_id: null, last_warning_run_id: null,
+    version: 1, created_at: posStamp(3), updated_at: posStamp(0),
+  });
+  let posConn: PosConnection | null = pos === 'none' ? null : connectPos('pekarnia-zhyto');
+  let posRuns: PosImportRun[] = pos === 'none' ? [] : [posRun('pos-run-3', 0, 8, 2, 1, 2), posRun('pos-run-2', 1, 7, 0, 0, 0), posRun('pos-run-1', 3, 9, 1, 0, 0)];
+  const posWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new PosError('NETWORK')) : resolve()), delayMs));
+  const requirePos = () => {
+    if (!posConn) throw new PosError('VALIDATION');
+    return posConn;
+  };
+
   const posService: PosService = {
-    async pos() {
-      await menuWait();
-      return { ...posStatus };
+    async get() {
+      await posWait();
+      return posConn && { ...posConn };
+    },
+    async connect({ account, token }) {
+      await posWait();
+      // Заглушка «Poster не прийняв ключ» — щоб показати екран «10 Каса · ключ не підходить».
+      if (token.trim() === 'wrong') throw new PosError('TOKEN_REJECTED');
+      posConn = { ...connectPos(account.trim()), version: (posConn?.version ?? 0) + 1 };
+      return { ...posConn };
+    },
+    async updateSettings(patch) {
+      await posWait();
+      const current = requirePos();
+      posConn = { ...current, ...patch, version: current.version + 1, updated_at: now().toISOString() };
+      return { ...posConn };
+    },
+    async disconnect() {
+      await posWait();
+      requirePos();
+      posConn = null;
+    },
+    async listImports() {
+      await posWait();
+      return posRuns.map((r) => ({ ...r }));
+    },
+    async importNow() {
+      await posWait();
+      requirePos();
+      const stamp = now().toISOString();
+      const run: PosImportRun = { ...posRun(`pos-run-new-${++seq}`, 0, 0, 0, 0, 0), trigger: 'manual', created_at: stamp, started_at: stamp, finished_at: stamp };
+      posRuns = [run, ...posRuns].slice(0, 20);
+      return { id: run.id };
     },
   };
 

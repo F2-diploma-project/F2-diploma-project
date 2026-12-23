@@ -6,6 +6,7 @@ import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource, toMinor } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService, type PosService, type PosStatus } from '../../data/menu';
+import { posStatus } from '../../data/pos';
 import type { AllergenCode } from '../../data/types';
 import { size, space, useTheme } from '../../theme';
 
@@ -41,7 +42,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
 
   useEffect(() => {
     let alive = true;
-    Promise.all([isNew ? Promise.resolve(null) : service.get(itemId), service.categories(), posService.pos()]).then(
+    Promise.all([isNew ? Promise.resolve(null) : service.get(itemId), service.categories(), posStatus(posService)]).then(
       ([item, categories, pos]) => {
         if (!alive) return;
         setLoad({ state: 'ready', item, categories, pos });

@@ -135,7 +135,7 @@ describe('Налаштування адміністратора', () => {
     const user = userEvent.setup();
     await wrap(admin({ onPos, onImport }));
     await user.press(await screen.findByRole('button', { name: 'Каса, Poster · підключено' }));
-    await user.press(screen.getByRole('button', { name: 'Імпорт залишків, Щодня о 20:00, за годину до закриття' }));
+    await user.press(screen.getByRole('button', { name: 'Імпорт залишків, Щодня о 21:00' }));
     expect(onPos).toHaveBeenCalled();
     expect(onImport).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Сповіщення, Замовлення, чернетки й помилки каси' })).toBeOnTheScreen();

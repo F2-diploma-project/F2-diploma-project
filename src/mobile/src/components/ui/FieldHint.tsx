@@ -13,6 +13,7 @@ export function FieldHint({ type = 'info', children, testID }: { type?: 'info' |
   return (
     <Text
       testID={testID}
+      accessibilityRole={error ? 'alert' : undefined}
       accessibilityLiveRegion={error ? 'polite' : undefined}
       style={[t.type.bodySmall, { color: error ? t.colors.error : t.colors.onSurfaceVariant, paddingHorizontal: t.space.lg, paddingTop: t.space.xs, paddingBottom: 0 }]}
     >

@@ -171,8 +171,9 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
 
   it('меню: категорії й позиції заглушки мають форму Category і MenuItem, запити — MenuItemInput і MenuItemPatch', () => {
     for (const cat of FIXTURE_CATEGORIES) expect(mismatches(cat, schemaOf('Category'))).toEqual([]);
-    for (const { photo, source: _source, ...item } of FIXTURE_MENU) {
-      const apiItem = { ...item, photo_url: photoToUrl(photo) };
+    for (const { photo, ...item } of FIXTURE_MENU) {
+      // `external_id` (ідентифікатор у касі) заглушка ще не моделює — застосунку він не потрібен.
+      const apiItem = { ...item, external_id: null, photo_url: photoToUrl(photo) };
       expect(mismatches(apiItem, schemaOf('MenuItem'))).toEqual([]);
       expect(extraKeys(apiItem, 'MenuItem')).toEqual([]);
     }
