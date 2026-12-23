@@ -2,6 +2,14 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-23
+
+### Add surprise lots — 10:22 UTC
+
+**Summary:** Venues can sell a "surprise" pack of leftovers at a fixed price; buyers see the category and a photo, not the exact contents.
+**Details:** A two-step wizard on «Лоти» (or «Зробити сюрпризом» from Snap & Sell) picks menu items, suggests the value and a price with the venue discount (50 % until the POS setting exists), and takes a pack photo. Buyers see the name, photo and allergens only. Staff see a «Сюрприз» tag in lots, pickup and the shift report; the CSV gains a «Сюрприз» column. Snap & Sell results are split into tabs «Страви · Набір · Сюрприз».
+**Technical details:** New staff endpoints for the surprise price quote and the pack photo, a public rate-limited photo route for buyers, and new surprise fields on lots, orders, pickup and the shift report (contract changes marked pending agreement). One database migration adds surprise data. A new required setting gives the public address of the API. Mobile: a new wizard screen and a shared selection-row component.
+
 ## 2026-12-22
 
 ### Tidy up menu source labels and stabilise a server test — 10:45 UTC
