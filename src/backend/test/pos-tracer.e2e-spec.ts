@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { buildStockWebhook, FakePoster, POSTER_TYPE, startFakePoster } from './support/fake-poster';
+import { buildStockWebhook, FakePoster, LEFTOVER_TYPE, POSTER_TYPE, startFakePoster } from './support/fake-poster';
+import { leftover } from './support/pos-stock';
 import { createTestApp, TestApp } from './support/test-app';
 import { FAKE_POSTER_PORT } from './support/test-env';
 import { createTestWorker, TestWorker } from './support/test-worker';
@@ -110,8 +111,26 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
     });
 
     it.each([
+      ['https://cafe-zhyto.joinposter.com/'],
+      ['http://cafe-zhyto.joinposter.com'],
+      ['  Cafe-Zhyto.JoinPoster.com  '],
+      ['HTTPS://CAFE-ZHYTO.JOINPOSTER.COM/'],
+      ['cafe-zhyto/'],
+    ])('accepts the full address %p and stores the account name cafe-zhyto', async (account) => {
+      const response = await connect({ account, token: TOKEN }).expect(200);
+
+      expect(response.body).toMatchObject({ account: ACCOUNT });
+      const rows = await t.pool.query(`SELECT account FROM pos_connections WHERE venue_id = $1`, [venueId]);
+      expect(rows.rows).toEqual([{ account: ACCOUNT }]);
+    });
+
+    it.each([
       ['an account with a space, capital and a symbol', { account: 'Bad Acc!', token: TOKEN }],
       ['an empty account', { account: '', token: TOKEN }],
+      ['only a scheme', { account: 'https://', token: TOKEN }],
+      ['only the Poster domain', { account: 'https://joinposter.com', token: TOKEN }],
+      ['an address with a path', { account: 'https://cafe-zhyto.joinposter.com/manage', token: TOKEN }],
+      ['a number as the account', { account: 42, token: TOKEN }],
       ['an account over 63 characters', { account: 'a'.repeat(64), token: TOKEN }],
       ['an empty key', { account: ACCOUNT, token: '' }],
       ['a key with a space', { account: ACCOUNT, token: 'abc def' }],
@@ -212,14 +231,29 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
       return (response.body as { items: MenuItemBody[] }).items;
     }
 
-    it('imports the menu: two pos items with external_id and a journal row created = 2 (TC-4.1)', async () => {
+    it('imports the menu: three pos items with external_id and a journal row created = 3 (TC-4.1)', async () => {
       const run = await connectAndImport();
 
-      expect(run).toMatchObject({ kind: 'menu', trigger: 'connect', status: 'succeeded', created: 2, updated: 0, error_code: null });
+      expect(run).toMatchObject({ kind: 'menu', trigger: 'connect', status: 'succeeded', created: 3, updated: 0, error_code: null });
       const items = (await menuItems()).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
       expect(items.map((i) => ({ name: i.name, price: i.base_price_minor, source: i.source, external_id: i.external_id }))).toEqual([
         { name: 'Борщ з пампушками', price: 9500, source: 'pos', external_id: '102' },
+        { name: 'Вода мінеральна', price: 4000, source: 'pos', external_id: '103' },
         { name: 'Круасан з мигдалем', price: 6500, source: 'pos', external_id: '101' },
+      ]);
+    });
+
+    it('keeps the stock key only for goods: the dish (ingredient_id "0") has none', async () => {
+      await connectAndImport();
+
+      const rows = await t.pool.query<{ external_id: string; external_stock_id: string | null }>(
+        `SELECT external_id, external_stock_id FROM menu_items WHERE venue_id = $1 ORDER BY external_id`,
+        [venueId],
+      );
+      expect(rows.rows).toEqual([
+        { external_id: '101', external_stock_id: '5001' },
+        { external_id: '102', external_stock_id: null },
+        { external_id: '103', external_stock_id: '5003' },
       ]);
     });
 
@@ -238,7 +272,7 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
       expect(names).not.toContain('Заготовка тіста');
       expect(names).not.toContain('Сир на вагу');
       const stored = await t.pool.query<{ external_id: string }>(`SELECT external_id FROM menu_items WHERE venue_id = $1`, [venueId]);
-      expect(stored.rows.map((r) => r.external_id).sort()).toEqual(['101', '102']);
+      expect(stored.rows.map((r) => r.external_id).sort()).toEqual(['101', '102', '103']);
     });
 
     it('stores the prime cost in kopecks, or null when Poster has none (TC-4.12)', async () => {
@@ -253,6 +287,7 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
       expect(rows.rows).toEqual([
         { external_id: '101', cost: 3200 },
         { external_id: '102', cost: null },
+        { external_id: '103', cost: 1500 },
       ]);
     });
 
@@ -273,7 +308,7 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
       await connectAndImport();
 
       const items = await menuItems();
-      expect(items).toHaveLength(3);
+      expect(items).toHaveLength(4);
       expect(items.find((i) => i.name === 'Домашній пиріг')).toMatchObject({ source: 'manual', external_id: null });
     });
 
@@ -297,6 +332,16 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
       );
       expect(typeof first?.product_id).toBe('string');
       expect(body.response.map((p) => p.type)).toEqual(expect.arrayContaining([POSTER_TYPE.semiFinished, POSTER_TYPE.dish, POSTER_TYPE.product]));
+    });
+
+    it('answers storage.getStorageLeftovers like a real account: only ingredients and goods, never dishes', async () => {
+      poster.leftovers = [leftover('5001', '6'), leftover('7001', '2.5', 'kg', LEFTOVER_TYPE.ingredient)];
+      const response = await fetch(`${poster.baseUrl}/storage.getStorageLeftovers?token=${TOKEN}`);
+      const body = (await response.json()) as { response: Record<string, unknown>[] };
+
+      expect(body.response.map((r) => r.ingredients_type)).toEqual([LEFTOVER_TYPE.goods, LEFTOVER_TYPE.ingredient]);
+      const dishes = poster.products.filter((p) => p.type === POSTER_TYPE.dish);
+      expect(dishes.every((d) => d.ingredient_id === '0')).toBe(true);
     });
 
     it('answers a bad token with error code 11', async () => {

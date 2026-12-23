@@ -9,7 +9,7 @@ export interface PosMenu {
   skipped: number;
 }
 
-/** One stock leftover row: the POS stock key (goods: ingredient_id, dishes: product_id), amount and unit. */
+/** One stock leftover row of goods: the POS stock key (Poster: the goods' ingredient_id), amount and unit. */
 export interface PosLeftover {
   stockId: string;
   /** May be fractional or negative, as the POS reports it. */

@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsBoolean, IsString, Length, Matches, ValidateIf } from 'class-validator';
 import type { PosConnectionRecord, PosImportRunRecord } from './pos.repository';
 
@@ -9,11 +10,27 @@ const TIME_MESSAGE = 'must be a time HH:MM (00:00-23:59)';
 const present = (_: object, value: unknown): boolean => value !== undefined;
 
 /**
+ * The Poster account name from what the admin typed: the name itself or the whole address of the account
+ * (`https://cafe.joinposter.com/`). Trims, lowercases, drops the scheme, trailing slashes and `.joinposter.com`;
+ * the result is still validated as `^[a-z0-9-]+$`. A non-string is returned as is (and fails validation).
+ */
+export function normalizePosterAccount(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '')
+    .replace(/\.joinposter\.com$/, '');
+}
+
+/**
  * Body of `PUT /v1/venue/pos-connection`: either a key (`account` + `token`: connect, or replace the key) or
  * settings (`import_time`, `pickup_from`, `pickup_to`, `publish_immediately`), never both. A given field may not be null.
  */
 export class PutPosConnectionRequest {
   @ValidateIf((body: PutPosConnectionRequest) => body.account !== undefined || body.token !== undefined)
+  @Transform(({ value }: { value: unknown }) => normalizePosterAccount(value))
   @IsString()
   @Length(1, ACCOUNT_MAX)
   @Matches(/^[a-z0-9-]+$/, { message: 'account must contain only lowercase latin letters, digits and hyphens' })

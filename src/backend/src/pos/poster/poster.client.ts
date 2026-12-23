@@ -11,6 +11,8 @@ const NAME_MAX = 200;
 const CATEGORY_NAME_MAX = 100;
 const PRICE_MAX = 10_000_000;
 const FALLBACK_CATEGORY = 'Без категорії';
+/** `ingredients_type` of storage.getStorageLeftovers: 1 ingredient, 2 goods. Only goods become lots. */
+const GOODS_LEFTOVER_TYPE = '2';
 
 type Json = Record<string, unknown>;
 
@@ -30,6 +32,12 @@ function minorUnits(value: unknown): number | null {
 function idOf(value: unknown): string | null {
   const text = typeof value === 'number' ? String(value) : value;
   return typeof text === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(text) ? text : null;
+}
+
+/** The stock key of goods; dishes and semi-finished products have ingredient_id "0" (no leftover row of their own). */
+function stockIdOf(value: unknown): string | null {
+  const id = idOf(value);
+  return id === null || /^0+$/.test(id) ? null : id;
 }
 
 function textOf(value: unknown, max: number): string | null {
@@ -59,7 +67,7 @@ export function toPosMenuProduct(raw: unknown): PosMenuProduct | null {
   const cost = raw.cost === undefined || raw.cost === null || raw.cost === '' ? null : minorUnits(raw.cost);
   return {
     externalId,
-    externalStockId: idOf(raw.ingredient_id),
+    externalStockId: String(raw.type) === '3' ? stockIdOf(raw.ingredient_id) : null,
     name,
     categoryName: textOf(raw.category_name, CATEGORY_NAME_MAX) ?? FALLBACK_CATEGORY,
     basePriceMinor: price,
@@ -67,10 +75,14 @@ export function toPosMenuProduct(raw: unknown): PosMenuProduct | null {
   };
 }
 
-/** One storage.getStorageLeftovers row → a leftover, or null when it is unusable (no id, not a number). */
+/**
+ * One storage.getStorageLeftovers row → a leftover of goods, or null when it is not goods (an ingredient) or unusable
+ * (no id, not a number). Poster has no leftover rows for dishes (tech cards).
+ */
 export function toPosLeftover(raw: unknown): PosLeftover | null {
   if (!isObject(raw)) return null;
-  const stockId = idOf(raw.ingredient_id);
+  if (String(raw.ingredients_type) !== GOODS_LEFTOVER_TYPE) return null;
+  const stockId = stockIdOf(raw.ingredient_id);
   const text = typeof raw.ingredient_left === 'number' ? String(raw.ingredient_left) : raw.ingredient_left;
   if (stockId === null || typeof text !== 'string' || !/^-?\d+(\.\d+)?$/.test(text.trim())) return null;
   const left = Number(text);

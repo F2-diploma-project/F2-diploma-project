@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { localDate, localParts, wallClockToInstant } from '../../src/common/venue-time';
 import { PosImportQueue } from '../../src/pos/pos.queue';
-import type { PosterLeftover } from './fake-poster';
+import { LEFTOVER_TYPE, type PosterLeftover } from './fake-poster';
 import type { TestApp } from './test-app';
 
 export const ACCOUNT = 'cafe-zhyto';
@@ -29,8 +29,13 @@ export async function waitFor<T>(read: () => Promise<T | undefined>, what: strin
   }
 }
 
-/** A Poster leftover row as storage.getStorageLeftovers sends it (all numbers are strings). */
-export function leftover(ingredientId: string, left: string, unit: PosterLeftover['ingredient_unit'] = 'p', type = '3'): PosterLeftover {
+/** A Poster leftover row as storage.getStorageLeftovers sends it (all numbers are strings); goods by default. */
+export function leftover(
+  ingredientId: string,
+  left: string,
+  unit: PosterLeftover['ingredient_unit'] = 'p',
+  type: string = LEFTOVER_TYPE.goods,
+): PosterLeftover {
   return {
     ingredient_id: ingredientId,
     ingredient_name: `item ${ingredientId}`,

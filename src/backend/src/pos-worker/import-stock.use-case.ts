@@ -21,21 +21,19 @@ interface StockCounts {
 
 /**
  * Whole pieces per menu item: only leftovers in pieces (`p`), the fraction rounded down, nothing under one piece.
- * Goods are found by their stock key (Poster ingredient_id), dishes by their product id.
+ * Only goods have a stock key (Poster ingredient_id); dishes (tech cards) have none and never get lots from the stock.
  */
 export function piecesByMenuItem(leftovers: PosLeftover[], keys: PosStockKey[]): Map<string, number> {
   const byStockId = new Map<string, string>();
-  const byExternalId = new Map<string, string>();
   for (const key of keys) {
     if (key.externalStockId !== null) byStockId.set(key.externalStockId, key.menuItemId);
-    else byExternalId.set(key.externalId, key.menuItemId);
   }
   const pieces = new Map<string, number>();
   for (const leftover of leftovers) {
     if (leftover.unit !== 'p') continue;
     const whole = Math.floor(leftover.left);
     if (whole < 1) continue;
-    const menuItemId = byStockId.get(leftover.stockId) ?? byExternalId.get(leftover.stockId);
+    const menuItemId = byStockId.get(leftover.stockId);
     if (menuItemId === undefined) continue;
     pieces.set(menuItemId, (pieces.get(menuItemId) ?? 0) + whole);
   }

@@ -35,6 +35,8 @@ export const FAKE_POSTER_PORT = 18700 + (isolation ?? 0);
 export function loadTestEnv(): void {
   const envFile = join(__dirname, '..', '..', '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
+  // The app must see only the values below, not ConfigModule's own read of the developer's .env.
+  process.env.B2B_IGNORE_ENV_FILE = '1';
 
   process.env.DATABASE_URL ??= 'postgres://b2b:b2b@localhost:5432/b2b';
   const redisUrl = new URL(process.env.REDIS_URL ?? 'redis://localhost:6379');
@@ -63,5 +65,6 @@ export function loadTestEnv(): void {
   // POS: a fresh token-encryption key per run; Poster calls go to the fake server, never to joinposter.com.
   process.env.POS_TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.POSTER_API_BASE_URL = `http://127.0.0.1:${String(FAKE_POSTER_PORT)}/api`;
+  // Unset by default (webhooks answer 404); the webhook tests set their own secret. A value in .env never leaks in.
   delete process.env.POSTER_APPLICATION_SECRET;
 }

@@ -4,7 +4,7 @@ import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, EmptyState, FieldHint, IconChip, Tag, TextField, Toggle, TopBar } from '../../components/ui';
-import { PosError, validatePosConnect, type PosConnection, type PosErrorCode, type PosImportRun, type PosRunErrorCode, type PosService, type PosSettingsInput } from '../../data/pos';
+import { normalizePosterAccount, PosError, validatePosConnect, type PosConnection, type PosErrorCode, type PosImportRun, type PosRunErrorCode, type PosService, type PosSettingsInput } from '../../data/pos';
 import { formatTime } from '../../data/format';
 import { useTheme } from '../../theme';
 
@@ -163,7 +163,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
     setConnectError(null);
     setConnecting(true);
     try {
-      const next = await service.connect({ account: account.trim(), token: token.trim() });
+      const next = await service.connect({ account: normalizePosterAccount(account), token: token.trim() });
       setToken('');
       setShowToken(false);
       setReconnect(false);
@@ -390,6 +390,9 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
             </View>
             <Toggle value={conn.publish_immediately} onValueChange={togglePublish} accessibilityLabel="Публікувати одразу" />
           </View>
+          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>
+            Лоти створюються з товарів, що мають залишок у Poster. Страви з техкартою додавайте через Snap & Sell.
+          </Text>
           {settingsError ? <FieldHint type="error">{settingsError}</FieldHint> : null}
           <AppButton variant="tonal" icon="sync" label={importing ? 'Імпортуємо…' : 'Імпортувати зараз'} onPress={() => void runImport()} disabled={importing} />
           {importError ? <FieldHint type="error">{importError}</FieldHint> : null}

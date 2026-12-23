@@ -9,11 +9,9 @@ import { PosImportWarningCode, posRepository } from '../pos/pos.repository';
 import { POS_CLOCK, POS_LOT_WRITER, POS_MENU_WRITER } from '../pos/pos.tokens';
 import type { PosClock } from '../pos/pos.tokens';
 
-/** The menu item of a Poster stock key: goods by their ingredient id, dishes by their product id. */
+/** The menu item of a Poster stock key: only goods, by their ingredient id; a dish or an ingredient matches nothing. */
 export function menuItemOfStockKey(elementId: string, keys: PosStockKey[]): string | null {
-  const byStock = keys.find((key) => key.externalStockId === elementId);
-  if (byStock) return byStock.menuItemId;
-  return keys.find((key) => key.externalStockId === null && key.externalId === elementId)?.menuItemId ?? null;
+  return keys.find((key) => key.externalStockId !== null && key.externalStockId === elementId)?.menuItemId ?? null;
 }
 
 /**

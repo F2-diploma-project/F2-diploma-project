@@ -226,3 +226,12 @@ export function validateWorkerEnv(raw: Record<string, unknown>): WorkerEnv {
     GEMINI_DAILY_LIMIT: geminiDailyLimit,
   };
 }
+
+/**
+ * B2B_IGNORE_ENV_FILE=1 stops ConfigModule from reading src/backend/.env. The tests set it (test/support/test-env.ts):
+ * they read .env themselves and then fix every value they rely on, so a developer's local .env (for example an empty
+ * POSTER_APPLICATION_SECRET) can never change what the app under test sees.
+ */
+export function ignoreEnvFile(): boolean {
+  return process.env.B2B_IGNORE_ENV_FILE === '1';
+}

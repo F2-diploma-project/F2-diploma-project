@@ -77,8 +77,21 @@ export interface PosService {
 /** Акаунт Poster — частина адреси до `.joinposter.com`: малі латинські літери, цифри, дефіс (як перевіряє сервер). */
 const ACCOUNT_RE = /^[a-z0-9-]{1,63}$/;
 
+/**
+ * Назва акаунта з того, що ввів адміністратор: сама назва або вся адреса (`https://cafe.joinposter.com/`).
+ * Як на сервері: без пробілів по краях, малими літерами, без `https://` / `http://`, кінцевих `/` і `.joinposter.com`.
+ */
+export function normalizePosterAccount(account: string): string {
+  return account
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '')
+    .replace(/\.joinposter\.com$/, '');
+}
+
 export function validatePosConnect({ account, token }: PosConnectInput): { account: string | null; token: string | null } {
-  const a = account.trim();
+  const a = normalizePosterAccount(account);
   const k = token.trim();
   return {
     account: !a ? 'Вкажіть акаунт Poster' : !ACCOUNT_RE.test(a) ? 'Лише малі латинські літери, цифри й дефіс' : null,

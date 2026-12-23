@@ -152,7 +152,7 @@ describe('POS import errors and retries (slice 5)', () => {
     });
 
     it('a failure after the menu step (leftovers call) leaves the lots as they were and still retries 4 times (TC-8.8)', async () => {
-      poster.leftovers = [leftover('5001', '3'), leftover('102', '9', 'p', '2')];
+      poster.leftovers = [leftover('5001', '3'), leftover('5003', '9')];
       poster.failOnly = 'storage.getStorageLeftovers';
       poster.failNext = 100;
       const before = await lotsOf(t, venueId);

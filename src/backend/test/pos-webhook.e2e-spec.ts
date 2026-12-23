@@ -197,6 +197,21 @@ describe('POS stock webhook (slice 6)', () => {
       expect((await webhookRuns())[0]?.status).toBe('succeeded');
     });
 
+    it('a dish product_id or an ingredient id is no stock key: today\'s POS lot of the dish is not changed', async () => {
+      // Dishes never get lots from the stock; the lot is moved to the dish only to see that its id does not match.
+      await t.pool.query(
+        `UPDATE lots SET menu_item_id = (SELECT id FROM menu_items WHERE venue_id = $1 AND external_id = '102') WHERE venue_id = $1`,
+        [venueId],
+      );
+
+      await post(hook({ absolute: 1, element: '102' })).expect(200);
+      await post(hook({ absolute: 2, element: '0' })).expect(200);
+      await waitFor(async () => ((await webhookRuns()).length === 2 ? true : undefined), 'the run rows');
+      await settled();
+
+      expect((await lot())?.quantity).toBe(10);
+    });
+
     it('an element with no menu item / no lot today changes nothing (TC-7.12)', async () => {
       await post(hook({ absolute: 1, element: '424242' })).expect(200);
       await new Promise((resolve) => setTimeout(resolve, 300));

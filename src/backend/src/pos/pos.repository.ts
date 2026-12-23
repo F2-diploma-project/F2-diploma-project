@@ -16,7 +16,7 @@ export type PosImportWarningCode = 'pickup_window_passed' | 'discrepancy';
 
 /** What a stock webhook run carries: only the parsed fields of Poster's `data`. */
 export interface PosStockWebhookPayload {
-  /** Poster stock key: ingredient id of a product, product id of a dish. */
+  /** Poster stock key: the ingredient id of goods (a dish or an ingredient matches no menu item). */
   elementId: string;
   /** Poster leftover after the change, whole pieces (rounded down). */
   valueAbsolute: number;

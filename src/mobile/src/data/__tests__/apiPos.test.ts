@@ -1,6 +1,6 @@
 import { createApiClient } from '../api/client';
 import { createApiPosService } from '../api/pos';
-import { PosError, validatePosConnect } from '../pos';
+import { normalizePosterAccount, PosError, validatePosConnect } from '../pos';
 import { createFakeApi, json, tokenPair } from '../__fixtures__/fakeApi';
 
 const BASE = 'http://api.test';
@@ -96,5 +96,20 @@ describe('перевірка форми підключення каси', () => 
   });
   it('коректні — без помилок', () => {
     expect(validatePosConnect({ account: 'pekarnia-zhyto', token: '123456:abcdef' })).toEqual({ account: null, token: null });
+  });
+  it.each(['https://pekarnia-zhyto.joinposter.com/', 'http://pekarnia-zhyto.joinposter.com', '  Pekarnia-Zhyto.JoinPoster.com ', 'pekarnia-zhyto/'])(
+    'повна адреса %p — приймається',
+    (account) => {
+      expect(validatePosConnect({ account, token: '123456:abcdef' }).account).toBeNull();
+    },
+  );
+  it.each([['https://pekarnia-zhyto.joinposter.com/', 'pekarnia-zhyto'], [' Cafe-1.JOINPOSTER.COM ', 'cafe-1'], ['cafe', 'cafe']])(
+    'normalizePosterAccount(%p) → %p',
+    (input, expected) => {
+      expect(normalizePosterAccount(input)).toBe(expected);
+    },
+  );
+  it.each(['https://', 'https://joinposter.com', 'https://pekarnia-zhyto.joinposter.com/manage'])('адреса без назви акаунта %p — помилка', (account) => {
+    expect(validatePosConnect({ account, token: '123456:abcdef' }).account).toEqual(expect.any(String));
   });
 });

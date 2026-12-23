@@ -29,16 +29,23 @@ export interface PosterProduct {
   cost?: string;
   unit: string;
   weight_flag: '0' | '1';
-  /** Only for goods (type 3). */
-  ingredient_id?: string;
+  /** Goods (type 3): the key of their stock leftover row; dishes and semi-finished products: "0" (no leftover row). */
+  ingredient_id: string;
   spots: PosterSpot[];
 }
+
+/**
+ * `ingredients_type` of storage.getStorageLeftovers rows, as a real Poster account answers: only ingredients and goods
+ * have leftovers. Dishes (tech cards) and semi-finished products have no leftover row of their own.
+ */
+export const LEFTOVER_TYPE = { ingredient: '1', goods: '2' } as const;
 
 export interface PosterLeftover {
   ingredient_id: string;
   ingredient_name: string;
   ingredient_left: string;
   ingredient_unit: 'kg' | 'p' | 'l';
+  /** One of LEFTOVER_TYPE. */
   ingredients_type: string;
   storage_ingredient_left: string;
   prime_cost: string;
@@ -54,7 +61,8 @@ export interface FakePosterRequest {
 export const TOKEN_REJECTED = { error: { code: 11, message: 'Bad access token' } } as const;
 
 /**
- * P1 (product, 101) and P2 (dish, 102) are imported. I1 (semi-finished, 201) and W1 (sold by weight, 301) must be skipped.
+ * P1 (goods, 101), P2 (dish, 102) and P3 (goods, 103) are imported into the menu; only goods (P1, P3) can get lots from
+ * the stock. I1 (semi-finished, 201) and W1 (sold by weight, 301) must be skipped.
  */
 export const DEFAULT_PRODUCTS: PosterProduct[] = [
   {
@@ -78,7 +86,20 @@ export const DEFAULT_PRODUCTS: PosterProduct[] = [
     cost: '4100',
     unit: 'p',
     weight_flag: '0',
+    ingredient_id: '0',
     spots: [{ spot_id: '1', price: '9500', visible: '1' }],
+  },
+  {
+    product_id: '103',
+    product_name: 'Вода мінеральна',
+    menu_category_id: '15',
+    category_name: 'Напої',
+    type: POSTER_TYPE.product,
+    cost: '1500',
+    unit: 'p',
+    weight_flag: '0',
+    ingredient_id: '5003',
+    spots: [{ spot_id: '1', price: '4000', visible: '1' }],
   },
   {
     product_id: '201',
@@ -89,6 +110,7 @@ export const DEFAULT_PRODUCTS: PosterProduct[] = [
     cost: '1200',
     unit: 'kg',
     weight_flag: '0',
+    ingredient_id: '0',
     spots: [{ spot_id: '1', price: '0', visible: '0' }],
   },
   {

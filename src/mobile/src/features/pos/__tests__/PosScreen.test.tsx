@@ -94,6 +94,15 @@ describe('Каса · не підключено (TC-1.18)', () => {
     expect(screen.queryByText(TOKEN, { exact: false })).toBeNull();
   });
 
+  it('повна адреса акаунта → connect із назвою акаунта без https:// і .joinposter.com', async () => {
+    const svc = notConnected();
+    const { user } = await open(svc);
+    await user.type(await screen.findByLabelText('Акаунт Poster'), 'https://Pekarnia-Zhyto.joinposter.com/');
+    await user.type(screen.getByLabelText('Ключ інтеграції'), TOKEN);
+    await user.press(screen.getByRole('button', { name: 'Підключити' }));
+    expect(svc.connect).toHaveBeenCalledWith({ account: 'pekarnia-zhyto', token: TOKEN });
+  });
+
   it('TC-1.18 / екран 10: ключ не прийнято → повне речення під полем ключа, поля лишаються', async () => {
     const svc = notConnected();
     svc.connect.mockRejectedValue(new PosError('TOKEN_REJECTED'));
@@ -128,6 +137,9 @@ describe('Каса · підключена (TC-2.12, 3.3, 10.3)', () => {
     expect(screen.getByLabelText('Вікно видачі')).toBeOnTheScreen();
     expect(screen.getByRole('switch', { name: 'Публікувати одразу' })).toBeChecked();
     expect(screen.getByText('Якщо вимкнути, лоти спершу стануть чернетками.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Лоти створюються з товарів, що мають залишок у Poster. Страви з техкартою додавайте через Snap & Sell.'),
+    ).toBeOnTheScreen();
     expect(screen.queryByLabelText('Ключ інтеграції')).toBeNull();
     expect(screen.getByRole('button', { name: 'Відключити касу' })).toBeOnTheScreen();
   });

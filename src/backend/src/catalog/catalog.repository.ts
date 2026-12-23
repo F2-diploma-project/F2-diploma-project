@@ -32,14 +32,14 @@ export interface MenuItemRecord {
 export interface PosStockKey {
   menuItemId: string;
   externalId: string;
-  /** Goods: Poster's ingredient_id; null for dishes, whose leftovers use the product id. */
+  /** Goods: Poster's ingredient_id; null for dishes (tech cards), which have no stock leftovers and get no POS lots. */
   externalStockId: string | null;
 }
 
 /** A menu item as the POS describes it (already filtered and in minor units). */
 export interface PosMenuItemInput {
   externalId: string;
-  /** Key of the item in the POS stock leftovers, when it differs from externalId. */
+  /** Key of goods in the POS stock leftovers (Poster ingredient_id); null for dishes, which have no leftovers. */
   externalStockId: string | null;
   name: string;
   categoryName: string;

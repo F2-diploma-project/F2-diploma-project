@@ -1,4 +1,4 @@
-import { FakePoster, startFakePoster } from './support/fake-poster';
+import { FakePoster, LEFTOVER_TYPE, startFakePoster } from './support/fake-poster';
 import {
   ACCOUNT,
   buyLot,
@@ -91,28 +91,50 @@ describe('POS stock import: Poster leftovers -> lots (slice 5)', () => {
       expect(lots[0]?.from_date).toBe(lots[0]?.pos_import_date);
     });
 
-    it('the dish (key = product_id) gets a lot as well, priced with the venue discount (TC-4.3)', async () => {
-      poster.leftovers = [leftover('102', '4', 'p', '2')];
+    it('other goods (key = their ingredient_id) get a lot as well, priced with the venue discount (TC-4.3)', async () => {
+      poster.leftovers = [leftover('5003', '4')];
 
       await runStock(t, queue, venueId);
 
       const lots = await lotsOf(t, venueId);
       expect(lots.map((l) => ({ id: l.external_id, quantity: l.quantity, price: l.base_price_minor }))).toEqual([
-        { id: '102', quantity: 4, price: 4750 },
+        { id: '103', quantity: 4, price: 2000 },
       ]);
     });
 
-    it('one lot per item: two items with leftovers -> two lots', async () => {
-      poster.leftovers = [leftover('5001', '10'), leftover('102', '4', 'p', '2')];
+    it('a dish (tech card) is in the menu but never gets a lot from the stock, even for a row keyed by its product_id', async () => {
+      poster.leftovers = [leftover('102', '4', 'p', LEFTOVER_TYPE.ingredient), leftover('102', '4'), leftover('0', '4')];
+
+      const run = await runStock(t, queue, venueId);
+
+      expect(run).toMatchObject({ status: 'succeeded', created: 0 });
+      expect(await lotsOf(t, venueId)).toHaveLength(0);
+      const dish = await t.pool.query<{ source: string; external_stock_id: string | null }>(
+        `SELECT source::text AS source, external_stock_id FROM menu_items WHERE venue_id = $1 AND external_id = '102'`,
+        [venueId],
+      );
+      expect(dish.rows).toEqual([{ source: 'pos', external_stock_id: null }]);
+    });
+
+    it('an ingredient row never makes a lot, even when its id equals the key of goods', async () => {
+      poster.leftovers = [leftover('5001', '10', 'p', LEFTOVER_TYPE.ingredient)];
+
+      await runStock(t, queue, venueId);
+
+      expect(await lotsOf(t, venueId)).toHaveLength(0);
+    });
+
+    it('one lot per item: two goods with leftovers -> two lots', async () => {
+      poster.leftovers = [leftover('5001', '10'), leftover('5003', '4')];
 
       const run = await runStock(t, queue, venueId);
 
       expect(run.created).toBe(2);
-      expect((await lotsOf(t, venueId)).map((l) => l.external_id).sort()).toEqual(['101', '102']);
+      expect((await lotsOf(t, venueId)).map((l) => l.external_id).sort()).toEqual(['101', '103']);
     });
 
     it('floors a fraction and skips kg/l, zero, negative and tiny leftovers (TC-4.4, 4.5)', async () => {
-      poster.leftovers = [leftover('5001', '3.7'), leftover('102', '0.4', 'p', '2'), leftover('5002', '2', 'kg'), leftover('9999', '5', 'l')];
+      poster.leftovers = [leftover('5001', '3.7'), leftover('5003', '0.4'), leftover('5002', '2', 'kg'), leftover('9999', '5', 'l')];
 
       await runStock(t, queue, venueId);
 
@@ -190,12 +212,12 @@ describe('POS stock import: Poster leftovers -> lots (slice 5)', () => {
 
   describe('prices', () => {
     it('applies the item discount over the venue discount (TC-5.5)', async () => {
-      await t.pool.query(`UPDATE menu_items SET discount_percent = 10 WHERE venue_id = $1 AND external_id = '102'`, [venueId]);
-      poster.leftovers = [leftover('102', '4', 'p', '2')];
+      await t.pool.query(`UPDATE menu_items SET discount_percent = 10 WHERE venue_id = $1 AND external_id = '103'`, [venueId]);
+      poster.leftovers = [leftover('5003', '4')];
 
       await runStock(t, queue, venueId);
 
-      expect((await lotsOf(t, venueId))[0]?.base_price_minor).toBe(8550);
+      expect((await lotsOf(t, venueId))[0]?.base_price_minor).toBe(3600);
     });
 
     it('lifts the price to the cost floor and counts floor_applied (TC-5.6)', async () => {
@@ -229,17 +251,17 @@ describe('POS stock import: Poster leftovers -> lots (slice 5)', () => {
   describe('the menu is refreshed first', () => {
     it('an item gone from Poster becomes manual and gets no lot (TC-2.2, 4.6)', async () => {
       poster.products = poster.products.filter((p) => p.product_id !== '101');
-      poster.leftovers = [leftover('5001', '10'), leftover('102', '4', 'p', '2')];
+      poster.leftovers = [leftover('5001', '10'), leftover('5003', '4')];
 
       await runStock(t, queue, venueId);
 
       const item = await t.pool.query<{ source: string }>(`SELECT source::text AS source FROM menu_items WHERE venue_id = $1 AND external_id = '101'`, [venueId]);
       expect(item.rows[0]?.source).toBe('manual');
-      expect((await lotsOf(t, venueId)).map((l) => l.external_id)).toEqual(['102']);
+      expect((await lotsOf(t, venueId)).map((l) => l.external_id)).toEqual(['103']);
     });
 
     it('uses at most two Poster requests per run: getProducts and getStorageLeftovers (TC-5.15)', async () => {
-      poster.leftovers = [leftover('5001', '10'), leftover('102', '4', 'p', '2')];
+      poster.leftovers = [leftover('5001', '10'), leftover('5003', '4')];
       poster.requests = [];
 
       await runStock(t, queue, venueId);
