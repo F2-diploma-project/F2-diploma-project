@@ -64,7 +64,7 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
         <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
           {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
           <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap, paddingVertical: t.size.tagPadY, paddingLeft: t.size.tagPadLeft, paddingRight: t.size.tagPadRight }]}>
-            <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
+            <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
             <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell</Text>
           </View>
         </View>
@@ -85,7 +85,7 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
                 key={s.label}
                 style={[styles.step, { gap: t.size.tagGap, padding: t.size.tagPadY, paddingRight: t.size.tagPadLeft, borderRadius: t.radius.full, backgroundColor: s.state === 'now' ? c.primaryContainer : s.state === 'done' ? c.surfaceVariant : 'transparent', borderColor: c.outlineVariant, borderWidth: s.state === 'next' ? 1 : 0 }]}
               >
-                <Icon name={s.icon} color={s.state === 'next' ? c.onSurfaceVariant : s.state === 'now' ? c.onPrimaryContainer : c.primary} size={t.size.iconXs} />
+                <Icon name={s.icon} color={s.state === 'next' ? c.onSurfaceVariant : s.state === 'now' ? c.onPrimaryContainer : c.primary} size={t.size.iconChip} />
                 <Text style={[t.type.labelMedium, { color: s.state === 'next' ? c.onSurfaceVariant : c.onSurface }]}>{s.label}</Text>
               </View>
             ))}

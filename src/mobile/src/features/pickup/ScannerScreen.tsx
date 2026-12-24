@@ -107,7 +107,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
 
       <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
-          <Icon name="qr_code_scanner" color={c.primary} size={t.size.iconTag} />
+          <Icon name="qr_code_scanner" color={c.primary} size={t.size.iconSm} />
           <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Видача замовлень</Text>
         </View>
         <View testID="scanner-frame" style={styles.frame}>
@@ -129,9 +129,9 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
             accessibilityLabel={pendingA11y}
             style={[styles.tag, styles.pendingChip, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.size.tagGap, minHeight: t.size.touchMin }]}
           >
-            <Icon name="shopping_bag" color={c.primary} size={t.size.iconTag} />
+            <Icon name="shopping_bag" color={c.primary} size={t.size.iconSm} />
             <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>{pendingLabel}</Text>
-            <Icon name="chevron_right" color={c.cameraBg} size={t.size.iconTag} />
+            <Icon name="chevron_right" color={c.cameraBg} size={t.size.iconSm} />
           </Pressable>
         ) : null}
         {devButton(c.cameraOnBg)}

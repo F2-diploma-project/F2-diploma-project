@@ -64,7 +64,7 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
               ))}
             </View>
             <View style={[styles.tag, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
-              <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
+              <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
               <Text style={[t.type.labelLarge, { color: c.onSurface }]}>Snap & Sell для закладів</Text>
             </View>
             <Text accessibilityRole="header" style={[t.type.headlineMedium, styles.center, { color: c.onSurface }]}>Вхід для персоналу</Text>

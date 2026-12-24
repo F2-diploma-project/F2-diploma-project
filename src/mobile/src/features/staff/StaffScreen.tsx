@@ -85,7 +85,7 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
     body = (
       <View style={[styles.flex, styles.center, { paddingBottom: t.space['2xl'] * 3 }]}>
         <EmptyState
-          icon="group"
+          icon="badge"
           title="Ще немає касирів"
           text="Додайте касира — він увійде в застосунок зі своїм логіном і тимчасовим паролем."
           actions={

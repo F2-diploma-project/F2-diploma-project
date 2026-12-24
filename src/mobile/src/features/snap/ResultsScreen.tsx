@@ -77,7 +77,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
         {photo !== null ? <PhotoCrop photo={photo} box={item.box} size={t.size.thumb} /> : null}
         <View style={[styles.flex, { gap: t.space.xs }]}>
           <View style={[styles.tag, styles.start, { backgroundColor: c.tertiaryContainer, borderRadius: t.radius.full }]}>
-            <Icon name="help" color={c.onTertiaryContainer} size={t.size.iconTag} />
+            <Icon name="help" color={c.onTertiaryContainer} size={t.size.iconChip} />
             <Text style={[t.type.labelLarge, { color: c.onTertiaryContainer }]}>Не впевнені · {Math.round(item.confidence * 100)} %</Text>
           </View>
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Перевірте назву й кількість</Text>
@@ -121,7 +121,7 @@ function SuggestionCard({ label, icon, title, subtitle, photos, price, compare, 
     <View style={[styles.box, { backgroundColor: c.secondaryContainer, borderRadius: t.radius.card, paddingHorizontal: t.space.md, paddingBottom: t.space.md, paddingTop: t.space.sm, gap: t.space.md }]}>
       <View style={[styles.row, styles.between]}>
         <View style={[styles.tag, { backgroundColor: c.iconPlate, borderRadius: t.radius.full }]}>
-          <Icon name={icon} color={c.primary} size={t.size.iconXs} />
+          <Icon name={icon} color={c.primary} size={t.size.iconChip} />
           <Text style={[t.type.labelMedium, { color: c.onSecondaryContainer }]}>{label}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Не треба" onPress={onDismiss} style={styles.close}>

@@ -420,7 +420,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
         visible={confirmOff}
         title="Відключити касу?"
         text="Меню й лоти лишаться, нові імпорти зупиняться."
-        icon="point_of_sale"
+        icon="calculate"
         confirmLabel="Відключити"
         destructive
         onConfirm={() => void disconnect()}

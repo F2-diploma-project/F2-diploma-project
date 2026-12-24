@@ -10,7 +10,7 @@ const PICKUP: NavItem = { key: 'pickup', label: 'Видача', icon: 'qr_code_s
 /** Пункти навігації за роллю: касир — 3, адміністратор — 5 («Ще» = налаштування). */
 const ITEMS: Record<StaffRole, NavItem[]> = {
   cashier: [LOTS, PICKUP, { key: 'profile', label: 'Профіль', icon: 'person' }],
-  admin: [LOTS, PICKUP, { key: 'menu', label: 'Меню', icon: 'menu_book' }, { key: 'analytics', label: 'Аналітика', icon: 'bar_chart' }, { key: 'more', label: 'Ще', icon: 'settings' }],
+  admin: [LOTS, PICKUP, { key: 'menu', label: 'Меню', icon: 'menu_book' }, { key: 'analytics', label: 'Аналітика', icon: 'insert_chart' }, { key: 'more', label: 'Ще', icon: 'settings' }],
 };
 
 function StaffTabBar({ role }: { role: StaffRole }) {

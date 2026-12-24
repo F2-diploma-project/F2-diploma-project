@@ -48,7 +48,7 @@ export function SelectRow({ title, trailing, photo, selected, onPress, accessibi
             selected ? { backgroundColor: c.primary } : { borderWidth: 2, borderColor: c.outline },
           ]}
         >
-          {selected ? <Icon name="check" color={c.onPrimary} size={t.size.iconXs} /> : null}
+          {selected ? <Icon name="check" color={c.onPrimary} size={t.size.iconChip} /> : null}
         </View>
       </View>
     </Pressable>
