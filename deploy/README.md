@@ -85,6 +85,10 @@ ssh-keyscan -t ed25519 <IP> | gh secret set DEPLOY_KNOWN_HOSTS
 
 У `src/mobile/.env`: `EXPO_PUBLIC_DATA_SOURCE=api` і `EXPO_PUBLIC_API_URL=https://<IP-з-дефісами>.sslip.io`, потім `npx expo start --ios`.
 
+## Перевірка після розгортання (E2E)
+
+`E2E_PASSWORD=<пароль> ./e2e-seed.sh` створює тестовий заклад із лотом і замовленням; далі сценарії Maestro в режимі API — див. `src/mobile/.maestro/README.md`, розділ «Режим API».
+
 ## Обслуговування
 
 - Стан: `docker compose -f docker-compose.prod.yml ps`; журнали: `… logs -f api worker`.
