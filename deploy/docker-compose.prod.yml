@@ -1,0 +1,129 @@
+# Production stack on one server: `docker compose -f docker-compose.prod.yml up -d --build` (from deploy/).
+# Secrets live only in deploy/.env on the server (create it with ./init-env.sh). Only Caddy is reachable from outside.
+name: b2b
+
+x-backend: &backend
+  build: ../src/backend
+  image: b2b-backend:latest
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://b2b:${POSTGRES_PASSWORD:?run ./init-env.sh}@postgres:5432/b2b
+    REDIS_URL: redis://redis:6379
+    S3_ENDPOINT: http://minio:9000
+    S3_ACCESS_KEY_ID: b2b-minio
+    S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?run ./init-env.sh}
+    PUBLIC_BASE_URL: https://${DOMAIN:?run ./init-env.sh}
+    PORT: "3000"
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: b2b
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./init-env.sh}
+      POSTGRES_DB: b2b
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U b2b -d b2b"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    # BullMQ needs jobs to survive a restart: append-only file on.
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: b2b-minio
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?run ./init-env.sh}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # One-off: applies new SQL migrations, then exits. API and Worker start only after it succeeds.
+  migrate:
+    <<: *backend
+    command: ["node", "scripts/migrate.mjs", "up"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-off: creates the photo bucket (safe to repeat).
+  storage-setup:
+    <<: *backend
+    command: ["node", "dist/cli/storage-setup.js"]
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command: ["node", "dist/main.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+
+  worker:
+    <<: *backend
+    command: ["node", "dist/worker.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?run ./init-env.sh}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  caddy-data:
+  caddy-config:
