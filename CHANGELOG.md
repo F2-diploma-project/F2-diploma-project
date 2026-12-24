@@ -2,6 +2,14 @@
 
 All notable changes to this project, newest first. Entries are grouped by UTC date.
 
+## 2026-12-24
+
+### Навантажувальне тестування бекенду — 19:20 UTC
+
+**Summary:** Перевірено, скільки запитів витримує система: усі цілі швидкодії з вимог виконано із запасом, а знайдене обмеження для B2C-партнера виправлено.
+**Details:** Додано скрипти k6 для входу персоналу, фіду лотів, покупки, видачі за кодом, аналітики з кешем і завантаження фото, а також скрипт тестових даних і інструкцію. На серверній збірці фід тримає 500 запитів/с з p95 5 мс, межа — близько 1300/с. Ключ B2C тепер має окремий ліміт 36 000 запитів/хв замість 100. Результати з графіками — у _specs/plans.
+**Technical details:** Adds a k6 load-test suite run against the production compose stack locally, plus results for the thesis. One behaviour change: B2C API keys get their own rate limit (600 requests/s per key) while staff stay at 100/min. No schema, contract or deployment changes.
+
 ## 2026-12-23
 
 ### Розгортання на сервері й E2E-тести — 17:43 UTC
