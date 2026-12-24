@@ -46,12 +46,12 @@ export function VenuePhoto({ source, size, round = false, suspended = false }: {
         <Image source={source} style={[{ width: size, height: size, borderRadius: radius }, round && [styles.ring, { borderColor: c.card }]]} />
       ) : (
         <View style={[styles.center, { width: size, height: size, borderRadius: radius, backgroundColor: c.primaryContainer }, round && [styles.ring, { borderColor: c.card }]]}>
-          <Icon name="storefront" color={c.onPrimaryContainer} size={size / 2} />
+          <Icon name="storefront" color={c.onPrimaryContainer} size={size >= t.size.thumb ? t.size.iconLg : t.size.icon} />
         </View>
       )}
       {suspended ? (
         <View testID="suspended-badge" style={[styles.badge, styles.center, { backgroundColor: c.tertiaryContainer, borderColor: c.card, left: size - 14 }]}>
-          <Icon name="pause_circle" color={c.onTertiaryContainer} size={14} />
+          <Icon name="pause_circle" color={c.onTertiaryContainer} size={t.size.iconChip} />
         </View>
       ) : null}
     </View>

@@ -35,8 +35,8 @@ describe('Іконки: розміри з токенів і прості фор�
     expect(screen.getByTestId('icon-person_off', { includeHiddenElements: true })).toHaveStyle({ width: size.icon, height: size.icon });
   });
 
-  it('галочка в перемикачі — розмір iconXs з токена', async () => {
+  it('галочка в перемикачі — 14 (iconChip), як у малих капсулах (правило іконок 2026-12-24)', async () => {
     await wrap(<Toggle value onValueChange={jest.fn()} accessibilityLabel="Сповіщення" />);
-    expect(screen.getByTestId('icon-check', { includeHiddenElements: true })).toHaveStyle({ width: size.iconXs, height: size.iconXs });
+    expect(screen.getByTestId('icon-check', { includeHiddenElements: true })).toHaveStyle({ width: size.iconChip, height: size.iconChip });
   });
 });

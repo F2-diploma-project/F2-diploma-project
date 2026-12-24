@@ -147,13 +147,13 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
           <View style={[card, { paddingVertical: t.space.xs }]}>
             {staff ? (
               <>
-                <SettingsRow icon="group" title="Персонал" subtitle={staff} onPress={onStaff} />
+                <SettingsRow icon="badge" title="Персонал" subtitle={staff} onPress={onStaff} />
                 <SettingsDivider />
               </>
             ) : null}
             {pos ? (
               <>
-                <SettingsRow icon="point_of_sale" title="Каса" subtitle={pos.connected ? `${pos.provider} · підключено` : 'Не підключено'} onPress={onPos} />
+                <SettingsRow icon="calculate" title="Каса" subtitle={pos.connected ? `${pos.provider} · підключено` : 'Не підключено'} onPress={onPos} />
                 <SettingsDivider />
               </>
             ) : null}

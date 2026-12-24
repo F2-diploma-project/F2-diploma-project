@@ -6,10 +6,10 @@ import { DEFAULT_NOTIFICATIONS, loadNotificationPrefs, saveNotificationPrefs, ty
 import { useTheme } from '../../theme';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
 
-const ROWS: { key: keyof NotificationPrefs; title: string; subtitle: string; icon: 'shopping_bag' | 'photo_camera' | 'point_of_sale'; adminOnly?: boolean }[] = [
+const ROWS: { key: keyof NotificationPrefs; title: string; subtitle: string; icon: 'shopping_bag' | 'photo_camera' | 'calculate'; adminOnly?: boolean }[] = [
   { key: 'orders', title: 'Нові замовлення', subtitle: 'Звук і сповіщення, коли покупець оплатив лот', icon: 'shopping_bag' },
   { key: 'drafts', title: 'Готові чернетки з фото', subtitle: 'Коли розпізнавання вітрини завершилось', icon: 'photo_camera' },
-  { key: 'importErrors', title: 'Помилки імпорту з каси', subtitle: 'Коли залишки з каси не вдалося завантажити', icon: 'point_of_sale', adminOnly: true },
+  { key: 'importErrors', title: 'Помилки імпорту з каси', subtitle: 'Коли залишки з каси не вдалося завантажити', icon: 'calculate', adminOnly: true },
 ];
 
 /**

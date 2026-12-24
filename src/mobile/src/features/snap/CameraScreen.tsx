@@ -84,14 +84,14 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
           <>
             <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} />
             <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
-              <Icon name="bolt" color={c.primary} size={t.size.iconTag} />
+              <Icon name="bolt" color={c.primary} size={t.size.iconSm} />
               <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Snap & Sell · фото вітрини</Text>
             </View>
             <Text style={[t.type.bodyLarge, styles.center, { color: c.cameraOnBg }]}>Наведіть камеру на вітрину або тацю так, щоб було видно всі позиції</Text>
           </>
         ) : (
           <>
-            <Icon name="no_photography" color={c.cameraOnBg} size={t.size.iconXl} />
+            <Icon name="no_photography" color={c.cameraOnBg} size={t.size.iconLg} />
             <Text accessibilityRole="header" style={[t.type.titleLarge, styles.center, { color: c.cameraOnBg }]}>Немає доступу до камери</Text>
             <Text style={[t.type.bodyMedium, styles.center, { color: c.cameraOnBg }]}>Дозвольте застосунку користуватися камерою або виберіть готове фото з галереї.</Text>
             <AppButton variant="tonal" size="medium" label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />

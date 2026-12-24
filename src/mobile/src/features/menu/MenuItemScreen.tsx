@@ -188,7 +188,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
               <View style={[styles.label, { backgroundColor: c.card, borderRadius: t.radius.full, gap: t.size.tagGap }]}>
-                <Icon name={fromPos ? 'cached' : 'edit'} color={c.primary} size={t.size.iconTag} />
+                <Icon name={fromPos ? 'cached' : 'edit'} color={c.primary} size={t.size.iconSm} />
                 <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{fromPos ? `З каси ${provider}` : 'Додано вручну'}</Text>
               </View>
             </View>
@@ -196,7 +196,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
           {fromPos ? (
             <Banner
               kind="info"
-              icon="point_of_sale"
+              icon="calculate"
               text={admin ? `Назва, ціна й собівартість змінюються в ${provider}. Тут — категорія, знижка й алергени.` : `Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`}
             />
           ) : null}

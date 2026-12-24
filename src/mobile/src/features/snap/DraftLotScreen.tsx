@@ -114,7 +114,7 @@ export function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo'];
       {photo ? <Image source={imageSource(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       {status ? (
         <View style={[styles.pill, { backgroundColor: c.card, borderRadius: t.radius.full }]}>
-          <Icon name="edit" color={c.onSurface} size={t.size.iconXs} />
+          <Icon name="edit" color={c.onSurface} size={t.size.iconChip} />
           <Text style={[t.type.labelLarge, { color: c.onSurface }]}>{status}</Text>
         </View>
       ) : null}

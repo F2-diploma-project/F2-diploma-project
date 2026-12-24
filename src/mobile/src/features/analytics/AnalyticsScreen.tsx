@@ -134,7 +134,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
   } else if (empty) {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="bar_chart" title="Ще немає продажів" text="Показники з’являться після першого виданого замовлення." />
+        <EmptyState icon="insert_chart" title="Ще немає продажів" text="Показники з’являться після першого виданого замовлення." />
       </View>
     );
   } else {
@@ -147,7 +147,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
         {refreshFailed ? <Banner kind="error" icon="cloud_off" text={`Не вдалося оновити дані. Показуємо збережені о ${generated}.`} /> : null}
         <View style={[styles.row, styles.stretch, { gap: t.space.md }]}>
           <MetricCard
-            icon="payments"
+            icon="paid"
             label="Відновлений дохід"
             value={formatPrice(data.summary.recovered_revenue_minor)}
             delta={diff.revenuePercent === null ? null : `${signed(diff.revenuePercent)} % ${AGAINST[data.period]}`}

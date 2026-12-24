@@ -159,7 +159,7 @@ export function SalesJournalScreen({ service, onBack, onClose, now = systemNow }
   const listHeader = (
     <View style={{ gap: t.space.lg }}>
       <View style={[styles.row, styles.stretch, { gap: t.space.md }]}>
-        <MetricCard icon="payments" label={SOLD_LABEL[period]} value={formatMoney(totals.revenue_minor)} delta={`${totals.orders_count} ${plural(totals.orders_count, ['замовлення', 'замовлення', 'замовлень'])}`} tone="muted" />
+        <MetricCard icon="paid" label={SOLD_LABEL[period]} value={formatMoney(totals.revenue_minor)} delta={`${totals.orders_count} ${plural(totals.orders_count, ['замовлення', 'замовлення', 'замовлень'])}`} tone="muted" />
         <MetricCard icon="shopping_bag" label="Продано товарів" value={`${totals.items_count} шт`} delta={`видано ${totals.redeemed_items_count} шт`} tone="muted" />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel="Стан видачі" contentContainerStyle={{ gap: t.space.sm }}>

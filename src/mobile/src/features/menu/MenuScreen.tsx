@@ -68,7 +68,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
     body = (
       <View style={styles.center}>
         <EmptyState
-          icon="point_of_sale"
+          icon="calculate"
           title="Меню ще порожнє"
           text={load.pos.connected ? `Позиції з каси ${load.pos.provider ?? ''} зʼявляться після найближчого імпорту. Або додайте їх вручну.` : 'Підключіть касу Poster або Syrve — меню й залишки підтягнуться самі. Або додайте позиції вручну.'}
           actions={
@@ -102,7 +102,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
           ListHeaderComponent={
             pos.connected && query === null ? (
               <View style={{ marginBottom: t.space.sm }}>
-                <Banner kind="info" icon="point_of_sale" text={`Меню й залишки підтягуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
+                <Banner kind="info" icon="calculate" text={`Меню й залишки підтягуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
               </View>
             ) : undefined
           }
