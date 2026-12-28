@@ -126,7 +126,7 @@ live('застосунок ↔ справжній бекенд (LIVE_API_URL)', 
 
   it('профіль і підсумок дня', async () => {
     const api = createApiProfileService(cashier);
-    expect(shapeDiff(await api.me(), await mock.profile.me('cashier.olena'))).toEqual([]);
+    expect(shapeDiff(await api.me('cashier.olena'), await mock.profile.me('cashier.olena'))).toEqual([]);
     expect(shapeDiff(await api.today(), await mock.profile.today())).toEqual([]);
   });
 

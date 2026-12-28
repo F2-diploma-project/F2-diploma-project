@@ -35,7 +35,7 @@ export function createApiRecognitionService(client: ApiClient, { readFile = read
       try {
         if (Platform.OS === 'web') {
           // Браузер такої частини не знає (відправив би «[object Object]») — у веб-перегляді файл це звичайний Blob.
-          form.append('image', new Blob([await readFile(uri)], { type }), name);
+          form.append('image', new Blob([(await readFile(uri)) as Uint8Array<ArrayBuffer>], { type }), name);
         } else {
           form.append('image', { name, type, bytes: () => readFile(uri) } as unknown as Blob);
         }
