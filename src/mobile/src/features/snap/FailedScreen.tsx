@@ -10,7 +10,7 @@ export const FAILURE_TEXT: Record<string, string> = {
   IMAGE_CORRUPT: 'Фото пошкоджене. Зробіть новий знімок.',
   IMAGE_MISSING: 'Фото не дійшло до сервера. Зробіть новий знімок.',
   VISION_REJECTED: 'Сервіс розпізнавання не зміг обробити це фото. Спробуйте інший ракурс.',
-  DAILY_LIMIT_REACHED: 'Ліміт розпізнавань на сьогодні вичерпано, створіть чернетку вручну',
+  DAILY_LIMIT_REACHED: 'Ліміт розпізнавань на сьогодні вичерпано. Створіть чернетку вручну.',
   INVALID_IMAGE: IMAGE_PROBLEM_TEXT.TYPE,
   IMAGE_TOO_LARGE: IMAGE_PROBLEM_TEXT.SIZE,
   NETWORK: 'Немає звʼязку. Перевірте інтернет і спробуйте ще раз.',
