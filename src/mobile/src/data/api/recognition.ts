@@ -1,5 +1,5 @@
 /** Розпізнавання фото вітрини (Snap & Sell) поверх клієнта API — той самий інтерфейс, що й у заглушки. */
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 import type { PickedImage, RecognitionItem, RecognitionJob, RecognitionService } from '../recognition';
 import { ApiRequestError, type ApiClient } from './client';
 
@@ -31,9 +31,14 @@ export function createApiRecognitionService(client: ApiClient, { readFile = read
       const type = image.mimeType ?? 'image/jpeg';
       const form = new FormData();
       // `fetch` з Expo (SDK 58) не приймає частину `{ uri }`: файл — це частина з `name`, `type` і `bytes()`.
-      const part = { name: type === 'image/png' ? 'photo.png' : 'photo.jpg', type, bytes: () => readFile(uri) };
-      form.append('image', part as unknown as Blob);
+      const name = type === 'image/png' ? 'photo.png' : 'photo.jpg';
       try {
+        if (Platform.OS === 'web') {
+          // Браузер такої частини не знає (відправив би «[object Object]») — у веб-перегляді файл це звичайний Blob.
+          form.append('image', new Blob([await readFile(uri)], { type }), name);
+        } else {
+          form.append('image', { name, type, bytes: () => readFile(uri) } as unknown as Blob);
+        }
         const { job_id } = await client.request<{ job_id: string }>('POST', '/v1/venue/recognition-jobs', form);
         photos.set(job_id, image.uri);
         return { job_id };
