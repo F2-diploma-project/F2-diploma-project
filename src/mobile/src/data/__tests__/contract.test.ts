@@ -146,6 +146,9 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     const SCREEN_ONLY = ['unit', 'regular_price_minor', 'photo', 'note'];
     for (const lot of FIXTURE_LOTS) {
       expect(mismatches(lot, schemaOf('VenueLot'), '', { partial: true })).toEqual([]);
+      // Обов'язкові в VenueLot поля, які читають екрани: сервер віддає їх завжди, заглушка — теж.
+      expect([lot.id, typeof lot.pickup_from, typeof lot.below_cost]).toEqual([lot.id, 'string', 'boolean']);
+      if (lot.is_bundle) expect([lot.id, lot.bundle_items?.length ?? 0]).not.toEqual([lot.id, 0]);
       expect(extraKeys(lot, 'VenueLot', SCREEN_ONLY)).toEqual([]);
     }
   });
@@ -261,6 +264,21 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(extraKeys(apiReport, 'ShiftReport')).toEqual([]);
     expect(extraKeys(report.totals, 'ShiftCounts')).toEqual([]);
     for (const i of apiReport.items) expect(extraKeys(i, 'ShiftReportItem')).toEqual([]);
+  });
+
+  it('файл для бухгалтера (CSV): колонки заглушки — ті, що описані в API (з «Сюрприз»)', async () => {
+    const raw = readFileSync(join(__dirname, '../../../../../docs/api/openapi.yaml'), 'utf8');
+    const documented = /Колонки: ([^(]+?) \(/.exec(raw)![1].split('; ').map((c) => c.trim());
+    const to = isoDate(new Date());
+    const csv = await backend().analytics.exportCsv(addDays(to, -6), to);
+    const [header, ...rows] = csv.replace(/^\uFEFF/, '').trim().split('\r\n');
+    expect(header.split(';')).toEqual(documented);
+    for (const row of rows) expect(row.split(';')).toHaveLength(documented.length);
+  });
+
+  it('новий лот заглушки має обов’язкове поле VenueLot below_cost, як і на сервері', async () => {
+    const lot = await backend().lots.create({ name: 'Круасан', base_price_minor: 4500, quantity: 1, pickup_to: '2026-11-15T21:00:00+02:00' });
+    expect(typeof lot.below_cost).toBe('boolean');
   });
 
   it('ціни лотів: налаштування заглушки мають форму PricingSettings', async () => {
