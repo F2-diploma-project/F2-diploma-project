@@ -1,5 +1,5 @@
 import { Pool, PoolClient } from 'pg';
-import type { EncryptedToken } from './token-cipher';
+import type { EncryptedToken } from '../common/secret-cipher';
 
 type Db = Pool | PoolClient;
 

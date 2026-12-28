@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../common/api-error';
+import { SALE_RECEIPTS_WRITER, type SaleReceiptsWriter } from '../common/sale-receipts.port';
 import { Env } from '../config/env';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
@@ -62,6 +63,8 @@ export class OrdersService {
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly lots: LotsService,
     config: ConfigService<Env, true>,
+    /** Absent when the fiscal module is not loaded: orders work the same, with no receipts (FR-FIS-18). */
+    @Optional() @Inject(SALE_RECEIPTS_WRITER) private readonly receipts?: SaleReceiptsWriter,
   ) {
     this.qrSecret = config.get('QR_TOKEN_SECRET', { infer: true });
   }
@@ -156,10 +159,19 @@ export class OrdersService {
         purchasedAt: new Date(body.purchased_at),
         tokenHash: hashQrToken(secrets.token),
       });
+      await this.receipts?.onConfirmed(client, {
+        orderId,
+        venueId: lot.venueId,
+        lotId: lot.id,
+        lotName: lot.name,
+        quantity: body.quantity,
+        unitPriceMinor: body.unit_price_minor,
+      });
       return { created: true, confirmation: toConfirmation(order) };
     });
     if (result.created) {
       this.logger.log(JSON.stringify({ event: 'order.confirmed', order_id: orderId, lot_id: body.lot_id }));
+      void this.receipts?.afterCommit(orderId);
     }
     return result;
   }
