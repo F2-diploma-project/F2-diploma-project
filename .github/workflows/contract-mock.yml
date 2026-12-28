@@ -1,0 +1,39 @@
+name: Contract mock
+
+on:
+  pull_request:
+    paths:
+      - contracts/**
+      - src/mobile/assets/photos/**
+      - src/backend/package-lock.json
+      - .github/workflows/contract-mock.yml
+  push:
+    branches: [main]
+    paths:
+      - contracts/**
+      - src/mobile/assets/photos/**
+      - src/backend/package-lock.json
+      - .github/workflows/contract-mock.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: src/backend/.nvmrc
+          cache: npm
+          cache-dependency-path: src/backend/package-lock.json
+      # The check reuses the backend's ajv and js-yaml; no extra dependencies.
+      - run: npm ci --prefix src/backend --ignore-scripts
+      - name: Mock answers as contracts/b2c-contract.yaml describes
+        run: node --test contracts/mock/test/
+      - name: Mock starts and answers over the network
+        run: |
+          node contracts/mock/server.mjs &
+          for i in $(seq 1 20); do curl -fsS http://localhost:4010/v1/health && break; sleep 0.5; done
+          curl -fsS -H "X-API-Key: mock-b2c-key" http://localhost:4010/v1/lots/feed > /dev/null
