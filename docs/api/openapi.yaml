@@ -1786,6 +1786,62 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/closing-discount:
+    get:
+      tags: [Staff]
+      operationId: getClosingDiscount
+      summary: Налаштування «Знижка до закриття»
+      description: |
+        Роль: `admin`. Вечірній розклад знижки закладу (PRD 6): до 3 кроків «о ГГ:ХХ — −N % від ціни меню»
+        за місцевим часом закладу. Ціну лотів знижує фонове завдання сервера; зміна потрапляє у фід B2C.
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Поточний розклад.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosingDiscount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Staff]
+      operationId: putClosingDiscount
+      summary: Зміна розкладу «Знижка до закриття»
+      description: |
+        Роль: `admin`. Замінює весь розклад. Часи різні, пізніший крок має більшу знижку (10–70 %).
+        Вимкнення чи зміна кроків не підвищує вже знижені ціни.
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosingDiscount'
+      responses:
+        '200':
+          description: Розклад збережено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosingDiscount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/me:
     get:
       tags: [Staff]
@@ -3796,6 +3852,34 @@ components:
           minimum: 0
           maximum: 100
           description: Мінімальна націнка над собівартістю, % (за замовчуванням 0) — поріг «Не в збиток».
+
+    ClosingDiscount:
+      type: object
+      required: [enabled, steps]
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+          description: Чи діє розклад (за замовчуванням `false`).
+        steps:
+          type: array
+          maxItems: 3
+          description: Кроки за часом; у відповіді впорядковано від раннього до пізнього.
+          items:
+            type: object
+            required: [starts_at, percent]
+            additionalProperties: false
+            properties:
+              starts_at:
+                type: string
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+                description: Місцевий час закладу, ГГ:ХХ.
+                example: '20:00'
+              percent:
+                type: integer
+                minimum: 10
+                maximum: 70
+                description: Знижка від ціни меню, %.
 
     PricingSettingsPatch:
       type: object

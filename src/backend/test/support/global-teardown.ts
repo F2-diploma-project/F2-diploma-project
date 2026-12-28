@@ -38,6 +38,8 @@ const IMPLEMENTED_OPERATIONS = [
   'openapi POST /v1/pos/poster/webhooks',
   'openapi GET /v1/venue/pricing-settings',
   'openapi PATCH /v1/venue/pricing-settings',
+  'openapi GET /v1/venue/closing-discount',
+  'openapi PUT /v1/venue/closing-discount',
   'openapi GET /v1/venue/me',
   'openapi GET /v1/venue/me/today',
   'openapi GET /v1/venue/analytics/summary',
