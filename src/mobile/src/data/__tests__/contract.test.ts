@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from 'js-yaml';
 import { ME_ADMIN, tokenPair } from '../__fixtures__/fakeApi';
+import { addDays, isoDate } from '../analytics';
 import type { AuthErrorCode } from '../auth';
 import type { MenuErrorCode, MenuItemInput, MenuItemPatch } from '../menu';
 import { FIXTURE_CATEGORIES, FIXTURE_LOTS, FIXTURE_MENU, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
@@ -233,6 +234,69 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(mismatches({ ...detail, photo_url: apiPhoto(detail.photo_url) }, schemaOf('PlatformVenueDetail'))).toEqual([]);
     for (const k of await platform.listApiKeys()) expect(mismatches(k, schemaOf('ApiKey'))).toEqual([]);
     expect(mismatches(await platform.createApiKey('Новий'), schemaOf('CreatedApiKey'))).toEqual([]);
+  });
+
+  it('аналітика: показники, динаміка, журнал продажів і звіт за зміну заглушки мають форму схем API', async () => {
+    const a = backend().analytics;
+    const summary = await a.summary('week');
+    expect(mismatches(summary, schemaOf('AnalyticsSummary'))).toEqual([]);
+    expect(extraKeys(summary, 'AnalyticsSummary')).toEqual([]);
+    // Динаміку й журнал застосунок просить за датами дня (YYYY-MM-DD), як і API.
+    const to = isoDate(new Date());
+    const from = addDays(to, -6);
+    const trend = await a.salesTrend(from, to);
+    expect(trend.points.length).toBe(7);
+    expect(mismatches(trend, schemaOf('SalesTrend'))).toEqual([]);
+    expect(extraKeys(trend, 'SalesTrend')).toEqual([]);
+    const journal = await a.sales({ from, to });
+    expect(journal.items.length).toBeGreaterThan(0);
+    const apiJournal = { ...journal, items: journal.items.map((r) => ({ ...r, photo_url: photoToUrl(r.photo_url) })) };
+    expect(mismatches(apiJournal, schemaOf('SalesJournal'))).toEqual([]);
+    expect(extraKeys(apiJournal, 'SalesJournal')).toEqual([]);
+    for (const r of apiJournal.items) expect(extraKeys(r, 'SaleRecord')).toEqual([]);
+    const report = await a.shiftReport();
+    expect(report.items.length).toBeGreaterThan(0);
+    const apiReport = { ...report, items: report.items.map((i) => ({ ...i, photo_url: photoToUrl(i.photo_url) })) };
+    expect(mismatches(apiReport, schemaOf('ShiftReport'))).toEqual([]);
+    expect(extraKeys(apiReport, 'ShiftReport')).toEqual([]);
+    expect(extraKeys(report.totals, 'ShiftCounts')).toEqual([]);
+    for (const i of apiReport.items) expect(extraKeys(i, 'ShiftReportItem')).toEqual([]);
+  });
+
+  it('ціни лотів: налаштування заглушки мають форму PricingSettings', async () => {
+    const settings = await backend().pricing.get();
+    expect(mismatches(settings, schemaOf('PricingSettings'))).toEqual([]);
+    expect(extraKeys(settings, 'PricingSettings')).toEqual([]);
+  });
+
+  it('каса: підключення й журнал імпорту заглушки мають форму PosConnection і PosImportRun', async () => {
+    const pos = backend().pos;
+    const connection = await pos.get();
+    expect(connection).not.toBeNull();
+    expect(mismatches(connection, schemaOf('PosConnection'))).toEqual([]);
+    expect(extraKeys(connection!, 'PosConnection')).toEqual([]);
+    const runs = await pos.listImports();
+    expect(runs.length).toBeGreaterThan(0);
+    for (const run of runs) {
+      expect(mismatches(run, schemaOf('PosImportRun'))).toEqual([]);
+      expect(extraKeys(run, 'PosImportRun')).toEqual([]);
+    }
+  });
+
+  it('лот-сюрприз: підказка (SurpriseQuote) і створений сюрприз (VenueLot) заглушки мають поля API', async () => {
+    const lots = backend().lots;
+    const ids = FIXTURE_MENU.slice(0, 2).map((m) => m.id);
+    const quote = await lots.quoteSurprise(ids);
+    expect(mismatches(quote, schemaOf('SurpriseQuote'))).toEqual([]);
+    expect(extraKeys(quote, 'SurpriseQuote')).toEqual([]);
+    const input = { surprise_hint: 'Випічка', menu_item_ids: ids, quantity: 2, pickup_from: '2026-11-15T18:00:00+02:00', pickup_to: '2026-11-15T21:00:00+02:00' };
+    // Клієнт API додає `is_surprise: true` (api/data.ts → createSurprise).
+    expect(mismatches({ is_surprise: true, ...input }, schemaOf('CreateSurpriseRequest'))).toEqual([]);
+    expect(extraKeys(input, 'CreateSurpriseRequest')).toEqual([]);
+    const { photo, ...lot } = await lots.createSurprise(input);
+    const apiLot = { ...lot, photo_url: photoToUrl(photo) };
+    expect(mismatches(apiLot, schemaOf('VenueLot'), '', { partial: true })).toEqual([]);
+    expect(extraKeys(apiLot, 'VenueLot', ['unit', 'regular_price_minor', 'note'])).toEqual([]);
   });
 
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
