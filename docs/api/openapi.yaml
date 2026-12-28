@@ -4275,6 +4275,10 @@ components:
         - status
         - source
         - below_cost
+        - closing_discount
+        - closing_discount_percent
+        - next_price_minor
+        - next_price_at
         - version
         - published_at
         - created_at
@@ -4354,6 +4358,22 @@ components:
           type: [integer, 'null']
           minimum: 0
           description: Лише для `admin`. Поріг «Не в збиток» у копійках; для сюрпризу — сума порогів його позицій; `null` — немає позиції меню чи собівартості.
+        closing_discount:
+          type: boolean
+          description: Перемикач лота «Знижувати до закриття» (PRD 6); за замовчуванням `true`. Для сюрпризу не діє.
+        closing_discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 70
+          description: Застосований крок «Знижки до закриття», % від ціни меню; `null` — ще не застосовано.
+        next_price_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: Наступна нижча ціна за розкладом закладу; `null` — немає наступного кроку, лот вимкнено, сюрприз, не активний або межа «Не в збиток».
+        next_price_at:
+          type: [string, 'null']
+          format: date-time
+          description: Коли настане `next_price_minor`.
         version:
           type: integer
           minimum: 1
@@ -4423,6 +4443,11 @@ components:
           maxItems: 3
           items:
             $ref: '#/components/schemas/BundleItem'
+        regular_price_minor:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10000000
+          description: Лише для набору. Повна ціна набору (сума цін меню) — база «Знижки до закриття» (PRD 6); не менша за `base_price_minor`.
       example:
         name: Круасан з маслом
         base_price_minor: 4500
@@ -4577,6 +4602,9 @@ components:
           type: integer
           minimum: 1
           description: Версія лота, на якій ґрунтується зміна.
+        closing_discount:
+          type: boolean
+          description: Перемикач «Знижувати до закриття» (PRD 6); не для сюрпризу (`400`).
         name:
           type: string
           minLength: 1
