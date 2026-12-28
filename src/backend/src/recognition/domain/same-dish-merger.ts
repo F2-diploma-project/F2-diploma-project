@@ -22,7 +22,7 @@ function coverBoxes(boxes: (PhotoBox | null)[]): PhotoBox | null {
  */
 export function mergeSameMenuItems(items: readonly VisionItem[], menu: readonly MenuNameEntry[]): VisionItem[] {
   const result: VisionItem[] = [];
-  const groups = new Map<string, { index: number; boxes: (PhotoBox | null)[] }>();
+  const groups = new Map<string, { merged: VisionItem; boxes: (PhotoBox | null)[] }>();
   for (const dish of items) {
     const menuItem = normalizeName(dish.name) === '' ? null : matchMenuItem(dish.name, menu);
     if (!menuItem) {
@@ -32,18 +32,15 @@ export function mergeSameMenuItems(items: readonly VisionItem[], menu: readonly 
     const key = `${menuItem.id}|${classifyItem(dish.confidence, true)}`;
     const group = groups.get(key);
     if (!group) {
-      groups.set(key, { index: result.length, boxes: [dish.box] });
-      result.push({ ...dish });
+      const merged = { ...dish };
+      groups.set(key, { merged, boxes: [dish.box] });
+      result.push(merged);
       continue;
     }
-    const merged = result[group.index];
     group.boxes.push(dish.box);
-    result[group.index] = {
-      ...merged,
-      quantity: merged.quantity + dish.quantity,
-      confidence: Math.min(merged.confidence, dish.confidence),
-      box: coverBoxes(group.boxes),
-    };
+    group.merged.quantity += dish.quantity;
+    group.merged.confidence = Math.min(group.merged.confidence, dish.confidence);
+    group.merged.box = coverBoxes(group.boxes);
   }
   return result;
 }

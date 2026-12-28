@@ -41,9 +41,12 @@ describe('mergeSameMenuItems (рішення Марії 2026-12-28: одна с�
       menu,
     );
     expect(merged).toHaveLength(1);
-    expect(merged[0].quantity).toBe(3);
-    expect(merged[0].box).toEqual({ x: 0.1, y: 0.1, width: expect.closeTo(0.7, 6), height: expect.closeTo(0.4, 6) });
-    expect(mergeSameMenuItems([item('Кава фільтр', 1, 0.9), item('Кава фільтр', 1, 0.9)], menu)[0].box).toBeNull();
+    expect(merged[0]?.quantity).toBe(3);
+    const box = merged[0]?.box;
+    expect([box?.x, box?.y]).toEqual([0.1, 0.1]);
+    expect(box?.width).toBeCloseTo(0.7, 6);
+    expect(box?.height).toBeCloseTo(0.4, 6);
+    expect(mergeSameMenuItems([item('Кава фільтр', 1, 0.9), item('Кава фільтр', 1, 0.9)], menu)[0]?.box).toBeNull();
   });
 
   it('leaves an all-spaces name alone', () => {
