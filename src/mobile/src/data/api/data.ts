@@ -4,6 +4,7 @@
  */
 import type { AnalyticsService, AnalyticsSummary, SalesJournal, SalesTrend, ShiftReport } from '../analytics';
 import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
+import type { ClosingDiscount, ClosingDiscountService } from '../closingDiscount';
 import { PricingError, type PricingService, type PricingSettings } from '../pricing';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
 import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
@@ -327,6 +328,15 @@ export function createApiPricingService(client: ApiClient): PricingService {
   return {
     get: () => pricingCall(() => client.get<PricingSettings>(PATH)),
     update: (patch) => pricingCall(() => client.request<PricingSettings>('PATCH', PATH, patch)),
+  };
+}
+
+/** «Знижка до закриття»: вечірній розклад закладу (`/v1/venue/closing-discount`, PRD 6). */
+export function createApiClosingDiscountService(client: ApiClient): ClosingDiscountService {
+  const PATH = '/v1/venue/closing-discount';
+  return {
+    get: () => pricingCall(() => client.get<ClosingDiscount>(PATH)),
+    save: (value) => pricingCall(() => client.request<ClosingDiscount>('PUT', PATH, value)),
   };
 }
 

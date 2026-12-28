@@ -7,7 +7,8 @@
 import type { AnalyticsService } from './analytics';
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
-import { createApiAnalyticsService, createApiLotsService, createApiMenuService, createApiOrdersService, createApiPickupService, createApiPricingService, createApiStaffService } from './api/data';
+import { createApiAnalyticsService, createApiLotsService, createApiMenuService, createApiOrdersService, createApiPickupService, createApiClosingDiscountService, createApiPricingService, createApiStaffService } from './api/data';
+import { createMockClosingDiscountService, type ClosingDiscountService } from './closingDiscount';
 import { createApiPosService } from './api/pos';
 import { createApiRecognitionService } from './api/recognition';
 import { createApiPlatformService } from './api/platform';
@@ -49,13 +50,14 @@ interface Services {
   menu: MenuService;
   pos: PosService;
   pricing: PricingService;
+  closingDiscount: ClosingDiscountService;
   recognition: RecognitionService;
   platform: PlatformService;
   analytics: AnalyticsService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -67,6 +69,7 @@ function build(): Services {
     menu: createApiMenuService(client),
     pos: createApiPosService(client),
     pricing: createApiPricingService(client),
+    closingDiscount: createApiClosingDiscountService(client),
     recognition: createApiRecognitionService(client),
     platform: createApiPlatformService(client),
     analytics: createApiAnalyticsService(client),
@@ -86,3 +89,4 @@ export const platformService = services.platform;
 export const analyticsService = services.analytics;
 export const posService = services.pos;
 export const pricingService = services.pricing;
+export const closingDiscountService = services.closingDiscount;
