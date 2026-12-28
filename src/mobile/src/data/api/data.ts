@@ -38,6 +38,11 @@ interface VenueLot {
   price_manual?: boolean;
   /** Службова адреса фото пакунка (з токеном). */
   photo_url?: string | null;
+  /** «Знижка до закриття» (PRD 6); старі відповіді без полів — перемикача немає. */
+  closing_discount?: boolean;
+  closing_discount_percent?: number | null;
+  next_price_minor?: number | null;
+  next_price_at?: string | null;
 }
 
 interface VenueLotsPage {
@@ -92,6 +97,14 @@ export function toStaffLot(v: VenueLot, photo: PhotoSource | null = null): Staff
       : {}),
     allergens: v.allergens,
     version: v.version,
+    ...(typeof v.closing_discount === 'boolean' && v.is_surprise !== true
+      ? {
+          closing_discount: v.closing_discount,
+          closing_discount_percent: v.closing_discount_percent ?? null,
+          next_price_minor: v.next_price_minor ?? null,
+          next_price_at: v.next_price_at ?? null,
+        }
+      : {}),
     photo,
     ...(v.below_cost !== undefined ? { below_cost: v.below_cost } : {}),
     ...(v.price_floor_minor !== undefined ? { price_floor_minor: v.price_floor_minor } : {}),
@@ -155,6 +168,10 @@ export function createApiLotsService(client: ApiClient): LotsService {
           pickup_to: input.pickup_to,
           ...(input.allergens ? { allergens: input.allergens } : {}),
           ...(input.bundle_items ? { bundle_items: input.bundle_items } : {}),
+          // Повна ціна набору — база «Знижки до закриття» (PRD 6); API приймає її лише для набору.
+          ...(input.bundle_items && input.regular_price_minor && input.regular_price_minor >= input.base_price_minor
+            ? { regular_price_minor: input.regular_price_minor }
+            : {}),
         };
         return staffLot(await client.request<VenueLot>('POST', '/v1/venue/lots', body));
       }),
