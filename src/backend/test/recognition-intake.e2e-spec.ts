@@ -103,6 +103,27 @@ describe('Recognition intake: upload validation, failures and access', () => {
       await expectNothingStored();
     });
 
+    it('refuses an empty (0-byte) file named .jpg', async () => {
+      await post(Buffer.alloc(0), 'image/jpeg').expect(400);
+      await expectNothingStored();
+    });
+
+    it('refuses a HEIC photo (an iPhone gallery format the server does not read)', async () => {
+      const heic = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic\0\0\0\0mif1heic', 'latin1'), Buffer.alloc(64)]);
+      const res = await post(heic, 'image/heic').expect(400);
+      expect((res.body as { code: string }).code).toBe('INVALID_IMAGE');
+      await expectNothingStored();
+    });
+
+    it('refuses a WebP: recognition takes only JPEG and PNG', async () => {
+      const body = Buffer.concat([Buffer.from('WEBPVP8 ', 'latin1'), Buffer.alloc(16)]);
+      const header = Buffer.alloc(8);
+      header.write('RIFF', 0, 'latin1');
+      header.writeUInt32LE(body.length, 4);
+      await post(Buffer.concat([header, body]), 'image/webp').expect(400);
+      await expectNothingStored();
+    });
+
     it.each(['application/octet-stream', 'text/plain'])('ignores Content-Type %s for a real JPEG', async (type) => {
       await post(jpeg, type).expect(202);
     });
