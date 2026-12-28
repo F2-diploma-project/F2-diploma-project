@@ -140,7 +140,7 @@ npm ci --prefix src/backend
 ```
 
 ```bash
-node --test contracts/mock/test/
+node --test contracts/mock/test/contract.test.mjs
 ```
 
 У GitHub ця перевірка запускається автоматично на кожен Pull Request (конвеєр

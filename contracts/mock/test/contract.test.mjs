@@ -2,7 +2,7 @@
 // every response's status must be described for its operation and its body must match the schema,
 // and every status the contract describes must be reproducible on the mock.
 // Run from the repository root (needs `npm ci` in src/backend once, for ajv and js-yaml):
-//   node --test contracts/mock/test/
+//   node --test contracts/mock/test/contract.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

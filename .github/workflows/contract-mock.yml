@@ -31,7 +31,7 @@ jobs:
       # The check reuses the backend's ajv and js-yaml; no extra dependencies.
       - run: npm ci --prefix src/backend --ignore-scripts
       - name: Mock answers as contracts/b2c-contract.yaml describes
-        run: node --test contracts/mock/test/
+        run: node --test contracts/mock/test/contract.test.mjs
       - name: Mock starts and answers over the network
         run: |
           node contracts/mock/server.mjs &
