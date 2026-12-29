@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
-import { withTransaction } from '../database/transaction';
+import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { hashQrToken } from '../orders/order-secrets';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
 import { LookupRef, OrderPreview, RedeemOptions, Redemption } from './redemption.dto';
@@ -18,6 +18,10 @@ const CODE_ATTEMPTS_LIMIT = 10;
 const CODE_ATTEMPTS_WINDOW_MS = 60_000;
 
 type PickupRef = { token: string } | { code: string };
+
+function isActionKeyViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'constraint' in error && error.constraint === 'redemption_log_client_action_id_key';
+}
 
 function codeMissesKey(user: AuthenticatedUser): string {
   return `rl:code:u:${user.userId}`;
@@ -55,23 +59,26 @@ export class RedemptionService {
   }
 
   /** Checks in the contract's order: found in the venue (404), not used (409), not expired (410). */
-  async redeem(user: AuthenticatedUser, body: LookupRef, { allowLate, clientActionId }: RedeemOptions): Promise<Redemption> {
-    const order = await this.find(user, await this.ref(user, body));
-    const used = await withTransaction(this.pool, async (client) => {
-      const locked = await redemptionRepository.lockOrder(client, order.orderId);
-      // A resent action is answered as it was, before any check that could have changed since (refund, window).
-      if (clientActionId !== null) {
-        const earlier = await redemptionRepository.findByActionKey(client, clientActionId);
-        if (earlier) {
-          if (earlier.orderId !== order.orderId || earlier.cashierId !== user.userId) throw ApiError.idempotencyKeyReused();
-          return { usedAt: earlier.redeemedAt, late: earlier.late };
-        }
-      }
-      if (locked?.refunded) throw ApiError.orderRefunded(order.orderId);
-      const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate);
-      if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late, clientActionId);
-      return marked;
-    });
+  async redeem(user: AuthenticatedUser, body: LookupRef, { allowLate, clientActionId, orderId }: RedeemOptions): Promise<Redemption> {
+    const order = await this.find(user, await this.ref(user, body), orderId);
+    let used: { usedAt: Date; late: boolean } | null;
+    try {
+      used = await withTransaction(this.pool, async (client) => {
+        const locked = await redemptionRepository.lockOrder(client, order.orderId);
+        // A resent action is answered as it was, before any check that could have changed since (refund, window).
+        const earlier = clientActionId === null ? null : await this.earlierAction(client, user, order.orderId, clientActionId);
+        if (earlier) return earlier;
+        if (locked?.refunded) throw ApiError.orderRefunded(order.orderId);
+        const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate);
+        if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late, clientActionId);
+        return marked;
+      });
+    } catch (error) {
+      // The same key won a race on another order (different row locks): the aborted transaction is re-read anew.
+      if (clientActionId === null || !isUniqueViolation(error) || !isActionKeyViolation(error)) throw error;
+      used = await this.earlierAction(this.pool, user, order.orderId, clientActionId);
+      if (!used) throw error;
+    }
     if (!used) throw await this.refusal(user, order.orderId);
 
     this.logger.log(
@@ -108,12 +115,29 @@ export class RedemptionService {
     return { code: body.confirmation_code ?? '' };
   }
 
-  /** Another venue's token answers exactly like an unknown one. */
-  private async find(user: AuthenticatedUser, ref: PickupRef): Promise<PickupOrder> {
-    const order =
+  /** The give-out already recorded under this key: the same answer for the same employee and order, else 409. */
+  private async earlierAction(
+    db: Pool | PoolClient,
+    user: AuthenticatedUser,
+    orderId: string,
+    clientActionId: string,
+  ): Promise<{ usedAt: Date; late: boolean } | null> {
+    const earlier = await redemptionRepository.findByActionKey(db, clientActionId);
+    if (!earlier) return null;
+    if (earlier.orderId !== orderId || earlier.cashierId !== user.userId) throw ApiError.idempotencyKeyReused();
+    return { usedAt: earlier.redeemedAt, late: earlier.late };
+  }
+
+  /**
+   * Another venue's token answers exactly like an unknown one; so does a code or token of another order than
+   * the one the cashier saw (`expectedOrderId`, FR-8.18), and a typed code then counts as a missed attempt.
+   */
+  private async find(user: AuthenticatedUser, ref: PickupRef, expectedOrderId: string | null = null): Promise<PickupOrder> {
+    const found =
       'token' in ref
         ? await redemptionRepository.findByToken(this.pool, user.venueId, hashQrToken(ref.token))
         : await redemptionRepository.findByCode(this.pool, user.venueId, ref.code);
+    const order = found && (expectedOrderId === null || found.orderId === expectedOrderId) ? found : null;
     if (!order) {
       this.logger.warn(JSON.stringify({ event: 'redemption.token_not_found', user_id: user.userId }));
       if ('code' in ref) await this.limiter.increment(codeMissesKey(user), CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);

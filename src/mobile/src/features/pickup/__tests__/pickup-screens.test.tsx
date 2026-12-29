@@ -238,11 +238,13 @@ describe('Замовлення', () => {
     const user = userEvent.setup();
     const base = createMockBackend({ delayMs: 0 }).pickup;
     const keys: (string | undefined)[] = [];
+    const orderIds: (string | undefined)[] = [];
     let failOnce = true;
     const svc = {
       lookup: base.lookup,
       redeem: (ref: Parameters<typeof base.redeem>[0], options: Parameters<typeof base.redeem>[1]) => {
         keys.push(options?.clientActionId);
+        orderIds.push(options?.orderId);
         if (failOnce) {
           failOnce = false;
           return Promise.reject(new PickupError('NETWORK'));
@@ -258,6 +260,8 @@ describe('Замовлення', () => {
     expect(keys).toHaveLength(2);
     expect(keys[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(keys[1]).toBe(keys[0]);
+    // Сервер видає лише те замовлення, яке касир бачив на екрані (FR-8.18).
+    expect(orderIds).toEqual([expect.any(String), orderIds[0]]);
   });
 
   it('немає звʼязку — пояснення й повтор', async () => {

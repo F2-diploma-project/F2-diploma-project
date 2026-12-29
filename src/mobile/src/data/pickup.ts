@@ -51,6 +51,8 @@ export class PickupError extends Error {
 export interface RedeemOptions {
   allowLate?: boolean;
   clientActionId?: string;
+  /** Замовлення, яке касир бачив: код чи токен іншого замовлення сервер не видасть (FR-8.18). */
+  orderId?: string;
 }
 
 export interface PickupService {

@@ -229,12 +229,13 @@ export function createApiPickupService(client: ApiClient): PickupService {
         const { photo_url, ...rest } = await client.request<Omit<OrderPreview, 'photo'> & { photo_url: string | null }>('POST', '/v1/venue/redemptions/lookup', refBody(ref));
         return { ...rest, photo: await photoFromApi(client, photo_url) };
       }),
-    redeem: (ref, { allowLate = false, clientActionId } = {}) =>
+    redeem: (ref, { allowLate = false, clientActionId, orderId } = {}) =>
       pickupCall(() =>
         client.request<Redemption>('POST', '/v1/venue/redemptions', {
           ...refBody(ref),
           ...(allowLate ? { allow_late: true } : {}),
           ...(clientActionId ? { client_action_id: clientActionId } : {}),
+          ...(orderId ? { order_id: orderId } : {}),
         }),
       ),
   };

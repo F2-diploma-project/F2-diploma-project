@@ -29,12 +29,18 @@ export class RedeemRequest extends RedemptionLookupRequest {
   @IsOptional()
   @IsUUID()
   client_action_id?: string;
+
+  /** The order the cashier saw on the screen: a code or token of another order gives nothing out (FR-8.18). */
+  @IsOptional()
+  @IsUUID()
+  order_id?: string;
 }
 
 /** What a give-out carries besides the order reference. */
 export interface RedeemOptions {
   allowLate: boolean;
   clientActionId: string | null;
+  orderId: string | null;
 }
 
 export interface OrderPreview {
