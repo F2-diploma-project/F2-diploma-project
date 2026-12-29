@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, EmptyState, Tag, TopBar, type TagTone } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, EmptyState, Tag, Toast, TopBar, type TagTone } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { OrdersError, type OrdersService, type VenueOrder } from '../../data/orders';
 import { FiscalReceiptBlock } from './FiscalReceiptBlock';
@@ -16,6 +16,8 @@ interface Props {
   onClose: () => void;
   onScan: () => void;
   onManual: () => void;
+  /** Адміністратор бачить «Оформити повернення» (касир — ні). */
+  isAdmin?: boolean;
 }
 
 /** Статус — колір + іконка + текст (не лише колір). */
@@ -30,11 +32,14 @@ export function orderStatus(order: VenueOrder): { label: string; icon: IconName;
  * Деталі замовлення з картки-сповіщення чи списку «Очікують видачі» (макет «28 Замовлення · деталі»).
  * Коду підтвердження тут немає й бути не може: видача — лише через QR чи код від покупця (рішення Марії, 2026-12-15).
  */
-export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual }: Props) {
+export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual, isAdmin = false }: Props) {
   const t = useTheme();
   const c = t.colors;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
+  const [confirmRefund, setConfirmRefund] = useState(false);
+  const [refunding, setRefunding] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -52,8 +57,23 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
     setReloadKey((k) => k + 1);
   };
 
+  const refund = async (order: VenueOrder) => {
+    setConfirmRefund(false);
+    if (refunding) return;
+    setRefunding(true);
+    try {
+      setLoad({ state: 'ready', order: { ...(await service.refund(order.order_id)), fiscal_receipt: order.fiscal_receipt } });
+      setToast('Повернення оформлено.');
+    } catch {
+      setToast('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
+    } finally {
+      setRefunding(false);
+    }
+  };
+
   let body: React.ReactNode;
   let showActions = false;
+  let canRefund = false;
   if (load.state === 'loading') {
     body = (
       <View style={styles.center}>
@@ -83,6 +103,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
     const window = `${formatTime(order.pickup_from)} до ${formatTime(order.pickup_to)}`;
     const deadline = order.today ? `Забрати сьогодні з ${window}` : `Забрати з ${window}`;
     showActions = order.status === 'awaiting_pickup';
+    canRefund = isAdmin && order.status !== 'refunded';
     body = (
       <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
         {showActions ? <Banner kind="info" icon="info" text="Попросіть у покупця QR-код або код. Без нього замовлення не видати." /> : null}
@@ -110,6 +131,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
           </View>
         </View>
         {order.fiscal_receipt ? <FiscalReceiptBlock receipt={order.fiscal_receipt} onRetry={() => service.retryReceipt(order.order_id)} /> : null}
+        {canRefund ? <AppButton variant="text" label="Оформити повернення" color={c.error} onPress={() => setConfirmRefund(true)} disabled={refunding} /> : null}
       </ScrollView>
     );
   }
@@ -123,6 +145,23 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
           <AppButton variant="filled" label="Сканувати QR-код" icon="qr_code_scanner" onPress={onScan} />
           <AppButton variant="tonal" label="Ввести код" icon="keyboard" onPress={onManual} />
         </View>
+      ) : null}
+      {toast ? (
+        <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
+          <Toast text={toast} />
+        </View>
+      ) : null}
+      {load.state === 'ready' ? (
+        <ConfirmDialog
+          visible={confirmRefund}
+          title="Оформити повернення?"
+          text="Замовлення стане недійсним, система видасть чек повернення. Гроші покупцю повертає застосунок покупця."
+          icon="cached"
+          confirmLabel="Оформити"
+          destructive
+          onConfirm={() => void refund(load.order)}
+          onCancel={() => setConfirmRefund(false)}
+        />
       ) : null}
     </SafeAreaView>
   );

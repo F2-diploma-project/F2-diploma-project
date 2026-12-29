@@ -249,7 +249,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
 
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
     // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
-    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, RATE_LIMITED: true };
+    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, ORDER_REFUNDED: true, RATE_LIMITED: true };
     const auth: Record<Exclude<AuthErrorCode, 'NETWORK' | 'TOO_MANY_REQUESTS'>, true> = { INVALID_CREDENTIALS: true, ACCOUNT_LOCKED: true };
     // VALIDATION і NOT_FOUND застосунок визначає за статусом (400/404), а не за кодом, тож їх тут немає.
     const staff: Record<Exclude<StaffErrorCode, 'NETWORK' | 'VALIDATION' | 'NOT_FOUND'>, true> = { LOGIN_TAKEN: true, FORBIDDEN: true };

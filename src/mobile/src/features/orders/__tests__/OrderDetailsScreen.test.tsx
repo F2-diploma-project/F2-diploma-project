@@ -121,3 +121,48 @@ describe('Фіскальний чек у деталях замовлення (л
     expect(screen.queryByText(/^Чек /)).toBeNull();
   });
 });
+
+describe('«Оформити повернення» (лише адміністратор)', () => {
+  const order = async (): Promise<VenueOrder> => ({ ...(await createMockBackend({ delayMs: 0 }).orders.list())[0], fiscal_receipt: null });
+  const make = (o: VenueOrder) => ({
+    list: () => Promise.resolve([o]),
+    get: jest.fn().mockResolvedValue(o),
+    retryReceipt: jest.fn(),
+    refund: jest.fn().mockResolvedValue({ ...o, status: 'refunded', refunded_at: '2026-12-29T11:00:00.000Z' }),
+  });
+
+  it('діалог з текстами; «Скасувати» — 0 запитів; «Оформити» — рівно 1, тост і «Повернено»', async () => {
+    const o = await order();
+    const service = make(o);
+    const user = userEvent.setup();
+    await wrap(<OrderDetailsScreen service={service} orderId={o.order_id} isAdmin onClose={noop} onScan={noop} onManual={noop} />);
+
+    await user.press(await screen.findByRole('button', { name: 'Оформити повернення' }));
+    expect(screen.getByText('Оформити повернення?')).toBeOnTheScreen();
+    expect(screen.getByText('Замовлення стане недійсним, система видасть чек повернення. Гроші покупцю повертає застосунок покупця.')).toBeOnTheScreen();
+    await user.press(screen.getByText('Скасувати'));
+    expect(service.refund).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole('button', { name: 'Оформити повернення' }));
+    await user.press(screen.getByText('Оформити'));
+    expect(service.refund).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Повернення оформлено.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Статус: Повернено')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Оформити повернення' })).toBeNull();
+  });
+
+  it('касир кнопки не бачить; повернене замовлення — теж без кнопки', async () => {
+    const o = await order();
+    await wrap(<OrderDetailsScreen service={make(o)} orderId={o.order_id} onClose={noop} onScan={noop} onManual={noop} />);
+    await screen.findByText(o.lot_name);
+    expect(screen.queryByRole('button', { name: 'Оформити повернення' })).toBeNull();
+  });
+
+  it('повернене замовлення в адміністратора — без кнопки й без дій видачі', async () => {
+    const o = { ...(await order()), status: 'refunded' as const, refunded_at: '2026-12-29T11:00:00.000Z' };
+    await wrap(<OrderDetailsScreen service={make(o)} orderId={o.order_id} isAdmin onClose={noop} onScan={noop} onManual={noop} />);
+    expect(await screen.findByLabelText('Статус: Повернено')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Оформити повернення' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Сканувати QR-код' })).toBeNull();
+  });
+});

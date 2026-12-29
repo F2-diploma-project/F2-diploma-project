@@ -178,8 +178,8 @@ export function createApiLotsService(client: ApiClient): LotsService {
   };
 }
 
-type PickupCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED';
-const PICKUP_CODES: readonly string[] = ['TOKEN_NOT_FOUND', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED'] satisfies PickupCode[];
+type PickupCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED';
+const PICKUP_CODES: readonly string[] = ['TOKEN_NOT_FOUND', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED', 'ORDER_REFUNDED'] satisfies PickupCode[];
 
 function toPickupError(e: unknown): PickupError {
   if (e instanceof ApiRequestError) {
