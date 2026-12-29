@@ -106,10 +106,11 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
     reload();
   };
 
-  // Сюрприз — у майстрі сюрпризу (чернетка й опублікований, PRD 4.13.7); звичайний лот — як раніше, лише чернетка.
+  // Сюрприз — у майстрі сюрпризу (чернетка й опублікований, PRD 4.13.7); звичайний лот — у редакторі лота
+  // (чернетка й опублікований: деталі й «Знижувати до закриття», рішення Марії 2026-12-29).
   const openHandler = (lot: StaffLot) => {
     if (lot.is_surprise) return onOpenSurprise && (lot.status === 'draft' || lot.status === 'active') ? () => onOpenSurprise(lot.id) : undefined;
-    return lot.status === 'draft' && onOpenLot ? () => onOpenLot(lot.id) : undefined;
+    return (lot.status === 'draft' || lot.status === 'active') && onOpenLot ? () => onOpenLot(lot.id) : undefined;
   };
 
   // Кнопка дизайн-системи «Button» (Outlined, «+»), як «Додати позицію вручну» в «Меню»; на «Розпроданих» її немає.

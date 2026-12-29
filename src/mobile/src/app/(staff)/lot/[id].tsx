@@ -9,5 +9,5 @@ export default function LotEditor() {
   const { session } = useAuth();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/lots?tab=draft'));
   // dismissTo повертає на наявні «Лоти» й прибирає екрани між ними (результати, лот), а не додає нову копію вкладок.
-  return <DraftLotScreen lotId={id} service={lotsService} admin={session?.role === 'admin'} onBack={back} onSaved={() => router.dismissTo('/lots?tab=draft')} onPublished={(lotId) => router.dismissTo(`/lots?published=${lotId}`)} />;
+  return <DraftLotScreen lotId={id} service={lotsService} admin={session?.role === 'admin'} onBack={back} onSaved={(status) => router.dismissTo(status === 'draft' ? '/lots?tab=draft' : '/lots?tab=active')} onPublished={(lotId) => router.dismissTo(`/lots?published=${lotId}`)} />;
 }

@@ -80,6 +80,7 @@ const VENUE_LOT_KEYS = [
   'price_manual',
   'published_at',
   'quantity',
+  'regular_price_minor',
   'source',
   'status',
   'surprise_hint',
@@ -269,6 +270,16 @@ describe('Venue lots', () => {
       const lot = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 6500 }));
 
       expect(lot.menu_item_id).toBe(menuItemId);
+    });
+
+    it('gives the menu price as the regular price; a lot outside the menu has none', async () => {
+      const menuItemId = await menuItem();
+
+      const fromMenu = await createLot(croissants({ menu_item_id: menuItemId, base_price_minor: 6500 }));
+      const own = await createLot(croissants());
+
+      expect(fromMenu).toMatchObject({ regular_price_minor: 9500, photo_url: null });
+      expect(own).toMatchObject({ regular_price_minor: null, photo_url: null });
     });
 
     it('accepts a lot price equal to the menu price', async () => {

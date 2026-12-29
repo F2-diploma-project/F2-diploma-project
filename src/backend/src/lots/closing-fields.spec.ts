@@ -23,6 +23,8 @@ const lot = (overrides: Partial<LotRecord> = {}): LotRecord => ({
   position: { at: '2026-12-28T16:00:00.000000Z', id: 'lot-1' },
   fromPos: false,
   menuCostPriceMinor: null,
+  menuPriceMinor: null,
+  menuPhotoUrl: null,
   minMarkupPercent: 0,
   referencePriceMinor: 10000,
   closingDiscount: true,
