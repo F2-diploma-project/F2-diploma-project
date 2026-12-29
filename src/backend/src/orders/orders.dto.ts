@@ -4,6 +4,7 @@ import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { IsDateTimeWithZone, PRICE_MAX, QUANTITY_MAX } from '../lots/lots.dto';
 import type { LotResponse } from '../lots/lots.dto';
 import type { VenueOrderRecord } from './orders.repository';
+import { offlineCheck, type OfflineCheck } from './order-secrets';
 
 /** `OrderConfirmationRequest` of contracts/b2c-contract.yaml. */
 export class OrderConfirmationRequest {
@@ -92,6 +93,8 @@ export interface VenueOrder {
   refunded_at: string | null;
   today: boolean;
   expired: boolean;
+  /** PRD 8: fingerprints for the staff app without a connection; only for today's orders awaiting pickup. */
+  offline_check: OfflineCheck | null;
   /** Admin only: the fiscal receipt (PRD 6, UC-5); the key is absent for the cashier. */
   fiscal_receipt?: OrderReceiptView | null;
 }
@@ -118,5 +121,9 @@ export function toVenueOrder(order: VenueOrderRecord): VenueOrder {
     refunded_at: order.refundedAt?.toISOString() ?? null,
     today: order.today,
     expired: order.expired,
+    offline_check:
+      order.secrets && order.secrets.tokenHash && order.today && order.status === 'confirmed'
+        ? offlineCheck(order.orderId, order.secrets.confirmationCode, order.secrets.tokenHash)
+        : null,
   };
 }

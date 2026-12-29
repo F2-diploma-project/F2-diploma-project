@@ -5,6 +5,7 @@ import { TopBar } from '../../../components/ui';
 import { useOrders } from '../../../features/orders/OrdersProvider';
 import { PendingOrdersList } from '../../../features/orders/PendingOrdersList';
 import { useTheme } from '../../../theme';
+import { ConnectionBanner } from '../../../features/offline/ConnectionBanner';
 
 /** Окремий екран «Очікують видачі» (відкривається кнопкою на сканері «Видачі»). */
 export default function PendingOrders() {
@@ -14,6 +15,7 @@ export default function PendingOrders() {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: t.colors.screen }]}>
       <TopBar title={pending.length > 0 ? `Очікують видачі · ${pending.length}` : 'Очікують видачі'} onBack={() => router.back()} />
+      <ConnectionBanner />
       <PendingOrdersList orders={pending} loaded={loaded} onOpen={(id) => router.push(`/orders/${id}`)} bottomInset={t.space.lg} />
     </SafeAreaView>
   );

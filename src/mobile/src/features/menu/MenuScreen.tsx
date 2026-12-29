@@ -8,6 +8,7 @@ import { MenuError, menuLoadError, type Category, type MenuErrorCode, type MenuI
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
 import { space, useTheme } from '../../theme';
 import { MenuItemCard } from './MenuItemCard';
+import { ConnectionBanner } from '../offline/ConnectionBanner';
 
 type Load = { state: 'loading' } | { state: 'error'; code: MenuErrorCode } | { state: 'ready'; items: MenuItem[]; categories: Category[]; pos: PosStatus };
 
@@ -137,6 +138,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
         action={hasItems ? { icon: 'search', label: 'Пошук у меню', onPress: () => setQuery('') } : undefined}
         search={hasItems && query !== null ? { value: query, onChangeText: setQuery, label: 'Пошук у меню', onClose: () => setQuery(null) } : undefined}
       />
+      <ConnectionBanner />
       {body}
     </SafeAreaView>
   );

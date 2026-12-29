@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { BottomNavFabAbove, useBottomNavInset } from '../../components/ui/BottomNav';
 import { useAuth } from '../../data/auth';
 import type { PosConnection } from '../../data/pos';
-import { ordersService, posService } from '../../data/services';
+import { offlineAttention, offlineQueue, offlineSync, ordersService, posService } from '../../data/services';
+import { OfflineProvider } from '../../features/offline/OfflineProvider';
 import { loadNotificationPrefs } from '../../data/settings';
 import { NewOrderToast } from '../../features/orders/NewOrderToast';
 import { OrdersProvider, useOrders } from '../../features/orders/OrdersProvider';
@@ -60,6 +61,12 @@ function PosErrorToastHost() {
   return <PosErrorToast connection={connection} importErrors={importErrors} bottom={bottom} onOpen={() => router.push('/pos')} />;
 }
 
+/** Відправляє чергу видач без звʼязку щоразу, коли сервер відповідає (PRD 8, FR-8.14). */
+function OfflineSyncHost() {
+  useEffect(() => offlineSync.start(), []);
+  return null;
+}
+
 /**
  * Усі екрани персоналу доступні лише після входу і лише працівникам закладу (оператора веде на «Заклади»). Над стеком — опитування замовлень, тож його бачать вкладки,
  * видача, деталі й картка-сповіщення; `key` за логіном скидає стан при зміні сесії.
@@ -70,12 +77,15 @@ export default function StaffLayout() {
   if (session.role === 'operator') return <Redirect href="/venues" />;
   if (session.role === 'owner') return <Redirect href="/network" />;
   return (
-    <OrdersProvider key={`${session.login}:${session.owner?.venueId ?? ''}`} service={ordersService}>
-      <Stack screenOptions={{ headerShown: false }} />
-      <BottomNavFabAbove value={session.role === 'admin'}>
-        <NewOrderToastHost />
-        {session.role === 'admin' ? <PosErrorToastHost /> : null}
-      </BottomNavFabAbove>
-    </OrdersProvider>
+    <OfflineProvider sync={offlineSync} attention={offlineAttention}>
+      <OfflineSyncHost />
+      <OrdersProvider key={`${session.login}:${session.owner?.venueId ?? ''}`} service={ordersService} queue={offlineQueue}>
+        <Stack screenOptions={{ headerShown: false }} />
+        <BottomNavFabAbove value={session.role === 'admin'}>
+          <NewOrderToastHost />
+          {session.role === 'admin' ? <PosErrorToastHost /> : null}
+        </BottomNavFabAbove>
+      </OrdersProvider>
+    </OfflineProvider>
   );
 }

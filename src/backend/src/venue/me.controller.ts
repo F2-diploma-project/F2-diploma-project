@@ -10,7 +10,8 @@ import { RedemptionService } from '../redemption/redemption.service';
 
 export interface MeResponse {
   staff: { id: string; login: string; display_name: string; role: Role };
-  venue: { name: string; photo_url: string | null };
+  /** `id` and `timezone` let the staff app keep its offline copy per venue and know the venue's day (PRD 8). */
+  venue: { id: string; name: string; photo_url: string | null; timezone: string };
 }
 
 export interface TodaySummaryResponse {
@@ -24,7 +25,9 @@ interface MeRow {
   login: string;
   display_name: string;
   role: Role;
+  venue_id: string;
   venue_name: string;
+  venue_timezone: string;
 }
 
 @Controller('v1/venue/me')
@@ -41,7 +44,7 @@ export class MeController {
     // A network owner working in a point has no venue of their own; JwtAuthGuard has checked the point is theirs.
     const owner = request.owner as OwnerContext | undefined;
     const result = await this.pool.query<MeRow>(
-      `SELECT u.id, u.login, u.display_name, u.role, v.name AS venue_name
+      `SELECT u.id, u.login, u.display_name, u.role, v.id AS venue_id, v.name AS venue_name, v.timezone AS venue_timezone
        FROM users u JOIN venues v ON v.id = $1
        WHERE u.id = $2 AND (u.venue_id = $1 OR ($3::boolean AND u.role = 'owner' AND u.network_id = v.network_id))`,
       [user.venueId, user.userId, owner !== undefined],
@@ -51,7 +54,7 @@ export class MeController {
     return {
       staff: { id: row.id, login: row.login, display_name: row.display_name, role: row.role },
       // The venues table has no photo column yet (design doc table 2.33), so the contract's nullable field is null.
-      venue: { name: row.venue_name, photo_url: null },
+      venue: { id: row.venue_id, name: row.venue_name, photo_url: null, timezone: row.venue_timezone },
     };
   }
 

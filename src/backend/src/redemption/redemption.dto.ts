@@ -1,4 +1,5 @@
-import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsISO8601, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsDateTimeWithZone } from '../lots/lots.dto';
 
 export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const CONFIRMATION_CODE_PATTERN = /^[A-Z0-9]{3}-[A-Z0-9]{3}$/;
@@ -24,6 +25,36 @@ export class RedeemRequest extends RedemptionLookupRequest {
   @IsOptional()
   @IsBoolean()
   allow_late?: boolean;
+
+  /** The staff app's key of this give-out (PRD 8, FR-8.17): a resent action is answered once, not twice. */
+  @IsOptional()
+  @IsUUID()
+  client_action_id?: string;
+
+  /** The order the cashier saw on the screen: a code or token of another order gives nothing out (FR-8.18). */
+  @IsOptional()
+  @IsUUID()
+  order_id?: string;
+
+  /** The give-out was recorded on the phone without a connection and is sent now (FR-8.19). */
+  @IsOptional()
+  @IsBoolean()
+  offline?: boolean;
+
+  /** When the order was handed over on the phone; only with `offline: true`. */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @IsDateTimeWithZone()
+  handed_over_at?: string;
+}
+
+/** What a give-out carries besides the order reference. */
+export interface RedeemOptions {
+  allowLate: boolean;
+  clientActionId: string | null;
+  orderId: string | null;
+  /** Hand-over time of an offline action (null online). */
+  handedOverAt: Date | null;
 }
 
 export interface OrderPreview {

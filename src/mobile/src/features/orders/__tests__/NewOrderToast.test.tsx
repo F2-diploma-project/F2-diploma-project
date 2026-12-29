@@ -22,7 +22,7 @@ const order = (id: string, lot_name: string, quantity = 1): VenueOrder => ({
   redeemed_at: null,
   refunded_at: null,
   today: true,
-  expired: false,
+  expired: false, offline_check: null,
 });
 
 const one = { seq: 1, orders: [order('o1', 'Кіш зі шпинатом')] };

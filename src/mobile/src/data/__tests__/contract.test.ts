@@ -101,7 +101,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
   it('профіль заглушки (Me) і підсумок дня (TodaySummary)', async () => {
     const b = backend();
     const me = await b.profile.me('cashier.olena');
-    const apiMe = { staff: me.staff, venue: { name: me.venue.name, photo_url: photoToUrl(me.venue.photo) } };
+    const apiMe = { staff: me.staff, venue: { id: me.venue.id, name: me.venue.name, photo_url: photoToUrl(me.venue.photo), timezone: me.venue.timezone } };
     expect(mismatches(apiMe, schemaOf('Me'))).toEqual([]);
     expect(mismatches(await b.profile.today(), schemaOf('TodaySummary'))).toEqual([]);
   });
@@ -330,8 +330,8 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
   });
 
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
-    // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
-    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, ORDER_REFUNDED: true, RATE_LIMITED: true };
+    // Record змушує додати сюди кожен новий код: тоді тест звірить його з API. OFFLINE_* — лише застосунок (PRD 8).
+    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK' | 'OFFLINE_NO_DATA' | 'OFFLINE_AMBIGUOUS'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, ORDER_REFUNDED: true, RATE_LIMITED: true };
     const auth: Record<Exclude<AuthErrorCode, 'NETWORK' | 'TOO_MANY_REQUESTS'>, true> = { INVALID_CREDENTIALS: true, ACCOUNT_LOCKED: true };
     // VALIDATION і NOT_FOUND застосунок визначає за статусом (400/404), а не за кодом, тож їх тут немає.
     const staff: Record<Exclude<StaffErrorCode, 'NETWORK' | 'VALIDATION' | 'NOT_FOUND'>, true> = { LOGIN_TAKEN: true, FORBIDDEN: true };

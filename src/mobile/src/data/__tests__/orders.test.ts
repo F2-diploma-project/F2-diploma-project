@@ -16,7 +16,7 @@ const order = (id: string, extra: Partial<VenueOrder> = {}): VenueOrder => ({
   redeemed_at: null,
   refunded_at: null,
   today: true,
-  expired: false,
+  expired: false, offline_check: null,
   ...extra,
 });
 

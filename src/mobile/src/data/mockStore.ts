@@ -9,6 +9,10 @@ import { PosError, type PosConnection, type PosImportRun, type PosService } from
 import { isValidDiscount, PRICING_DEFAULTS, PricingError, validatePricing, type PricingService, type PricingSettings } from './pricing';
 import { addDays, isoDate, JOURNAL_MAX_DAYS, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type SaleRecord, type SaleState, type ShiftReportItem, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
+import { fingerprintOf } from './offline/check';
+
+/** Заклад заглушки: копія даних без звʼязку зберігається окремо для кожного закладу (PRD 8). */
+const MOCK_VENUE_ID = '8a3f2c1d-4b5e-4f60-9a71-0c2d3e4f5a6b';
 
 /** Спільне сховище заглушки: лоти, завдання розпізнавання. Замінюється на клієнт API. */
 const at = (h: number, m = 0) => {
@@ -361,13 +365,18 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
   };
   const preview = ({ token: _token, ...rest }: OrderPreview & { token: string }): OrderPreview => ({ ...rest });
 
+  /** Відповіді на вже прийняті ключі дій (`client_action_id`). */
+  const actionResults = new Map<string, Redemption>();
   const pickupService: PickupService = {
     async lookup(ref) {
       await pickupWait();
       return preview(findOrder(ref));
     },
-    async redeem(ref, { allowLate = false } = {}) {
+    async redeem(ref, { allowLate = false, clientActionId } = {}) {
       await pickupWait();
+      // Той самий ключ дії — та сама відповідь, як на сервері (PRD 8, FR-8.17).
+      const repeated = clientActionId === undefined ? undefined : actionResults.get(clientActionId);
+      if (repeated) return repeated;
       const order = findOrder(ref);
       if (order.status === 'picked_up') throw new PickupError('TOKEN_ALREADY_USED', order.redeemed_at);
       const late = isLate(order);
@@ -375,6 +384,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       order.status = 'picked_up';
       order.redeemed_at = new Date().toISOString();
       const result: Redemption = { order_id: order.order_id, confirmation_code: order.confirmation_code, lot_name: order.lot_name, quantity: order.quantity, redeemed_at: order.redeemed_at, late };
+      if (clientActionId !== undefined) actionResults.set(clientActionId, result);
       return result;
     },
   };
@@ -396,16 +406,23 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     refunded_at: null,
     today: true,
     expired: new Date(o.pickup_to).getTime() <= Date.now(),
+    // Відбитки для видачі без звʼязку рахує `withCheck` (PRD 8): це асинхронний SHA-256.
+    offline_check: null,
+  });
+  /** Як на сервері: відбитки лише для сьогоднішніх замовлень, що чекають видачі (FR-8.6). */
+  const withCheck = async (o: OrderPreview & { token: string }): Promise<VenueOrder> => ({
+    ...venueOrder(o),
+    offline_check:
+      o.status === 'awaiting_pickup'
+        ? { code: await fingerprintOf(o.order_id, { confirmation_code: o.confirmation_code }), qr: await fingerprintOf(o.order_id, { token: o.token }) }
+        : null,
   });
   const ordersWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new OrdersError('NETWORK')) : resolve()), delayMs));
   const refundedAt: Record<string, string> = {};
   const ordersService: OrdersService = {
     async list() {
       await ordersWait();
-      return orders
-        .filter((o) => o.status === 'awaiting_pickup')
-        .map(venueOrder)
-        .sort((a, b) => Number(a.expired) - Number(b.expired) || a.pickup_from.localeCompare(b.pickup_from));
+      return (await Promise.all(orders.filter((o) => o.status === 'awaiting_pickup').map(withCheck))).sort((a, b) => Number(a.expired) - Number(b.expired) || a.pickup_from.localeCompare(b.pickup_from));
     },
     async get(orderId) {
       await ordersWait();
@@ -453,7 +470,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async me(login) {
       await wait();
       const p = people[login] ?? { name: login, role: 'cashier' };
-      return { staff: { id: `staff-${login}`, login, display_name: p.name, role: p.role }, venue: { name: 'Пекарня «Жито»', photo: P.bread } };
+      return { staff: { id: `staff-${login}`, login, display_name: p.name, role: p.role }, venue: { id: MOCK_VENUE_ID, name: 'Пекарня «Жито»', photo: P.bread, timezone: 'Europe/Kyiv' } };
     },
     async today() {
       await wait();

@@ -1305,7 +1305,8 @@ paths:
         Введення коду вручну обмежене: не більше 10 невдалих спроб (`404 TOKEN_NOT_FOUND`) із `confirmation_code`
         на хвилину для одного касира (разом із `POST /v1/venue/redemptions/lookup`); після цього до кінця хвилини
         будь-який запит із `confirmation_code` отримує `429` із `Retry-After`. Правильно введені коди ліміт не
-        витрачають. Строк дії визначає поточний кінець вікна видачі лота (`pickup_to`), тож зміна вікна закладом
+        витрачають. Окремо діє ліміт закладу: 30 невдалих кодів за годину на всіх співробітників (PRD 8, NFR-8.8),
+        після нього введення коду в закладі отримує `429` до кінця вікна; сканування QR працює. Строк дії визначає поточний кінець вікна видачі лота (`pickup_to`), тож зміна вікна закладом
         після покупки діє і для вже проданих замовлень.
       requestBody:
         required: true
@@ -1337,7 +1338,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Токен не знайдено або належить іншому закладу.
+          description: Токен не знайдено, належить іншому закладу або іншому замовленню, ніж `order_id`.
           content:
             application/json:
               schema:
@@ -1346,7 +1347,10 @@ paths:
                 code: TOKEN_NOT_FOUND
                 message: Token not found.
         '409':
-          description: 'Токен уже використано (`TOKEN_ALREADY_USED`) або замовлення повернено (`ORDER_REFUNDED`): видавати його не потрібно.'
+          description: |
+            Токен уже використано іншою дією (`TOKEN_ALREADY_USED`, `details.by_this_action: false`), замовлення
+            повернено (`ORDER_REFUNDED`) — видавати його не потрібно; або ключ дії `client_action_id` уже належить
+            видачі іншого співробітника чи замовлення (`IDEMPOTENCY_KEY_REUSED`, без даних про ту видачу).
           content:
             application/json:
               schema:
@@ -1356,6 +1360,7 @@ paths:
                 message: Token has already been redeemed.
                 details:
                   redeemed_at: '2026-11-10T19:41:07+02:00'
+                  by_this_action: false
         '410':
           description: Строк дії токена минув.
           content:
@@ -4114,6 +4119,7 @@ components:
             - PICKUP_WINDOW_CLOSED
             - TOKEN_NOT_FOUND
             - TOKEN_ALREADY_USED
+            - IDEMPOTENCY_KEY_REUSED
             - TOKEN_EXPIRED
             - RATE_LIMITED
             - SERVICE_UNAVAILABLE
@@ -4383,14 +4389,21 @@ components:
               description: '`owner` — власник мережі, що працює в цій точці з правами адміністратора.'
         venue:
           type: object
-          required: [name, photo_url]
+          required: [id, name, photo_url, timezone]
           properties:
+            id:
+              type: string
+              format: uuid
+              description: Заклад, у якому працює співробітник (для власника мережі — поточна точка).
             name:
               type: string
               maxLength: 200
             photo_url:
               type: [string, 'null']
               format: uri
+            timezone:
+              type: string
+              description: Часовий пояс закладу (IANA); за ним застосунок без звʼязку визначає «сьогодні».
       example:
         staff:
           id: 2f1c6a0e-8b1d-4d7e-9a43-5c1f0b7e2d11
@@ -4398,8 +4411,10 @@ components:
           display_name: Олена Коваль
           role: cashier
         venue:
+          id: 8a3f2c1d-4b5e-4f60-9a71-0c2d3e4f5a6b
           name: Пекарня «Жито»
           photo_url: null
+          timezone: Europe/Kyiv
 
     VenueOrderList:
       type: object
@@ -4415,8 +4430,8 @@ components:
     VenueOrder:
       type: object
       additionalProperties: false
-      description: Замовлення для персоналу (список «Очікують видачі», деталі). Без коду підтвердження й QR-токена.
-      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, purchased_at, status, redeemed_at, refunded_at, today, expired]
+      description: Замовлення для персоналу (список «Очікують видачі», деталі). Без коду підтвердження й QR-токена — лише їхні відбитки (`offline_check`).
+      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, purchased_at, status, redeemed_at, refunded_at, today, expired, offline_check]
       properties:
         order_id:
           type: string
@@ -4466,6 +4481,24 @@ components:
         expired:
           type: boolean
           description: Вікно видачі вже закінчилося.
+        offline_check:
+          description: |
+            Відбитки для видачі без звʼязку (PRD 8): перші 5 hex-символів SHA-256 від `<order_id>:<код без дефіса>`
+            (`code`) і від `<order_id>:<hex SHA-256 QR-токена>` (`qr`). Під один відбиток підходить близько тисячі кодів,
+            тож код із нього не відновити; остаточно код перевіряє сервер під час видачі. Лише в списку для
+            сьогоднішніх замовлень, що очікують видачі; інакше `null`.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [code, qr]
+              properties:
+                code:
+                  type: string
+                  pattern: '^[0-9a-f]{5}$'
+                qr:
+                  type: string
+                  pattern: '^[0-9a-f]{5}$'
+            - type: 'null'
         fiscal_receipt:
           description: 'Лише для `admin` (для касира ключа немає). `null` — чека немає (заклад не видає чеки, модуль вимкнено або чек скасовано).'
           oneOf:
@@ -5584,6 +5617,34 @@ components:
           type: boolean
           default: false
           description: Касир свідомо видає замовлення після завершення вікна видачі.
+        client_action_id:
+          type: string
+          format: uuid
+          description: |
+            Ключ дії застосунку персоналу (робота без інтернету, PRD 8). Повтор із тим самим ключем від того самого
+            співробітника для того самого замовлення повертає ту саму відповідь `200` без нового запису — навіть
+            якщо замовлення потім повернули чи вікно видачі минуло. Той самий ключ від іншого співробітника чи для
+            іншого замовлення — `409 IDEMPOTENCY_KEY_REUSED`.
+        order_id:
+          type: string
+          format: uuid
+          description: |
+            Замовлення, яке касир бачив на екрані. Якщо токен чи код належить іншому замовленню, нічого не видається
+            й відповідь — `404 TOKEN_NOT_FOUND`, як для неіснуючого коду (введений код рахується невдалою спробою).
+            Обовʼязкове з `offline: true`.
+        offline:
+          type: boolean
+          default: false
+          description: |
+            Видачу зафіксовано на телефоні без звʼязку й відправлено пізніше (PRD 8). Потребує `handed_over_at`,
+            `order_id` і бажано `client_action_id`; без них — `400 VALIDATION_ERROR`.
+        handed_over_at:
+          type: string
+          format: date-time
+          description: |
+            Коли замовлення фактично видали (лише з `offline: true`). Допустимо від часу покупки й не раніше ніж
+            24 год тому, інакше `400 VALIDATION_ERROR`; час із майбутнього сервер приймає як поточний. Пізню видачу
+            (`late`, `410` без `allow_late`) визначає цей час, а не час надходження; його сервер зберігає окремо.
 
     RedemptionLookupRequest:
       type: object

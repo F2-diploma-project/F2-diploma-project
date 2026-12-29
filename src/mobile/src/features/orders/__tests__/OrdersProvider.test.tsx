@@ -19,7 +19,7 @@ const order = (id: string, extra: Partial<VenueOrder> = {}): VenueOrder => ({
   redeemed_at: null,
   refunded_at: null,
   today: true,
-  expired: false,
+  expired: false, offline_check: null,
   ...extra,
 });
 
@@ -131,5 +131,50 @@ describe('опитування нових замовлень', () => {
     await advance(INTERVAL);
     await act(async () => result.current.clearFresh());
     expect(result.current.fresh).toBeNull();
+  });
+});
+
+describe('видане без звʼязку зникає з «Очікують видачі» (PRD 8, FR-8.11)', () => {
+  it('замовлення з черги на телефоні не показується як очікуване, хоч копія ще стара', async () => {
+    const { createOfflineQueue } = jest.requireActual<typeof import('../../../data/offline/queue')>('../../../data/offline/queue');
+    const { createMemoryStorage } = jest.requireActual<typeof import('../../../data/api/storage')>('../../../data/api/storage');
+    const queue = createOfflineQueue(createMemoryStorage(), () => ({ login: 'cashier.olena', venueId: 'venue-1' }));
+    const fake = fakeService([order('a'), order('b')]);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <OrdersProvider service={fake.service} queue={queue}>
+        {children}
+      </OrdersProvider>
+    );
+    const hook = await renderHook(() => useOrders(), { wrapper });
+    await act(async () => undefined);
+    expect(hook.result.current.pending.map((o) => o.order_id)).toEqual(['a', 'b']);
+    await act(async () => {
+      await queue.add({ id: 'act-1', order_id: 'a', ref: { confirmation_code: 'K7Q-4M2' }, handed_over_at: '2026-12-15T15:30:00.000Z', allow_late: false, lot_name: 'Лот a', quantity: 1 });
+    });
+    expect(hook.result.current.pending.map((o) => o.order_id)).toEqual(['b']);
+    expect(hook.result.current.pendingCount).toBe(1);
+  });
+});
+
+describe('після відправки черги список оновлюється одразу (PRD 8)', () => {
+  it('дія пішла з черги — новий запит списку, не чекаючи 15 с', async () => {
+    const { createOfflineQueue } = jest.requireActual<typeof import('../../../data/offline/queue')>('../../../data/offline/queue');
+    const { createMemoryStorage } = jest.requireActual<typeof import('../../../data/api/storage')>('../../../data/api/storage');
+    const queue = createOfflineQueue(createMemoryStorage(), () => ({ login: 'cashier.olena', venueId: 'venue-1' }));
+    await queue.add({ id: 'act-1', order_id: 'a', ref: { confirmation_code: 'K7Q-4M2' }, handed_over_at: '2026-12-15T15:30:00.000Z', allow_late: false, lot_name: 'Лот a', quantity: 1 });
+    const fake = fakeService([order('a'), order('b')]);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <OrdersProvider service={fake.service} queue={queue} intervalMs={60_000}>
+        {children}
+      </OrdersProvider>
+    );
+    const hook = await renderHook(() => useOrders(), { wrapper });
+    await act(async () => undefined);
+    const calls = fake.list.mock.calls.length;
+    fake.set([order('b')]);
+    await act(async () => queue.remove('act-1'));
+    await act(async () => undefined);
+    expect(fake.list.mock.calls.length).toBe(calls + 1);
+    expect(hook.result.current.pending.map((o) => o.order_id)).toEqual(['b']);
   });
 });

@@ -9,7 +9,7 @@ const SESSION_KEY = 'f2.session';
 
 interface MeResponse {
   staff: { id: string; login: string; display_name: string; role: StaffRole | 'owner' };
-  venue: { name: string; photo_url: string | null };
+  venue: { id: string; name: string; photo_url: string | null; timezone: string };
 }
 
 function toAuthError(e: unknown): AuthError {
@@ -111,7 +111,7 @@ export function createApiProfileService(client: ApiClient): ProfileService {
   return {
     async me(): Promise<Me> {
       const me = await client.get<MeResponse>('/v1/venue/me');
-      return { staff: me.staff, venue: { name: me.venue.name, photo: me.venue.photo_url } };
+      return { staff: me.staff, venue: { id: me.venue.id, name: me.venue.name, photo: me.venue.photo_url, timezone: me.venue.timezone } };
     },
     today: () => client.get<TodaySummary>('/v1/venue/me/today'),
   };

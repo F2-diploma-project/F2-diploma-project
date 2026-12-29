@@ -21,6 +21,8 @@ export interface OrderPreview {
   pickup_to: string;
   status: OrderStatus;
   redeemed_at: string | null;
+  /** Знайдено без звʼязку — за відбитком у копії замовлень (PRD 8); остаточно код перевірить сервер. */
+  offline?: boolean;
 }
 
 /** `POST /v1/venue/redemptions` → `Redemption`. */
@@ -31,12 +33,15 @@ export interface Redemption {
   quantity: number;
   redeemed_at: string;
   late: boolean;
+  /** Збережено в черзі на телефоні без звʼязку, ще не на сервері (PRD 8, FR-8.11). */
+  queued?: boolean;
 }
 
 /** Замовлення визначається QR-токеном або кодом підтвердження (рівно одне). */
 export type PickupRef = { token: string } | { confirmation_code: string };
 
-export type PickupErrorCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED' | 'RATE_LIMITED' | 'NETWORK';
+/** `OFFLINE_*` — без звʼязку (PRD 8): немає сьогоднішньої копії замовлень / код підійшов до кількох замовлень. */
+export type PickupErrorCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED' | 'RATE_LIMITED' | 'NETWORK' | 'OFFLINE_NO_DATA' | 'OFFLINE_AMBIGUOUS';
 
 export class PickupError extends Error {
   constructor(
@@ -48,9 +53,19 @@ export class PickupError extends Error {
   }
 }
 
+export interface RedeemOptions {
+  allowLate?: boolean;
+  clientActionId?: string;
+  /** Замовлення, яке касир бачив: код чи токен іншого замовлення сервер не видасть (FR-8.18). */
+  orderId?: string;
+  /** Що касир бачив на екрані: потрібне, щоб без звʼязку поставити видачу в чергу (PRD 8). */
+  order?: Pick<OrderPreview, 'lot_name' | 'quantity' | 'confirmation_code'>;
+}
+
 export interface PickupService {
   lookup(ref: PickupRef): Promise<OrderPreview>;
-  redeem(ref: PickupRef, options?: { allowLate?: boolean }): Promise<Redemption>;
+  /** `clientActionId` — ключ дії (PRD 8): повтор тієї самої видачі сервер зараховує один раз. */
+  redeem(ref: PickupRef, options?: RedeemOptions): Promise<Redemption>;
 }
 
 export const CODE_LENGTH = 6;

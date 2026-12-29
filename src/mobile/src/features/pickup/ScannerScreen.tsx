@@ -1,13 +1,15 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, ScreenHeader } from '../../components/ui';
 import type { PickupRef } from '../../data/pickup';
 import { useTheme } from '../../theme';
+import { AttentionList } from '../offline/AttentionList';
+import { ConnectionBanner } from '../offline/ConnectionBanner';
 
 /** Вміст QR-коду замовлення — токен base64url від 256 біт (`QrToken` в API). */
 const QR_TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -62,21 +64,26 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         <ScreenHeader title="Видача" />
-        <View style={[styles.center, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}>
-          <EmptyState
-            icon="no_photography"
-            title="Немає доступу до камери"
-            text="Щоб сканувати QR-коди, дозвольте застосунку користуватися камерою в налаштуваннях телефона."
-            actions={
-              <>
-                <AppButton label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />
-                {manualButton('outlined')}
-                {pending ? <AppButton variant="text" icon="shopping_bag" label={pendingLabel} accessibilityLabel={pendingA11y} onPress={pending.onOpen} /> : null}
-                {devButton()}
-              </>
-            }
-          />
-        </View>
+        <ConnectionBanner />
+        {/* Прокрутка: картки «Потребують уваги» не мають налазити на пояснення під ними. */}
+        <ScrollView contentContainerStyle={styles.grow}>
+          <AttentionList />
+          <View style={[styles.centerGrow, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}>
+            <EmptyState
+              icon="no_photography"
+              title="Немає доступу до камери"
+              text="Щоб сканувати QR-коди, дозвольте застосунку користуватися камерою в налаштуваннях телефона."
+              actions={
+                <>
+                  <AppButton label={permission?.canAskAgain ? 'Дозволити камеру' : 'Відкрити налаштування'} onPress={() => (permission?.canAskAgain ? requestPermission() : Linking.openSettings())} />
+                  {manualButton('outlined')}
+                  {pending ? <AppButton variant="text" icon="shopping_bag" label={pendingLabel} accessibilityLabel={pendingA11y} onPress={pending.onOpen} /> : null}
+                  {devButton()}
+                </>
+              }
+            />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -104,6 +111,11 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
           <Icon name={torch ? 'flashlight_off' : 'flashlight_on'} color={c.cameraOnBg} />
         </Pressable>
       </SafeAreaView>
+      <ConnectionBanner />
+      {/* Кілька записів «Потребують уваги» прокручуються й не витісняють сканер. */}
+      <ScrollView style={styles.attention}>
+        <AttentionList />
+      </ScrollView>
 
       <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
@@ -148,6 +160,9 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center' },
   round: { alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  grow: { flexGrow: 1 },
+  attention: { flexGrow: 0, maxHeight: '40%' },
+  centerGrow: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
   // Кнопка «Очікують видачі · N» (макет «26», відступи Марії 2026-12-18).
   pendingChip: { paddingLeft: 22, paddingRight: 16 },

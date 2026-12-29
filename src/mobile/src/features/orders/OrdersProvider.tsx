@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
+import type { OfflineQueue } from '../../data/offline/queue';
 import { newOrders, pendingToday, POLL_INTERVAL_MS, type OrdersService, type VenueOrder } from '../../data/orders';
 
 /** Пачка нових замовлень з одного тіку — для картки-сповіщення і звуку. */
@@ -36,6 +37,8 @@ interface Props {
   service: OrdersService;
   children: ReactNode;
   intervalMs?: number;
+  /** Черга видач без звʼязку (PRD 8): видане звідти не показується як очікуване. */
+  queue?: Pick<OfflineQueue, 'list' | 'subscribe'>;
 }
 
 /**
@@ -44,8 +47,10 @@ interface Props {
  * Помилка мережі чи 429 — тік пропускається, попередній стан лишається. 401 обробляє клієнт API (оновлення токена або вихід).
  * Скидання стану при зміні сесії — через `key={session.login}` у макеті персоналу.
  */
-export function OrdersProvider({ service, children, intervalMs = POLL_INTERVAL_MS }: Props) {
+export function OrdersProvider({ service, children, intervalMs = POLL_INTERVAL_MS, queue }: Props) {
   const [orders, setOrders] = useState<VenueOrder[] | null>(null);
+  const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
+
   const [fresh, setFresh] = useState<FreshOrders | null>(null);
   const previous = useRef<VenueOrder[] | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
@@ -97,12 +102,34 @@ export function OrdersProvider({ service, children, intervalMs = POLL_INTERVAL_M
     };
   }, [tick, intervalMs]);
 
+  useEffect(() => {
+    if (!queue) return undefined;
+    let current = true;
+    let before: ReadonlySet<string> = new Set();
+    const read = () => {
+      void queue.list().then((actions) => {
+        if (!current) return;
+        const now = new Set(actions.map((a) => a.order_id));
+        // Видачу з черги відправлено — список зі старої копії оновлюємо одразу, а не за 15 с.
+        if ([...before].some((id) => !now.has(id))) void tick();
+        before = now;
+        setQueued(now);
+      });
+    };
+    read();
+    const off = queue.subscribe(read);
+    return () => {
+      current = false;
+      off();
+    };
+  }, [queue, tick]);
+
   const clearFresh = useCallback(() => setFresh(null), []);
 
   const value = useMemo<OrdersState>(() => {
-    const pending = pendingToday(orders ?? []);
+    const pending = pendingToday(orders ?? []).filter((o) => !queued.has(o.order_id));
     return { pending, pendingCount: pending.length, loaded: orders !== null, fresh, refresh: tick, clearFresh };
-  }, [orders, fresh, tick, clearFresh]);
+  }, [orders, queued, fresh, tick, clearFresh]);
 
   return <OrdersContext.Provider value={value}>{children}</OrdersContext.Provider>;
 }

@@ -90,7 +90,7 @@ describe('профіль через бекенд', () => {
   it('хто я: photo_url з API стає photo', async () => {
     const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'GET /v1/venue/me': [json(200, ME_ADMIN)] });
     await t.client.login('admin.maria', 'correct-horse-battery');
-    await expect(t.profile.me('admin.maria')).resolves.toEqual({ staff: ME_ADMIN.staff, venue: { name: 'Пекарня «Жито»', photo: null } });
+    await expect(t.profile.me('admin.maria')).resolves.toEqual({ staff: ME_ADMIN.staff, venue: { id: '8a3f2c1d-4b5e-4f60-9a71-0c2d3e4f5a6b', name: 'Пекарня «Жито»', photo: null, timezone: 'Europe/Kyiv' } });
   });
 
   it('підсумок дня — як є', async () => {

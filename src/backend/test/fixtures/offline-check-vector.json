@@ -1,0 +1,8 @@
+{
+  "description": "PRD 8, NFR-8.1: offline check fingerprints, computed independently with shasum -a 256 (2026-12-29). Read by backend and staff-app tests.",
+  "order_id": "00000000-0000-4000-8000-000000000001",
+  "confirmation_code": "ABC-234",
+  "qr_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "qr_token_sha256_hex": "0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a",
+  "expected": { "code": "71e26", "qr": "3b785" }
+}

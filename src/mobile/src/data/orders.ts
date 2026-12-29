@@ -5,6 +5,11 @@ import type { PhotoSource } from './types';
  */
 import type { OrderStatus } from './pickup';
 
+export interface OfflineCheck {
+  code: string;
+  qr: string;
+}
+
 export interface VenueOrder {
   order_id: string;
   lot_name: string;
@@ -25,6 +30,11 @@ export interface VenueOrder {
   today: boolean;
   /** Вікно видачі вже закінчилося. */
   expired: boolean;
+  /**
+   * Відбитки коду й QR для видачі без звʼязку (PRD 8): лише для сьогоднішніх замовлень, що очікують видачі.
+   * Сам код і токен сюди не потрапляють — за відбитком код не відновити.
+   */
+  offline_check: OfflineCheck | null;
   /** Лише для адміністратора: фіскальний чек (`FiscalReceipt`); у касира ключа немає. */
   fiscal_receipt?: OrderReceipt | null;
 }

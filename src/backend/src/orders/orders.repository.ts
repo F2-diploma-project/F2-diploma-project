@@ -67,6 +67,8 @@ export interface VenueOrderRecord {
   expired: boolean;
   lotId: string;
   photoKey: string | null;
+  /** Only in the list of orders awaiting pickup: the offline check is computed from these, never sent as is. */
+  secrets?: { confirmationCode: string; tokenHash: Buffer | null };
 }
 
 interface VenueOrderRow {
@@ -85,6 +87,8 @@ interface VenueOrderRow {
   expired: boolean;
   lot_id: string;
   photo_key: string | null;
+  confirmation_code?: string;
+  token_hash?: Buffer | null;
 }
 
 // "Today" is the venue's own day (venues.timezone): the window overlaps it when it starts before the next local midnight.
@@ -114,6 +118,7 @@ function toVenueOrder(row: VenueOrderRow): VenueOrderRecord {
     expired: row.expired,
     lotId: row.lot_id,
     photoKey: row.photo_key,
+    ...(row.confirmation_code === undefined ? {} : { secrets: { confirmationCode: row.confirmation_code, tokenHash: row.token_hash ?? null } }),
   };
 }
 
@@ -163,11 +168,11 @@ export const ordersRepository = {
   /**
    * The venue's orders awaiting pickup whose window has not ended before the start of the venue's day
    * (staff list "Очікують видачі" and new-order polling). Ordered: open windows by pickup_from, then expired.
-   * No confirmation code and no token are selected: the list never carries a redemption secret.
+   * The code and the token hash are selected only to compute the offline check (PRD 8): the list never carries them.
    */
   async listAwaitingForVenue(db: Db, venueId: string, limit: number): Promise<VenueOrderRecord[]> {
     const result = await db.query<VenueOrderRow>(
-      `${VENUE_ORDER_SELECT}
+      `${VENUE_ORDER_SELECT.replace('SELECT ', 'SELECT o.confirmation_code, q.token_hash, ')}
        WHERE o.venue_id = $1 AND o.status = 'confirmed'
          AND l.pickup_to >= date_trunc('day', now() AT TIME ZONE v.timezone) AT TIME ZONE v.timezone
        ORDER BY (l.pickup_to <= now()), l.pickup_from, o.purchased_at, o.order_id

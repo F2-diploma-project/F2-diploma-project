@@ -233,6 +233,37 @@ describe('Замовлення', () => {
     expect(redeem).toHaveBeenCalledTimes(1);
   });
 
+  it('видача несе один ключ дії на екран: повтор після обриву — з тим самим ключем (PRD 8, TC-12.1)', async () => {
+    const h = handlers();
+    const user = userEvent.setup();
+    const base = createMockBackend({ delayMs: 0 }).pickup;
+    const keys: (string | undefined)[] = [];
+    const orderIds: (string | undefined)[] = [];
+    let failOnce = true;
+    const svc = {
+      lookup: base.lookup,
+      redeem: (ref: Parameters<typeof base.redeem>[0], options: Parameters<typeof base.redeem>[1]) => {
+        keys.push(options?.clientActionId);
+        orderIds.push(options?.orderId);
+        if (failOnce) {
+          failOnce = false;
+          return Promise.reject(new PickupError('NETWORK'));
+        }
+        return base.redeem(ref, options);
+      },
+    };
+    await wrap(<OrderScreen service={svc} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...h} />);
+    await user.press(await screen.findByRole('button', { name: 'Видати замовлення' }));
+    await user.press(await screen.findByRole('button', { name: 'Спробувати ще раз' }));
+    await user.press(await screen.findByRole('button', { name: 'Видати замовлення' }));
+    await waitFor(() => expect(h.onIssued).toHaveBeenCalledTimes(1));
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(keys[1]).toBe(keys[0]);
+    // Сервер видає лише те замовлення, яке касир бачив на екрані (FR-8.18).
+    expect(orderIds).toEqual([expect.any(String), orderIds[0]]);
+  });
+
   it('немає звʼязку — пояснення й повтор', async () => {
     await wrap(<OrderScreen service={createMockBackend({ delayMs: 0, fail: true }).pickup} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
     expect(await screen.findByText('Немає звʼязку')).toBeOnTheScreen();
