@@ -137,7 +137,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         </View>
       ) : load.state === 'error' ? (
         <View style={styles.center}>
-          <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося завантажити лоти. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={reload} />
+          <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити лоти. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={reload} />
         </View>
       ) : (
         <FlatList

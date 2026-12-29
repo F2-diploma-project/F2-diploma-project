@@ -36,7 +36,7 @@ function typeOf(value: unknown): string {
   return typeof value;
 }
 
-/** Поля й типи об'єкта: `шлях → тип`; для масивів — поля всіх елементів (`[]`). */
+/** Поля й типи обʼєкта: `шлях → тип`; для масивів — поля всіх елементів (`[]`). */
 function shape(value: unknown, path = '', out: Record<string, Set<string>> = {}): Record<string, Set<string>> {
   (out[path || '.'] ??= new Set()).add(typeOf(value));
   if (Array.isArray(value)) value.forEach((v) => shape(v, `${path}[]`, out));

@@ -21,7 +21,7 @@ export interface AppTheme {
 
 const ThemeContext = createContext<AppTheme | null>(null);
 
-/** `persist` — запам'ятовувати вибір теми на телефоні (у застосунку ввімкнено; у тестах екранів — ні). */
+/** `persist` — запамʼятовувати вибір теми на телефоні (у застосунку ввімкнено; у тестах екранів — ні). */
 export function ThemeProvider({ children, initialPreference = 'system', persist = false }: { children: ReactNode; initialPreference?: ThemePreference; persist?: boolean }) {
   const system = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>(initialPreference);

@@ -114,13 +114,13 @@ describe('Екран «Лоти» касира', () => {
     expect(await screen.findByText('Активних лотів немає')).toBeOnTheScreen();
   });
 
-  it('немає зв’язку → повторна спроба', async () => {
+  it('немає звʼязку → повторна спроба', async () => {
     const user = userEvent.setup();
     const failing = createMockLotsService({ delayMs: 0, fail: true });
     const ok = createMockLotsService({ delayMs: 0 });
     const service = { ...failing, list: jest.fn(failing.list).mockImplementationOnce(failing.list).mockImplementation(ok.list), counts: ok.counts };
     await render(<ThemeProvider><LotsScreen service={service} /></ThemeProvider>);
-    expect(await screen.findByText('Немає зв’язку')).toBeOnTheScreen();
+    expect(await screen.findByText('Немає звʼязку')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
     expect(await screen.findByText('Круасан з мигдалем')).toBeOnTheScreen();
   });

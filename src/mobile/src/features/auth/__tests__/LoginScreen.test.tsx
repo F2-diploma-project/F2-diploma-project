@@ -24,12 +24,18 @@ describe('Екран входу', () => {
     expect(screen.getByRole('header', { name: 'Вхід для персоналу' })).toBeOnTheScreen();
     expect(screen.getByLabelText('Логін')).toBeOnTheScreen();
     expect(screen.getByLabelText('Пароль')).toBeOnTheScreen();
-    expect(screen.getByText(/визначиться автоматично/)).toBeOnTheScreen();
+    expect(screen.getByText('Роль визначиться автоматично.')).toBeOnTheScreen();
   });
 
-  it('кнопка неактивна, доки поля порожні', async () => {
-    await setup();
-    expect(screen.getByRole('button', { name: 'Увійти' })).toBeDisabled();
+  it('порожні поля — кнопка активна, помилки під полями (П10)', async () => {
+    const service = createMockAuthService({ delayMs: 0 });
+    const spy = jest.spyOn(service, 'login');
+    const { submit } = await setup(service);
+    expect(screen.getByRole('button', { name: 'Увійти' })).toBeEnabled();
+    await submit();
+    expect(screen.getByText('Вкажіть логін')).toBeOnTheScreen();
+    expect(screen.getByText('Вкажіть пароль')).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('перевіряє формат логіна й довжину пароля до запиту', async () => {
@@ -73,11 +79,11 @@ describe('Екран входу', () => {
     expect(await screen.findByText(/Забагато невдалих спроб\. Спробуйте після \d{2}:\d{2}\./)).toBeOnTheScreen();
   });
 
-  it('немає зв’язку', async () => {
+  it('немає звʼязку', async () => {
     const { fill, submit } = await setup(createMockAuthService({ delayMs: 0, offline: true }));
     await fill(MOCK_ACCOUNTS.cashier.login, MOCK_ACCOUNTS.cashier.password);
     await submit();
-    expect(await screen.findByText(/Немає зв’язку/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Немає звʼязку/)).toBeOnTheScreen();
   });
 
   it('«Забули пароль?» пояснює, що робити', async () => {
