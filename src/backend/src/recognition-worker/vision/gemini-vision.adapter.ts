@@ -57,7 +57,8 @@ const RESPONSE_SCHEMA = {
 function buildPrompt(menuNames: string[]): string {
   return [
     'You see a photo of a food display. Find every distinct dish or product and count how many of each are visible.',
-    'Prefer a name from this menu when the item matches one; otherwise give a short plain name:',
+    'Return one entry per product with the total count in quantity; never list identical items as separate entries.',
+    'Prefer a name from this menu when the item matches one; otherwise give a short plain name in Ukrainian:',
     ...menuNames.map((name) => `- ${name}`),
     'For each item return name, quantity (integer, at least 1), confidence (0 to 1) and box.',
     `box is the item's bounding rectangle with x, y, width, height on a 0 to ${String(BOX_SCALE)} scale relative to the whole photo (x and y are the top-left corner); use null when you cannot locate it.`,
