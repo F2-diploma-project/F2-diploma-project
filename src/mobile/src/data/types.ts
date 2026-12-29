@@ -46,6 +46,12 @@ export interface StaffLot {
   below_cost?: boolean;
   /** Лише для адміністратора: поріг «Не в збиток» у копійках; `null` — немає позиції меню чи собівартості. */
   price_floor_minor?: number | null;
+  /** «Знижка до закриття» (PRD 6): перемикач лота; немає — сюрприз чи заглушка без цієї функції. */
+  closing_discount?: boolean;
+  /** Застосований крок, %; наступна нижча ціна й коли вона настане. */
+  closing_discount_percent?: number | null;
+  next_price_minor?: number | null;
+  next_price_at?: string | null;
 }
 
 /** Зміна лота (`UpdateLotRequest`): версія обовʼязкова для оптимістичного блокування. */
@@ -56,6 +62,7 @@ export interface LotPatch {
   quantity?: number;
   pickup_to?: string;
   allergens?: AllergenCode[];
+  closing_discount?: boolean;
 }
 
 /** Створення лота (`CreateLotRequest`); `bundle_items` — для смарт-бандла. */
