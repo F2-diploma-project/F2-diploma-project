@@ -43,6 +43,14 @@ describe('Platform operator: venue admins', () => {
       .send({ password });
   }
 
+  it('stops a deactivated operator at once: the unexpired access token gets 401', async () => {
+    await t.http().get('/v1/platform/venues').set(...asOperator()).expect(200);
+
+    await t.pool.query(`UPDATE users SET is_active = false WHERE login = 'operator.ira'`);
+
+    await t.http().get('/v1/platform/venues').set(...asOperator()).expect(401);
+  });
+
   describe('POST /v1/platform/venues/:venueId/admins', () => {
     const newAdmin = { login: 'admin.second', display_name: 'Друга адміністраторка', password: 'second-secret-pass' };
 
