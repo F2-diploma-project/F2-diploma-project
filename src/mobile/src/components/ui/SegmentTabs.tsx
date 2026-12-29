@@ -20,9 +20,11 @@ export function SegmentTabs<T extends string>({ items, value, onChange }: { item
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(item.value)}
+            // Видимий пункт 44, а зона натискання захоплює поля капсули: 44 + 4 + 4 ≥ 48 (Д2 експертної оцінки).
+            hitSlop={{ top: t.space.xs, bottom: t.space.xs, left: 0, right: 0 }}
             style={[styles.item, { borderRadius: t.radius.full, backgroundColor: active ? c.card : 'transparent', minHeight: 44 }]}
           >
-            <Text style={[t.type.titleSmall, { color: active ? c.primary : c.onSurfaceVariant }]}>{item.label}</Text>
+            <Text style={[t.type.titleSmall, styles.label, { color: active ? c.primary : c.onSurfaceVariant }]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -33,4 +35,5 @@ export function SegmentTabs<T extends string>({ items, value, onChange }: { item
 const styles = StyleSheet.create({
   track: { flexDirection: 'row' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  label: { textAlign: 'center' },
 });

@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../theme';
 import { colors } from '../../../theme/tokens';
 import { Banner } from '../Banner';
-import { BottomNav } from '../BottomNav';
+import { BottomNav, navWidth } from '../BottomNav';
 import { CameraFab } from '../CameraFab';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Toggle } from '../Toggle';
@@ -67,6 +67,22 @@ describe('SegmentTabs', () => {
     expect(screen.getByRole('tab', { name: 'Активні · 4' })).toBeSelected();
     await user.press(screen.getByRole('tab', { name: 'Чернетки · 2' }));
     expect(onChange).toHaveBeenCalledWith('b');
+  });
+
+  it('зона натискання ≥ 48, підпис переноситься без обрізання (Д2, П17)', async () => {
+    await wrap(<SegmentTabs value="a" onChange={jest.fn()} items={[{ value: 'a', label: 'Світла' }, { value: 'b', label: 'Як у системі' }]} />);
+    const tab = screen.getByRole('tab', { name: 'Як у системі' });
+    expect(tab).toHaveStyle({ minHeight: 44 });
+    expect(tab.props.hitSlop).toEqual({ top: 4, bottom: 4, left: 0, right: 0 });
+    expect(screen.getByText('Як у системі')).not.toHaveProp('numberOfLines');
+  });
+});
+
+describe('navWidth (П22)', () => {
+  it('не ширша за екран мінус відступи 12 з боків', () => {
+    expect(navWidth(5, 375)).toBe(351);
+    expect(navWidth(5, 430)).toBe(388);
+    expect(navWidth(3, 375)).toBe(264);
   });
 });
 

@@ -12,9 +12,6 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: 375, height: 812, scale: 2, fontScale: mockFontScale }),
 }));
 
-/** Файли, які ще чекають на виправлення в іншій гілці; список має лише скорочуватися. */
-const PENDING: string[] = ['components/ui/BottomNav.tsx'];
-
 const month: TrendPoint[] = Array.from({ length: 30 }, (_, i) => ({
   date: `2026-12-${String(i + 1).padStart(2, '0')}`,
   revenue_minor: 1000 * (i + 1),
@@ -35,7 +32,6 @@ describe('Правило тексту: без обрізання трьома к
     const bad: string[] = [];
     for (const f of files) {
       const rel = path.relative(root, f);
-      if (PENDING.includes(rel)) continue;
       const src = fs.readFileSync(f, 'utf8');
       src.split('\n').forEach((line, i) => {
         if (/\b(numberOfLines|ellipsizeMode|adjustsFontSizeToFit)\b/.test(line)) bad.push(`${rel}:${i + 1}`);
