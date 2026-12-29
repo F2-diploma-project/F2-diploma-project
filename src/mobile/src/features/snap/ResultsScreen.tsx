@@ -3,9 +3,9 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, LotCard, SegmentTabs, TextField, TopBar, type SegmentItem } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, LotCard, SegmentTabs, Tag, TextField, TopBar, type SegmentItem } from '../../components/ui';
 import { formatDiscount, formatPrice, imageSource, plural, toMinor } from '../../data/format';
-import { cropLayout, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
+import { cropLayout, reviewReason, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
 import type { MenuService } from '../../data/menu';
 import type { LotsService, StaffLot, SurpriseQuote } from '../../data/types';
 import { surprisePrefill } from '../lots/surprisePrefill';
@@ -47,7 +47,7 @@ type ResultsTab = 'dishes' | 'bundle' | 'surprise';
 
 const SAVE_ERROR = 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.';
 
-/** Позиція з низькою впевненістю: стан «Не впевнені · N %», фрагмент фото, поля назви й кількості, «Додати до чернеток» / «Це не те». */
+/** Позиція на перевірку: мітка «Не впевнені · N %» чи «Немає в меню» (`reviewReason`), фрагмент фото, поля назви й кількості, «Додати до чернеток» / «Це не те». */
 function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: string | number | null; onDecide: (decision: 'accept' | 'reject', fix: { name: string; quantity: number; base_price_minor?: number }) => Promise<void> }) {
   const t = useTheme();
   const c = t.colors;
@@ -58,6 +58,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   const quantity = Number.parseInt(qty, 10);
   // Ціну питаємо лише для позиції поза меню (menu_item_id === null): у позиції з меню вона вже відома.
   const needsPrice = item.menu_item_id === null;
+  const reason = reviewReason(item);
   const priceMinor = toMinor(price);
   const priceValid = !needsPrice || (priceMinor !== null && priceMinor >= 1);
   // Підказку показуємо лише після введення: на порожньому полі на старті її немає (рішення Марії, 2026-12-11).
@@ -76,11 +77,10 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
       <View style={[styles.row, { gap: t.space.md }]}>
         {photo !== null ? <PhotoCrop photo={photo} box={item.box} size={t.size.thumb} /> : null}
         <View style={[styles.flex, { gap: t.space.xs }]}>
-          <View style={[styles.tag, styles.start, { backgroundColor: c.tertiaryContainer, borderRadius: t.radius.full }]}>
-            <Icon name="help" color={c.onTertiaryContainer} size={t.size.iconChip} />
-            <Text style={[t.type.labelLarge, { color: c.onTertiaryContainer }]}>Не впевнені · {Math.round(item.confidence * 100)} %</Text>
+          <View style={styles.start}>
+            <Tag tone="warning" icon={reason.icon} label={reason.label} />
           </View>
-          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Перевірте назву й кількість</Text>
+          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{reason.hint}</Text>
         </View>
       </View>
       {/* Поля однакової ширини — на всю ширину картки (рішення Марії, 2026-12-10). */}
