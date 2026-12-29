@@ -33,7 +33,7 @@ describe('«Знайдено на фото»', () => {
     const { user } = await setup();
     const card = screen.getByTestId('review-card');
     expect(within(card).getByText('Не впевнені · 58 %')).toBeOnTheScreen();
-    expect(within(card).getByText('Перевірте назву й кількість')).toBeOnTheScreen();
+    expect(within(card).getByText('Перевірте назву, кількість і вкажіть ціну')).toBeOnTheScreen();
     expect(within(card).getByTestId('review-photo', { includeHiddenElements: true })).toBeOnTheScreen();
     await user.clear(within(card).getByLabelText('Назва'));
     await user.type(within(card).getByLabelText('Назва'), 'Булочка з маком');
