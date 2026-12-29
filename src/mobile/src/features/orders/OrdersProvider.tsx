@@ -51,19 +51,6 @@ export function OrdersProvider({ service, children, intervalMs = POLL_INTERVAL_M
   const [orders, setOrders] = useState<VenueOrder[] | null>(null);
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
 
-  useEffect(() => {
-    if (!queue) return undefined;
-    let current = true;
-    const read = () => {
-      void queue.list().then((actions) => current && setQueued(new Set(actions.map((a) => a.order_id))));
-    };
-    read();
-    const off = queue.subscribe(read);
-    return () => {
-      current = false;
-      off();
-    };
-  }, [queue]);
   const [fresh, setFresh] = useState<FreshOrders | null>(null);
   const previous = useRef<VenueOrder[] | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
@@ -114,6 +101,28 @@ export function OrdersProvider({ service, children, intervalMs = POLL_INTERVAL_M
       sub.remove();
     };
   }, [tick, intervalMs]);
+
+  useEffect(() => {
+    if (!queue) return undefined;
+    let current = true;
+    let before: ReadonlySet<string> = new Set();
+    const read = () => {
+      void queue.list().then((actions) => {
+        if (!current) return;
+        const now = new Set(actions.map((a) => a.order_id));
+        // Видачу з черги відправлено — список зі старої копії оновлюємо одразу, а не за 15 с.
+        if ([...before].some((id) => !now.has(id))) void tick();
+        before = now;
+        setQueued(now);
+      });
+    };
+    read();
+    const off = queue.subscribe(read);
+    return () => {
+      current = false;
+      off();
+    };
+  }, [queue, tick]);
 
   const clearFresh = useCallback(() => setFresh(null), []);
 

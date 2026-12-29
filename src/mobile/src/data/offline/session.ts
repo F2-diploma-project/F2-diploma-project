@@ -4,7 +4,7 @@
  * (але не чергу видач — вийти з непорожньою чергою не дає екран профілю).
  */
 import type { KeyValueStorage } from '../api/storage';
-import type { AuthService } from '../auth';
+import type { AuthService, StaffSession } from '../auth';
 import type { ProfileService } from '../profile';
 import type { ConnectionStore } from './connection';
 import { scopeKey, withOffline, type SnapshotStore } from './snapshot';
@@ -23,6 +23,7 @@ export function withOfflineSession(
 ): { auth: AuthService; profile: ProfileService } {
   const { snapshots, secure } = deps;
   const restore = auth.restore?.bind(auth);
+  const switchVenue = auth.switchVenue?.bind(auth);
 
   const withScope: ProfileService = {
     ...profile,
@@ -34,10 +35,38 @@ export function withOfflineSession(
     },
   };
 
+  const profileWithCopy = withOffline(withScope, { me: () => 'profile.me', today: () => 'profile.today' }, deps);
+  /** Заклад відомий лише з профілю: читаємо його одразу, щоб перші ж списки вже лягли в копію. */
+  const learnVenue = async (session: StaffSession) => {
+    if (session.role === 'operator' || (session.owner !== undefined && session.owner.venueId === null)) {
+      snapshots.setScope(null);
+      return;
+    }
+    try {
+      await profileWithCopy.me(session.login);
+    } catch {
+      // Без звʼязку чи помилка профілю — вхід від цього не залежить.
+    }
+  };
+
   return {
-    profile: withOffline(withScope, { me: () => 'profile.me' }, deps),
+    profile: profileWithCopy,
     auth: {
       ...auth,
+      async login(login, password) {
+        const session = await auth.login(login, password);
+        await learnVenue(session);
+        return session;
+      },
+      ...(switchVenue
+        ? {
+            async switchVenue(login: string, venue: { id: string; name: string } | null) {
+              const session = await switchVenue(login, venue);
+              await learnVenue(session);
+              return session;
+            },
+          }
+        : {}),
       ...(restore
         ? {
             async restore() {

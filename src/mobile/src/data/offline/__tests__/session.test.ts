@@ -76,4 +76,29 @@ describe('вхід і вихід без звʼязку (PRD 8, FR-8.4, FR-8.20�
     await again.auth.restore?.();
     expect(snapshots.scope()).toBeNull();
   });
+
+  it('одразу після входу копія вже знає заклад — профіль читається сам', async () => {
+    const t = await setup();
+    const auth: AuthService = { login: async () => ({ role: 'cashier', login: 'cashier.olena' }) };
+    const snapshots = createSnapshotStore(AsyncStorage);
+    const profile: ProfileService = { me: async () => me, today: jest.fn() };
+    const wrapped = withOfflineSession(auth, profile, { snapshots, connection: t.connection, secure: t.secure });
+    await wrapped.auth.login('cashier.olena', 'pw');
+    expect(snapshots.scope()).toEqual({ login: 'cashier.olena', venueId: 'venue-1', timezone: 'Europe/Kyiv' });
+  });
+
+  it('власник переходить у точку — копія перемикається на неї; «Усі точки» — без копії', async () => {
+    const snapshots = createSnapshotStore(AsyncStorage);
+    const venue2: Me = { ...me, venue: { ...me.venue, id: 'venue-2' } };
+    const auth: AuthService = {
+      login: jest.fn(),
+      switchVenue: async (login, venue) => ({ role: 'admin', login, owner: { venueId: venue?.id ?? null, venueName: venue?.name } }),
+    };
+    const wrapped = withOfflineSession(auth, { me: async () => venue2, today: jest.fn() }, { snapshots, connection: createConnectionStore(), secure: createMemoryStorage() });
+    await wrapped.auth.switchVenue?.('cashier.olena', { id: 'venue-2', name: 'Друга' });
+    expect(snapshots.scope()?.venueId).toBe('venue-2');
+    await wrapped.auth.switchVenue?.('cashier.olena', null);
+    expect(snapshots.scope()).toBeNull();
+  });
 });
+
