@@ -7,10 +7,10 @@ const lot = (patch: Partial<StaffLot> = {}): StaffLot => ({
 });
 
 describe('формат цін', () => {
-  it('гривні без копійок і з копійками', () => {
-    expect(formatPrice(4500)).toBe('45 ₴');
+  it('завжди з копійками — один формат «47,50 ₴» (П23)', () => {
+    expect(formatPrice(4500)).toBe('45,00 ₴');
     expect(formatPrice(4550)).toBe('45,50 ₴');
-    expect(formatPrice(1248000)).toBe('12 480 ₴');
+    expect(formatPrice(1248000)).toMatch(/^12\s480,00\s₴$/);
   });
   it('знижка від ціни меню', () => {
     expect(formatDiscount(4500, 9500)).toBe('−53 %');
@@ -27,7 +27,8 @@ describe('підпис лота', () => {
   });
   it('останній екземпляр', () => {
     expect(isLowStock(lot({ quantity: 1 }))).toBe(true);
-    expect(lotSubtitle(lot({ quantity: 1 }))).toBe('Лишився останній');
+    // П15: підпис лишається з часом видачі, «Лишився останній» — окрема мітка в картці
+    expect(lotSubtitle(lot({ quantity: 1 }))).toMatch(/^1 шт · до \d{2}:\d{2}$/);
   });
   it('примітка чернетки має пріоритет', () => {
     expect(lotSubtitle(lot({ status: 'draft', note: 'Запропонований набір' }))).toBe('Запропонований набір');

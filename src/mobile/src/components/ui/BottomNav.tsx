@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { space, useTheme } from '../../theme';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { size, space, useTheme } from '../../theme';
 import { Icon, type IconName } from '../icons/Icon';
 
 export interface NavItem {
@@ -14,6 +14,14 @@ export interface NavItem {
 }
 
 const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
+
+/**
+ * Ширина навігації: 264 (касир, 3 пункти) чи 388 (адміністратор, 5 пунктів), але не ширша за екран
+ * мінус відступи 12 з боків — на iPhone 375 це 351 (П22 експертної оцінки).
+ */
+export function navWidth(itemCount: number, screenWidth: number): number {
+  return Math.min(itemCount <= 3 ? size.navNarrow : size.navWide, screenWidth - space.md * 2);
+}
 
 /**
  * Відступ навігації від низу екрана — 24, як у дизайн-системі (рішення Марії, 2026-12-07).
@@ -46,7 +54,7 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
   const t = useTheme();
   const c = t.colors;
   const bottom = useNavBottom();
-  const width = items.length <= 3 ? t.size.navNarrow : t.size.navWide;
+  const width = navWidth(items.length, useWindowDimensions().width);
   return (
     <View testID="bottom-nav" pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
       {accessoryAbove && accessory ? (
@@ -78,7 +86,7 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
                   </View>
                 ) : null}
               </View>
-              <Text numberOfLines={1} style={[t.type.labelSmall, { color: fg }]}>{item.label}</Text>
+              <Text numberOfLines={2} style={[t.type.labelSmall, styles.label, { color: fg }]}>{item.label}</Text>
             </Pressable>
           );
         })}
@@ -97,4 +105,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row' },
   above: { alignSelf: 'stretch', alignItems: 'flex-end' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, gap: 2 },
+  label: { textAlign: 'center' },
 });

@@ -1,6 +1,7 @@
 import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { ThemeProvider } from '../../../theme';
+import { colors } from '../../../theme/tokens';
 import { createMockBackend, FIXTURE_ORDERS } from '../../../data/mockStore';
 import { CodeEntryScreen } from '../CodeEntryScreen';
 import { IssuedScreen } from '../IssuedScreen';
@@ -115,6 +116,8 @@ describe('Код вручну', () => {
     expect(screen.getByTestId('code-cell-0')).toHaveTextContent('K');
     expect(screen.getByTestId('code-cell-1')).toHaveTextContent('7');
     expect(screen.getByTestId('code-cell-2')).toHaveTextContent('');
+    // Д1: рамка порожньої клітинки — контрастна (outline, 4,5 : 1), не бліда outline-variant
+    expect(screen.getByTestId('code-cell-3')).toHaveStyle({ borderColor: colors.light.outline, borderWidth: 1 });
     expect(screen.getByText('Ще 4 символи — і замовлення знайдеться саме')).toBeOnTheScreen();
   });
 });
@@ -130,7 +133,7 @@ describe('Замовлення', () => {
     expect(screen.getByText('Код K7Q-4M2')).toBeOnTheScreen();
     expect(screen.getByText('Сет «Круасан + кава»')).toBeOnTheScreen();
     expect(screen.getByText('× 2')).toBeOnTheScreen();
-    expect(screen.getAllByText('138 ₴').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('138,00 ₴').length).toBeGreaterThan(0);
     expect(screen.getByText(/^Забрати (сьогодні )?до \d\d:\d\d$/)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Видати замовлення' }));
     await waitFor(() => expect(h.onIssued).toHaveBeenCalledWith(expect.objectContaining({ confirmation_code: 'K7Q-4M2', late: false })));

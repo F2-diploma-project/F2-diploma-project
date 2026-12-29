@@ -15,8 +15,8 @@ const handlers = () => ({ onOpenItem: jest.fn(), onAddManual: jest.fn(), onConne
 describe('Меню', () => {
   it('позиції з фото, ціною й міткою джерела; банер про касу', async () => {
     await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
-    expect(await screen.findByRole('button', { name: 'Круасан з мигдалем, 95 ₴, з каси' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Лимонад домашній, 65 ₴, вручну' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Круасан з мигдалем, 95,00 ₴, з каси' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Лимонад домашній, 65,00 ₴, вручну' })).toBeOnTheScreen();
     expect(screen.getByText(/Меню й залишки підтягуються з каси Poster/)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Меню' })).toBeOnTheScreen();
   });
