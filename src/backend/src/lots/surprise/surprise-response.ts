@@ -10,8 +10,6 @@ export type VenueLotWithSurprise = VenueLotResponse & {
   menu_item_ids: string[];
   estimated_value_manual: boolean;
   price_manual: boolean;
-  /** Staff address of the pack photo (needs the token); null without one and for plain lots. */
-  photo_url: string | null;
 };
 
 /** B2C `Lot` with the surprise fields agreed as pending with Theme 1; never the menu items. */
@@ -37,7 +35,7 @@ export function withVenueSurpriseFields(lot: VenueLotResponse, fields: SurpriseF
     menu_item_ids: fields?.menuItemIds ?? [],
     estimated_value_manual: fields?.estimatedValueManual ?? false,
     price_manual: fields?.priceManual ?? false,
-    photo_url: staffLotPhotoUrl(lot.id, fields?.photoKey ?? null),
+    photo_url: fields?.isSurprise ? staffLotPhotoUrl(lot.id, fields.photoKey) : lot.photo_url,
   };
 }
 

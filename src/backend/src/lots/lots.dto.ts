@@ -207,6 +207,10 @@ export interface VenueLotResponse {
   source: 'manual' | 'pos';
   /** The price is below the cost floor of the linked menu item (PRD 4.12); a hint, the price is still saved. */
   below_cost: boolean;
+  /** «Звичайна ціна» (the price struck through): the linked menu item's price, a bundle's full price; null otherwise. */
+  regular_price_minor: number | null;
+  /** Photo of the linked menu item; a surprise gets its pack photo instead; null otherwise. */
+  photo_url: string | null;
   /** Admin only (PRD 4.13): the cost floor; null without a linked item with a known cost. */
   price_floor_minor?: number | null;
   /** «Знижка до закриття» (PRD 6): the lot's switch, the applied step and the next lower price. */
@@ -242,6 +246,12 @@ export function closingFields(
   };
 }
 
+/** The menu price of a lot made from a menu item, the full price of a bundle; a lot outside the menu has none. */
+function regularPrice(lot: LotRecord): number | null {
+  if (lot.menuItemId !== null) return lot.menuPriceMinor;
+  return lot.isBundle ? lot.referencePriceMinor : null;
+}
+
 /** Built per role: a cashier never sees the cost floor (PRD 4.13). */
 export function toVenueLotResponse(lot: LotRecord, role: StaffRole): VenueLotResponse {
   const floor = lot.menuCostPriceMinor === null ? null : costFloor(lot.menuCostPriceMinor, lot.minMarkupPercent);
@@ -261,6 +271,8 @@ export function toVenueLotResponse(lot: LotRecord, role: StaffRole): VenueLotRes
     status: lot.status,
     source: lot.fromPos ? 'pos' : 'manual',
     below_cost: floor !== null && lot.basePriceMinor < floor,
+    regular_price_minor: regularPrice(lot),
+    photo_url: lot.menuPhotoUrl,
     closing_discount: lot.closingDiscount,
     ...closingFields(lot),
     version: lot.version,
@@ -337,8 +349,8 @@ export function toLotResponse(lot: FeedLotRecord): LotResponse {
     pickup_from: lot.pickupFrom.toISOString(),
     pickup_to: lot.pickupTo.toISOString(),
     allergens: lot.allergens,
-    // Lot photos are not stored yet (recognition / object storage is a later task).
-    photo_url: null,
+    // The linked menu item's photo; a surprise's pack photo replaces it (`withFeedSurpriseFields`).
+    photo_url: lot.menuPhotoUrl,
     is_bundle: lot.isBundle,
     bundle_items: lot.bundleItems,
     status: lot.status,

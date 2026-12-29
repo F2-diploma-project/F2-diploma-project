@@ -34,7 +34,7 @@ export function MenuItemCard({ item, onPress }: { item: MenuItem; onPress: () =>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{item.name}</Text>
         <SourceLabel source={item.source} />
       </View>
-      <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{price}</Text>
+      <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{price}</Text>
       <Icon name="chevron_right" color={c.onSurfaceVariant} />
     </Pressable>
   );

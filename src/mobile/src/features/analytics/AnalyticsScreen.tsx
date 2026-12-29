@@ -122,7 +122,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
     body = (
       <View style={styles.center}>
         <ActivityIndicator color={c.primary} size="large" />
-        <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Рахуємо показники…</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Рахуємо показники…</Text>
       </View>
     );
   } else if (load.state === 'error') {

@@ -3,7 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleShe
 import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, EmptyState, FieldHint, IconChip, Tag, TextField, Toggle, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, EmptyRow, EmptyState, FieldHint, IconChip, Tag, TextField, Toggle, TopBar } from '../../components/ui';
 import { normalizePosterAccount, PosError, validatePosConnect, type PosConnection, type PosErrorCode, type PosImportRun, type PosRunErrorCode, type PosService, type PosSettingsInput } from '../../data/pos';
 import { formatTime } from '../../data/format';
 import { useTheme } from '../../theme';
@@ -272,9 +272,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
           <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => void loadJournal()} />
         </View>
       ) : journal.runs.length === 0 ? (
-        <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md }}>
-          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Імпортів ще не було</Text>
-        </View>
+        <EmptyRow text="Імпортів ще не було" />
       ) : (
         journal.runs.map((r) => <RunCard key={r.id} run={r} />)
       )}

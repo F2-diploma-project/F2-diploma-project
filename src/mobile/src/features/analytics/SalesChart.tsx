@@ -57,7 +57,7 @@ export function SalesChart({ points, period }: { points: TrendPoint[]; period: '
           <View style={[styles.row, { gap: t.space.sm }]}>
             {points.map((p) => (
               <View key={p.date} style={styles.col}>
-                <Text style={[t.type.labelMedium, { color: c.onSurfaceVariant }]}>{weekdayShort(p.date)}</Text>
+                <Text style={[t.type.labelSmall, { color: c.onSurfaceVariant }]}>{weekdayShort(p.date)}</Text>
               </View>
             ))}
           </View>
