@@ -38,6 +38,7 @@ import { createOfflineLookup, withOfflineLookup } from './offline/check';
 import { connection } from './offline/connection';
 import { createAttentionLog } from './offline/attention';
 import { createOfflineQueue, withOfflineRedeem, type QueuedRedeem } from './offline/queue';
+import { withOfflineSession } from './offline/session';
 import { createSync, type SendResult } from './offline/sync';
 import { createSnapshotStore, withOffline } from './offline/snapshot';
 
@@ -86,19 +87,12 @@ function build(): Services {
   // Робота без інтернету (PRD 8): стан звʼязку — з кожного запиту; читання лотів, замовлень і меню мають копію.
   client.onNetworkState((state) => connection.report(state));
   const offline = { connection, snapshots: offlineSnapshots };
-  const profile = createApiProfileService(client);
+  // Копія даних належить парі (людина, заклад): заклад відомий після профілю й памʼятається для запуску без звʼязку.
+  const session = withOfflineSession(createApiAuthService(client, secureStorage), createApiProfileService(client), { snapshots: offlineSnapshots, connection, secure: secureStorage });
   return {
     offlineSend: createApiOfflineSender(client),
-    auth: createApiAuthService(client, secureStorage),
-    profile: {
-      ...profile,
-      // Копія даних належить парі (людина, заклад): заклад відомий після профілю.
-      async me(login) {
-        const me = await profile.me(login);
-        offlineSnapshots.setScope({ login: me.staff.login, venueId: me.venue.id, timezone: me.venue.timezone });
-        return me;
-      },
-    },
+    auth: session.auth,
+    profile: session.profile,
     lots: withOffline(createApiLotsService(client), { list: (status) => `lots.list.${status}`, counts: () => 'lots.counts' }, offline),
     pickup: withOfflineRedeem(withOfflineLookup(createApiPickupService(client), createOfflineLookup({ snapshots: offlineSnapshots, storage: AsyncStorage }), connection), offlineQueue, connection),
     orders: withOffline(createApiOrdersService(client), { list: () => 'orders.list' }, { ...offline, strip: ['fiscal_receipt'] }),

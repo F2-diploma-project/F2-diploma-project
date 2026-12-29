@@ -129,3 +129,14 @@ describe('сервіс видачі без звʼязку (FR-8.7)', () => {
     expect(offline).toHaveBeenCalledWith({ confirmation_code: 'ABC-123' });
   });
 });
+
+describe('заглушка віддає ті самі відбитки, що й сервер (FR-8.6)', () => {
+  it('для замовлення, що чекає видачі, — відбиток коду й QR; перевірка за ними знаходить замовлення', async () => {
+    const { createMockBackend, FIXTURE_ORDERS } = jest.requireActual<typeof import('../../mockStore')>('../../mockStore');
+    const [first] = await createMockBackend({ delayMs: 0 }).orders.list();
+    expect(first.offline_check).toEqual({
+      code: await fingerprintOf(first.order_id, { confirmation_code: FIXTURE_ORDERS.awaiting.code }),
+      qr: await fingerprintOf(first.order_id, { token: FIXTURE_ORDERS.awaiting.token }),
+    });
+  });
+});

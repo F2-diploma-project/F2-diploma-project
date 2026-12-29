@@ -113,6 +113,8 @@ export function withOffline<S extends object>(
         if (deps.connection.state() !== 'offline') throw error;
         const saved = await deps.snapshots.load(key);
         if (saved === null) throw error;
+        // Запуск без звʼязку: «дані від …» — час збереженої копії.
+        deps.connection.restore(saved.savedAt);
         return saved.data;
       }
     };

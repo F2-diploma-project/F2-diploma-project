@@ -1,0 +1,79 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createMemoryStorage } from '../../api/storage';
+import type { AuthService, StaffSession } from '../../auth';
+import type { Me, ProfileService } from '../../profile';
+import { createConnectionStore } from '../connection';
+import { withOfflineSession } from '../session';
+import { createSnapshotStore } from '../snapshot';
+
+const me: Me = {
+  staff: { id: 's-1', login: 'cashier.olena', role: 'cashier', display_name: 'Олена Коваль' },
+  venue: { id: 'venue-1', name: 'Кавʼярня', photo: null, timezone: 'Europe/Kyiv' },
+};
+
+describe('вхід і вихід без звʼязку (PRD 8, FR-8.4, FR-8.20–8.22)', () => {
+  async function setup(session: StaffSession | null = { role: 'cashier', login: 'cashier.olena' }) {
+    await AsyncStorage.clear();
+    const secure = createMemoryStorage();
+    const connection = createConnectionStore();
+    const snapshots = createSnapshotStore(AsyncStorage);
+    let online = true;
+    const auth: AuthService = { login: jest.fn(), restore: jest.fn(async () => session), logout: jest.fn(async () => undefined) };
+    const profile: ProfileService = {
+      me: jest.fn(async () => {
+        if (!online) {
+          connection.report('offline');
+          throw new Error('NETWORK');
+        }
+        connection.report('online');
+        return me;
+      }),
+      today: jest.fn(),
+    };
+    const wrapped = withOfflineSession(auth, profile, { snapshots, connection, secure });
+    return { ...wrapped, snapshots, connection, secure, goOffline: () => (online = false) };
+  }
+
+  it('профіль задає, чия копія даних, і сам зберігається в копії', async () => {
+    const t = await setup();
+    await t.profile.me('cashier.olena');
+    expect(t.snapshots.scope()).toEqual({ login: 'cashier.olena', venueId: 'venue-1', timezone: 'Europe/Kyiv' });
+    t.goOffline();
+    await expect(t.profile.me('cashier.olena')).resolves.toEqual(me);
+  });
+
+  it('запуск без звʼязку: збережений вхід відновлює, чия копія, ще до першого запиту — і профіль береться з копії', async () => {
+    const first = await setup();
+    await first.profile.me('cashier.olena');
+    // «Перезапуск»: нова копія сховищ у памʼяті, та сама пара сховищ на диску.
+    const snapshots = createSnapshotStore(AsyncStorage);
+    const connection = createConnectionStore();
+    const offlineProfile: ProfileService = { me: async () => (connection.report('offline'), Promise.reject(new Error('NETWORK'))), today: jest.fn() };
+    const auth: AuthService = { login: jest.fn(), restore: async () => ({ role: 'cashier', login: 'cashier.olena' }) };
+    const again = withOfflineSession(auth, offlineProfile, { snapshots, connection, secure: first.secure });
+    await again.auth.restore?.();
+    expect(snapshots.scope()).toEqual({ login: 'cashier.olena', venueId: 'venue-1', timezone: 'Europe/Kyiv' });
+    await expect(again.profile.me('cashier.olena')).resolves.toEqual(me);
+    expect(connection.lastSyncAt()).not.toBeNull();
+  });
+
+  it('вихід стирає копію даних і памʼять про заклад', async () => {
+    const t = await setup();
+    await t.profile.me('cashier.olena');
+    await t.auth.logout?.();
+    expect(t.snapshots.scope()).toBeNull();
+    t.snapshots.setScope({ login: 'cashier.olena', venueId: 'venue-1' });
+    expect(await t.snapshots.load('profile.me')).toBeNull();
+    expect(Object.keys(t.secure.dump())).toEqual([]);
+  });
+
+  it('власник у точці: збережений заклад іншої точки не підставляється', async () => {
+    const t = await setup();
+    await t.profile.me('cashier.olena');
+    const snapshots = createSnapshotStore(AsyncStorage);
+    const owner: StaffSession = { role: 'admin', login: 'cashier.olena', owner: { venueId: 'venue-2', venueName: 'Інша' } };
+    const again = withOfflineSession({ login: jest.fn(), restore: async () => owner }, t.profile, { snapshots, connection: t.connection, secure: t.secure });
+    await again.auth.restore?.();
+    expect(snapshots.scope()).toBeNull();
+  });
+});
