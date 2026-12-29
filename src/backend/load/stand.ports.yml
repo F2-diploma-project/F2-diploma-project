@@ -1,0 +1,6 @@
+# Moves the stand's Caddy to 8080/8443 so it can run next to another stack that holds 80/443.
+services:
+  caddy:
+    ports: !override
+      - "8080:80"
+      - "8443:443"

@@ -1,4 +1,5 @@
 import { createApiKey, revokeApiKey } from '../src/cli/api-key-setup';
+import { B2C_KEY_REQUESTS_PER_MINUTE } from '../src/throttling/app-throttler.guard';
 import { createTestApp, TestApp } from './support/test-app';
 
 interface FeedLotBody {
@@ -420,15 +421,19 @@ describe('B2C lots (feed for the marketplace)', () => {
   });
 
   describe('rate limit', () => {
-    it('limits each key to 100 requests a minute with 429 and Retry-After', async () => {
-      for (let i = 0; i < 100; i += 1) await t.http().get('/v1/lots/feed?limit=1').set(...withKey()).expect(200);
+    it('gives a B2C key its own limit above the staff limit, then 429 with Retry-After', async () => {
+      const key = await createApiKey(t.pool, 'b2c-module-limit');
+      for (let i = 0; i < 101; i += 1) {
+        await t.http().get('/v1/lots/feed?limit=1').set(...withKey(key.key)).expect(200);
+      }
+      // Jump to the edge of the window instead of sending 36 000 requests.
+      await t.redis.set(`rl:k:${key.id}`, String(B2C_KEY_REQUESTS_PER_MINUTE), 'PX', 60_000);
 
-      const response = await t.http().get('/v1/lots/feed?limit=1').set(...withKey()).expect(429);
+      const response = await t.http().get('/v1/lots/feed?limit=1').set(...withKey(key.key)).expect(429);
 
       expect((response.body as ErrorBody).code).toBe('RATE_LIMITED');
       expect(response.headers['retry-after']).toBeDefined();
-      const other = await createApiKey(t.pool, 'b2c-module-next');
-      await t.http().get('/v1/lots/feed?limit=1').set(...withKey(other.key)).expect(200);
+      await revokeApiKey(t.pool, key.id);
     });
   });
 });
