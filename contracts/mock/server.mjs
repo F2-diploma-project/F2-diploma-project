@@ -82,14 +82,18 @@ function buildLots(now, baseUrl) {
   const to = new Date(from.getTime() + 180 * MINUTE);
   const at = (minutesAgo) => kyivIso(new Date(now.getTime() - minutesAgo * MINUTE));
   const pickup = { pickup_from: kyivIso(from), pickup_to: kyivIso(to) };
-  const plain = { is_surprise: false, estimated_value_minor: null, surprise_hint: null, is_bundle: false, bundle_items: [] };
+  // «Знижка до закриття»: no step applied and no next step, unless a lot says otherwise.
+  const noDiscount = { closing_discount_percent: null, next_price_minor: null, next_price_at: null };
+  const plain = { is_surprise: false, estimated_value_minor: null, surprise_hint: null, is_bundle: false, bundle_items: [], ...noDiscount };
+  const nextStepAt = kyivIso(new Date(from.getTime() + 60 * MINUTE));
   const L = LOT_IDS;
   return [
     {
       id: L.croissant, venue: VENUES.cafe, name: 'Круасан з мигдалем', description: 'Свіжа випічка сьогоднішнього дня.',
       category: 'Випічка', base_price_minor: 4500, currency: 'UAH', quantity: 5, ...pickup,
+      // Next step of the venue's schedule: −30 % of the menu price in an hour.
       allergens: ['gluten', 'milk', 'eggs', 'nuts'], photo_url: photo(baseUrl, L.croissant, 'croissant_b.jpg'),
-      ...plain, status: 'active', updated_at: at(50),
+      ...plain, next_price_minor: 3150, next_price_at: nextStepAt, status: 'active', updated_at: at(50),
     },
     {
       id: L.bundle, venue: VENUES.cafe, name: 'Круасан + кава', description: null, category: null,
@@ -106,9 +110,10 @@ function buildLots(now, baseUrl) {
     },
     {
       id: L.quiche, venue: VENUES.bakery, name: 'Кіш зі шпинатом', description: 'Шматок 200 г.',
-      category: 'Випічка', base_price_minor: 7200, currency: 'UAH', quantity: 2, ...pickup,
+      // Menu price 90,00 ₴; the −30 % step is already applied, −50 % comes next.
+      category: 'Випічка', base_price_minor: 6300, currency: 'UAH', quantity: 2, ...pickup,
       allergens: ['gluten', 'milk', 'eggs'], photo_url: photo(baseUrl, L.quiche, 'quiche_a.jpg'),
-      ...plain, status: 'active', updated_at: at(35),
+      ...plain, closing_discount_percent: 30, next_price_minor: 4500, next_price_at: nextStepAt, status: 'active', updated_at: at(35),
     },
     {
       id: L.bread, venue: VENUES.bakery, name: 'Багет житній', description: null,

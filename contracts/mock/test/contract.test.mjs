@@ -138,6 +138,21 @@ describe('GET /v1/lots/feed', () => {
     assert.equal(typeof surprise.surprise_hint, 'string');
     assert.ok(r.body.items.some((lot) => lot.is_bundle && lot.bundle_items.length > 0), 'no bundle');
   });
+  test('200: «Знижка до закриття» fields are present, an applied step and a next step are shown', async () => {
+    const { items } = (await call('GET', '/v1/lots/feed')).body;
+    for (const lot of items) {
+      for (const field of ['closing_discount_percent', 'next_price_minor', 'next_price_at']) assert.ok(field in lot, `${lot.name}: no ${field}`);
+      if (lot.next_price_minor !== null) {
+        assert.ok(lot.next_price_minor < lot.base_price_minor, `${lot.name}: next price is not lower`);
+        const at = Date.parse(lot.next_price_at);
+        assert.ok(at > Date.parse(lot.pickup_from) && at < Date.parse(lot.pickup_to), `${lot.name}: next step is outside pickup`);
+      } else {
+        assert.equal(lot.next_price_at, null);
+      }
+    }
+    assert.ok(items.some((lot) => lot.closing_discount_percent !== null), 'no lot with an applied step');
+    assert.ok(items.some((lot) => lot.closing_discount_percent === null && lot.next_price_minor !== null), 'no lot with only a next step');
+  });
   test('200: updated_since also returns sold_out and withdrawn lots', async () => {
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
     const r = await call('GET', `/v1/lots/feed?updated_since=${encodeURIComponent(since)}`);
