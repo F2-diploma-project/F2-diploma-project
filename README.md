@@ -25,7 +25,7 @@
 | --- | --- |
 | `src/backend/` | Серверна частина: NestJS API та обробник черги розпізнавання |
 | `src/mobile/` | Мобільний застосунок Expo (React Native) для касира й адміністратора |
-| `contracts/` | REST-контракт B2B ↔ B2C (OpenAPI) |
+| `contracts/` | REST-контракт B2B ↔ B2C (OpenAPI), Postman-колекція та імітація B2B API для розробки B2C ([`contracts/mock/`](contracts/mock/README.md)) |
 | `docs/` | Пояснювальна записка, SRS, ADR, специфікація API, UML |
 
 ## Технологічний стек
