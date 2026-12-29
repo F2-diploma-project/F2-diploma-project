@@ -86,8 +86,9 @@ export class FiscalConnectionService {
 
   private async limitAttempts(userId: string): Promise<void> {
     const key = `rl:fiscal-connect:u:${userId}`;
+    // The window is set before counting, so a crash between the two calls never leaves a counter without expiry.
+    await this.redis.set(key, 0, 'EX', CONNECT_WINDOW_SECONDS, 'NX');
     const count = await this.redis.incr(key);
-    if (count === 1) await this.redis.expire(key, CONNECT_WINDOW_SECONDS);
     if (count > CONNECT_LIMIT) {
       const ttl = await this.redis.ttl(key);
       this.logger.warn(JSON.stringify({ event: 'rate_limit.exceeded', tracker: `fiscal-connect:u:${userId}` }));

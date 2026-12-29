@@ -27,12 +27,15 @@ class ScriptedProvider implements FiscalProvider {
   failures: Partial<Record<Method, Error[]>> = {};
   /** sell is accepted by the provider, but the answer is lost. */
   loseSellAnswers = 0;
+  /** getReceipt reports a known receipt as still being processed (Checkbox state `created`). */
+  createdLookups = 0;
   sold: FiscalSellRequest[] = [];
 
   reset(): void {
     this.calls = { signIn: 0, ensureShift: 0, sell: 0, getReceipt: 0 };
     this.failures = {};
     this.loseSellAnswers = 0;
+    this.createdLookups = 0;
     this.sold = [];
   }
 
@@ -63,9 +66,14 @@ class ScriptedProvider implements FiscalProvider {
     return receipt;
   }
 
-  getReceipt(session: FiscalSession, receiptId: string): Promise<FiscalProviderReceipt | null> {
+  async getReceipt(session: FiscalSession, receiptId: string): Promise<FiscalProviderReceipt | null> {
     this.step('getReceipt');
-    return this.inner.getReceipt(session, receiptId);
+    const receipt = await this.inner.getReceipt(session, receiptId);
+    if (receipt && this.createdLookups > 0) {
+      this.createdLookups -= 1;
+      return { ...receipt, state: 'created' };
+    }
+    return receipt;
   }
 }
 
@@ -259,6 +267,17 @@ describe('fiscal receipts Worker', () => {
     it('found at the provider: issued, and the refund receipt follows (TC-8.10)', async () => {
       const orderId = await orderWithoutReceipt();
       const saleId = await refundedWithSubmittedSale(orderId, true);
+      await queue.enqueue(saleId);
+
+      expect(await settled(orderId)).toMatchObject({ status: 'issued' });
+      expect(await settled(orderId, 'refund')).toMatchObject({ status: 'issued', related_receipt_id: saleId });
+      expect(provider.sold).toEqual([expect.objectContaining({ refundOf: saleId })]);
+    });
+
+    it('still processing at the provider: waits instead of cancelling, then the refund receipt follows', async () => {
+      const orderId = await orderWithoutReceipt();
+      const saleId = await refundedWithSubmittedSale(orderId, true);
+      provider.createdLookups = 1;
       await queue.enqueue(saleId);
 
       expect(await settled(orderId)).toMatchObject({ status: 'issued' });

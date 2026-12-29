@@ -56,6 +56,8 @@ export class IssueReceiptUseCase {
     const known = receipt.submittedAt === null ? null : await withSession((session) => this.provider.getReceipt(session, receipt.id));
     if (known?.state === 'done') return this.finish(receipt, known);
     if (refunded) {
+      // Still processing at the provider: cancelling now could leave a registered sale with no refund (security audit M1).
+      if (known?.state === 'created') throw new FiscalProviderError('provider_unavailable');
       await fiscalRepository.markCancelled(this.pool, receipt.id);
       return { receipt, result: 'cancelled', followUpId: null };
     }

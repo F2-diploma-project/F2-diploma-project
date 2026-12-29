@@ -393,9 +393,10 @@ export const fiscalRepository = {
 
   /**
    * «Спробувати ще раз» (UC-6): a failed receipt of the order goes back to pending with fresh attempts, in one
-   * UPDATE, so two clicks at once queue it once. Null when the order has no failed receipt.
+   * UPDATE, so two clicks at once queue it once. Both rows when the sale and the refund receipt failed; empty when
+   * the order has no failed receipt.
    */
-  async retryFailed(db: Db, venueId: string, orderId: string): Promise<string | null> {
+  async retryFailed(db: Db, venueId: string, orderId: string): Promise<string[]> {
     const result = await db.query<{ id: string }>(
       `UPDATE fiscal_receipts
        SET status = 'pending', attempts = 0, error_code = NULL, claimed_at = NULL, updated_at = clock_timestamp()
@@ -403,7 +404,7 @@ export const fiscalRepository = {
        RETURNING id`,
       [venueId, orderId],
     );
-    return result.rows[0]?.id ?? null;
+    return result.rows.map((row) => row.id);
   },
 
   async orderOfVenueExists(db: Db, venueId: string, orderId: string): Promise<boolean> {

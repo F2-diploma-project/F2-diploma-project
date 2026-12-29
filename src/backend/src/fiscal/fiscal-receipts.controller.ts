@@ -28,15 +28,17 @@ export class FiscalReceiptsController {
   @HttpCode(HttpStatus.ACCEPTED)
   async retry(@CurrentUser() user: AuthenticatedUser, @Param('orderId', orderIdPipe) orderId: string): Promise<OrderReceiptView> {
     if (!this.settings.enabled) throw ApiError.notFound();
-    const id = await fiscalRepository.retryFailed(this.pool, user.venueId, orderId);
-    if (!id) {
+    const ids = await fiscalRepository.retryFailed(this.pool, user.venueId, orderId);
+    if (ids.length === 0) {
       if (!(await fiscalRepository.orderOfVenueExists(this.pool, user.venueId, orderId))) throw ApiError.orderNotFound(orderId);
       throw ApiError.fiscalReceiptNotRetryable(orderId);
     }
-    this.logger.log(JSON.stringify({ event: 'fiscal.receipt_retry', receipt_id: id, user_id: user.userId }));
-    await this.queue.enqueue(id).catch(() => {
-      this.logger.warn(JSON.stringify({ event: 'fiscal.enqueue_failed', receipt_id: id }));
-    });
+    for (const id of ids) {
+      this.logger.log(JSON.stringify({ event: 'fiscal.receipt_retry', receipt_id: id, user_id: user.userId }));
+      await this.queue.enqueue(id).catch(() => {
+        this.logger.warn(JSON.stringify({ event: 'fiscal.enqueue_failed', receipt_id: id }));
+      });
+    }
     const view = (await this.reader.findForOrders(user.venueId, [orderId])).get(orderId);
     if (!view) throw ApiError.orderNotFound(orderId);
     return view;
