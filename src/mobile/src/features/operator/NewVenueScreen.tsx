@@ -87,7 +87,7 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
               <Banner kind="info" icon="info" text="Пароль видно лише зараз. Передайте логін і пароль адміністратору особисто." />
               {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
               <View style={{ gap: t.space.sm }}>
-                <TextField label="Ім'я" background="surface" value={admin.display_name} error={adminError('display_name')} onChangeText={(display_name) => setAdmin((a) => ({ ...a, display_name }))} autoCapitalize="words" autoComplete="off" textContentType="none" />
+                <TextField label="Імʼя" background="surface" value={admin.display_name} error={adminError('display_name')} onChangeText={(display_name) => setAdmin((a) => ({ ...a, display_name }))} autoCapitalize="words" autoComplete="off" textContentType="none" />
                 <TextField label="Логін" background="surface" value={admin.login} error={adminError('login')} hint="Латиниця, цифри, крапка, дефіс або _" onChangeText={(login) => setAdmin((a) => ({ ...a, login }))} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
                 <TextField
                   label="Тимчасовий пароль"

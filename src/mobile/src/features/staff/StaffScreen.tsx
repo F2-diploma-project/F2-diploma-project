@@ -11,7 +11,7 @@ type Load = { state: 'loading' } | { state: 'ready'; list: Staff[] } | { state: 
 /** «Персонал» адміністратора (Figma «14–16, 19»): касири закладу, вимкнення й увімкнення, «Додати касира». */
 export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
   service: StaffService;
-  /** Ім'я щойно доданого касира — для сповіщення. */
+  /** Імʼя щойно доданого касира — для сповіщення. */
   added?: string | null;
   onBack: () => void;
   onAdd: () => void;

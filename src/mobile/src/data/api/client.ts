@@ -1,6 +1,6 @@
 /**
  * Клієнт B2B API (`docs/api/openapi.yaml`): вхід, тихе оновлення пари токенів, запити з ключем.
- * Довгий (refresh) ключ — у захищеному сховищі, короткий (access, 15 хв) — лише в пам'яті.
+ * Довгий (refresh) ключ — у захищеному сховищі, короткий (access, 15 хв) — лише в памʼяті.
  */
 import type { KeyValueStorage } from './storage';
 
@@ -14,7 +14,7 @@ const EXPIRY_MARGIN_MS = 30_000;
 /** Вихід не чекає сервера довше за це: людина натиснула «Вийти» — вона має вийти одразу. */
 export const LOGOUT_TIMEOUT_MS = 5_000;
 
-/** `NETWORK` — немає зв'язку чи відповіді; `SESSION_EXPIRED` — потрібно увійти знову; решта — `code` з тіла `Error`. */
+/** `NETWORK` — немає звʼязку чи відповіді; `SESSION_EXPIRED` — потрібно увійти знову; решта — `code` з тіла `Error`. */
 export class ApiRequestError extends Error {
   constructor(
     public readonly code: string,
@@ -50,7 +50,7 @@ export interface ApiClient {
   hasSession(): Promise<boolean>;
   /** Стирає ключі з телефона. */
   clear(): Promise<void>;
-  /** Відкликає вхід на сервері (не довше `LOGOUT_TIMEOUT_MS`) і стирає ключі з телефона — навіть без зв'язку. */
+  /** Відкликає вхід на сервері (не довше `LOGOUT_TIMEOUT_MS`) і стирає ключі з телефона — навіть без звʼязку. */
   logout(): Promise<void>;
   onSessionExpired(listener: () => void): () => void;
   /** Роль із чинного короткого ключа (лише щоб обрати екрани; права перевіряє сервер). */
@@ -212,7 +212,7 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
       try {
         await send('POST', '/v1/auth/logout', { refresh_token: refreshToken }, undefined, Math.min(timeoutMs, LOGOUT_TIMEOUT_MS));
       } catch {
-        // Немає зв'язку чи збій сервера: ключ на телефоні вже стерто, а на сервері він сам сплине.
+        // Немає звʼязку чи збій сервера: ключ на телефоні вже стерто, а на сервері він сам сплине.
       }
     },
 
