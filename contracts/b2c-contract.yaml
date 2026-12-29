@@ -828,9 +828,52 @@ components:
           type: string
           description: Шлях, за яким отримати QR (крок 5).
 
+    FiscalReceiptState:
+      type: object
+      x-agreement-status: pending
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at]
+      properties:
+        status:
+          type: string
+          description: '`pending` — чек ще формується; `issued` — чек видано, він є в податковій.'
+          enum: [pending, issued]
+        fiscal_number:
+          type: [string, 'null']
+          description: Фіскальний номер; лише для `issued`.
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+          description: Посилання, за яким покупець відкриває чек; лише для `issued`.
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+    BuyerFiscalReceipt:
+      type: object
+      x-agreement-status: pending
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at, refund]
+      description: Фіскальний чек продажу (ДО УЗГОДЖЕННЯ).
+      properties:
+        status:
+          type: string
+          enum: [pending, issued]
+        fiscal_number:
+          type: [string, 'null']
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+        refund:
+          description: Чек повернення; `null`, якщо повернення не було.
+          oneOf:
+            - $ref: '#/components/schemas/FiscalReceiptState'
+            - type: 'null'
     OrderQr:
       type: object
-      required: [order_id, confirmation_code, status, qr_image, pickup_from, pickup_to, venue]
+      required: [order_id, confirmation_code, status, fiscal_receipt, qr_image, pickup_from, pickup_to, venue]
       properties:
         order_id:
           type: string
@@ -843,7 +886,14 @@ components:
           description: |
             - `awaiting_pickup` — клієнт ще не забрав замовлення.
             - `picked_up` — касир підтвердив видачу.
-          enum: [awaiting_pickup, picked_up]
+            - `refunded` — заклад оформив повернення; замовлення недійсне (ДО УЗГОДЖЕННЯ).
+          enum: [awaiting_pickup, picked_up, refunded]
+        fiscal_receipt:
+          x-agreement-status: pending
+          description: Фіскальний чек (ДО УЗГОДЖЕННЯ); `null`, якщо заклад не видає чеки.
+          oneOf:
+            - $ref: '#/components/schemas/BuyerFiscalReceipt'
+            - type: 'null'
         qr_image:
           type: object
           required: [mime_type, data_base64]

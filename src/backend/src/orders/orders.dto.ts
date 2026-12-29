@@ -1,4 +1,4 @@
-import type { OrderReceiptView } from '../common/sale-receipts.port';
+import type { OrderReceiptView, SaleReceiptView } from '../common/sale-receipts.port';
 import { IsInt, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { IsDateTimeWithZone, PRICE_MAX, QUANTITY_MAX } from '../lots/lots.dto';
@@ -43,10 +43,32 @@ export interface OrderConfirmation {
   qr_path: string;
 }
 
+/** A receipt as the buyer sees it (b2c-contract `FiscalReceipt`): no error codes, a failed one is still being made. */
+export interface BuyerReceiptState {
+  status: 'pending' | 'issued';
+  fiscal_number: string | null;
+  receipt_url: string | null;
+  issued_at: string | null;
+}
+
+export interface BuyerReceipt extends BuyerReceiptState {
+  refund: BuyerReceiptState | null;
+}
+
+function toBuyerState(view: SaleReceiptView): BuyerReceiptState {
+  return { status: view.status === 'issued' ? 'issued' : 'pending', fiscal_number: view.fiscal_number, receipt_url: view.receipt_url, issued_at: view.issued_at };
+}
+
+export function toBuyerReceipt(view: OrderReceiptView | null | undefined): BuyerReceipt | null {
+  return view ? { ...toBuyerState(view), refund: view.refund ? toBuyerState(view.refund) : null } : null;
+}
+
 export interface OrderQr {
   order_id: string;
   confirmation_code: string;
-  status: 'awaiting_pickup' | 'picked_up';
+  status: 'awaiting_pickup' | 'picked_up' | 'refunded';
+  /** Null when the venue issues no receipts (or the fiscal module is off). */
+  fiscal_receipt: BuyerReceipt | null;
   qr_image: { mime_type: 'image/png'; data_base64: string };
   pickup_from: string;
   pickup_to: string;

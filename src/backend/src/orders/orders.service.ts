@@ -11,7 +11,7 @@ import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { toLotResponse } from '../lots/lots.dto';
 import { LotsService } from '../lots/lots.service';
 import { deriveOrderSecrets, hashQrToken, randomConfirmationCode } from './order-secrets';
-import { OrderConfirmation, OrderConfirmationRequest, OrderQr, toVenueOrder, VenueOrder, VenueOrderList } from './orders.dto';
+import { OrderConfirmation, OrderConfirmationRequest, OrderQr, toBuyerReceipt, toVenueOrder, VenueOrder, VenueOrderList } from './orders.dto';
 import { OrderRecord, ordersRepository } from './orders.repository';
 import { renderQrPng } from './qr-image';
 
@@ -130,10 +130,12 @@ export class OrdersService {
     if (!order) throw ApiError.orderNotFound(orderId);
     const lot = toLotResponse(await this.lots.getPublished(order.lotId));
     const { token } = deriveOrderSecrets(this.qrSecret, order.orderId);
+    const receipts = this.reader ? await this.reader.findForOrders(order.venueId, [order.orderId]) : null;
     return {
       order_id: order.orderId,
       confirmation_code: order.confirmationCode,
-      status: order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+      status: order.status === 'refunded' ? 'refunded' : order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+      fiscal_receipt: toBuyerReceipt(receipts?.get(order.orderId)),
       qr_image: { mime_type: 'image/png', data_base64: await renderQrPng(token) },
       pickup_from: lot.pickup_from,
       pickup_to: lot.pickup_to,
