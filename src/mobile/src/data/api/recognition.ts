@@ -1,5 +1,5 @@
 /** Розпізнавання фото вітрини (Snap & Sell) поверх клієнта API — той самий інтерфейс, що й у заглушки. */
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 import type { PickedImage, RecognitionItem, RecognitionJob, RecognitionService } from '../recognition';
 import { ApiRequestError, type ApiClient } from './client';
 
@@ -20,7 +20,11 @@ export type ReadFile = (uri: string) => Promise<Uint8Array>;
 
 const readWithFetch: ReadFile = async (uri) => new Uint8Array(await (await fetch(uri)).arrayBuffer());
 
-export function createApiRecognitionService(client: ApiClient, { readFile = readWithFetch }: { readFile?: ReadFile } = {}): RecognitionService {
+/** `web` — браузер (`expo start --web`): там `FormData` приймає лише справжній `Blob`, а не частину з `bytes()`. */
+export function createApiRecognitionService(
+  client: ApiClient,
+  { readFile = readWithFetch, web = Platform.OS === 'web' }: { readFile?: ReadFile; web?: boolean } = {},
+): RecognitionService {
   /** Фото, з якого запущено завдання, — лише в пам'яті (сервер віддає їх лише для показу на екранах). */
   const photos = new Map<string, string | number>();
 
@@ -31,9 +35,14 @@ export function createApiRecognitionService(client: ApiClient, { readFile = read
       const type = image.mimeType ?? 'image/jpeg';
       const form = new FormData();
       // `fetch` з Expo (SDK 58) не приймає частину `{ uri }`: файл — це частина з `name`, `type` і `bytes()`.
-      const part = { name: type === 'image/png' ? 'photo.png' : 'photo.jpg', type, bytes: () => readFile(uri) };
-      form.append('image', part as unknown as Blob);
+      const name = type === 'image/png' ? 'photo.png' : 'photo.jpg';
       try {
+        if (web) {
+          form.append('image', new Blob([(await readFile(uri)) as BlobPart], { type }), name);
+        } else {
+          const part = { name, type, bytes: () => readFile(uri) };
+          form.append('image', part as unknown as Blob);
+        }
         const { job_id } = await client.request<{ job_id: string }>('POST', '/v1/venue/recognition-jobs', form);
         photos.set(job_id, image.uri);
         return { job_id };

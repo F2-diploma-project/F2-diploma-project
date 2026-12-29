@@ -29,13 +29,13 @@ const P = {
 };
 
 export const FIXTURE_LOTS: StaffLot[] = [
-  { id: 'lot-croissant', name: 'Круасан з мигдалем', base_price_minor: 4500, regular_price_minor: 9500, quantity: 3, unit: 'pcs', pickup_to: at(21), status: 'active', is_bundle: false, allergens: ['gluten', 'nuts', 'milk'], version: 1, photo: P.croissant },
-  { id: 'lot-set-coffee', name: 'Сет «Круасан + кава»', base_price_minor: 7900, regular_price_minor: 14000, quantity: 2, unit: 'sets', pickup_to: at(21), status: 'active', is_bundle: true, allergens: ['gluten', 'milk'], version: 1, photo: P.set },
-  { id: 'lot-quiche', name: 'Кіш зі шпинатом', base_price_minor: 6000, regular_price_minor: 12000, quantity: 1, unit: 'pcs', pickup_to: at(21), status: 'active', is_bundle: false, allergens: ['gluten', 'eggs', 'milk'], version: 1, photo: P.quiche },
-  { id: 'lot-bread', name: 'Багет житній', base_price_minor: 2500, regular_price_minor: 4800, quantity: 4, unit: 'pcs', pickup_to: at(21), status: 'active', is_bundle: false, allergens: ['gluten'], version: 1, photo: P.bread },
-  { id: 'lot-syrnyk', name: 'Сирник із родзинками', base_price_minor: 4000, regular_price_minor: 8000, quantity: 2, unit: 'pcs', pickup_to: at(21), status: 'draft', is_bundle: false, allergens: ['milk', 'eggs'], version: 1, photo: P.syrtea, note: '2 шт · перевірте ціну' },
-  { id: 'lot-set-tea', name: 'Сет «Сирник + чай»', base_price_minor: 6500, regular_price_minor: 11500, quantity: 2, unit: 'sets', pickup_to: at(21), status: 'draft', is_bundle: true, allergens: ['milk', 'eggs'], version: 1, photo: P.syrnyk, note: 'Запропонований набір' },
-  { id: 'lot-coffee-sold', name: 'Кава фільтр', base_price_minor: 3000, regular_price_minor: 5500, quantity: 0, unit: 'portions', pickup_to: at(21), status: 'sold_out', is_bundle: false, allergens: [], version: 1, photo: P.coffee },
+  { id: 'lot-croissant', name: 'Круасан з мигдалем', base_price_minor: 4500, regular_price_minor: 9500, quantity: 3, unit: 'pcs', pickup_from: at(18), pickup_to: at(21), status: 'active', is_bundle: false, allergens: ['gluten', 'nuts', 'milk'], below_cost: false, version: 1, photo: P.croissant },
+  { id: 'lot-set-coffee', name: 'Сет «Круасан + кава»', base_price_minor: 7900, regular_price_minor: 14000, quantity: 2, unit: 'sets', pickup_from: at(18), pickup_to: at(21), status: 'active', is_bundle: true, bundle_items: [{ name: 'Круасан з мигдалем', quantity: 1 }, { name: 'Кава фільтр', quantity: 1 }], allergens: ['gluten', 'milk'], below_cost: false, version: 1, photo: P.set },
+  { id: 'lot-quiche', name: 'Кіш зі шпинатом', base_price_minor: 6000, regular_price_minor: 12000, quantity: 1, unit: 'pcs', pickup_from: at(18), pickup_to: at(21), status: 'active', is_bundle: false, allergens: ['gluten', 'eggs', 'milk'], below_cost: false, version: 1, photo: P.quiche },
+  { id: 'lot-bread', name: 'Багет житній', base_price_minor: 2500, regular_price_minor: 4800, quantity: 4, unit: 'pcs', pickup_from: at(18), pickup_to: at(21), status: 'active', is_bundle: false, allergens: ['gluten'], below_cost: false, version: 1, photo: P.bread },
+  { id: 'lot-syrnyk', name: 'Сирник із родзинками', base_price_minor: 4000, regular_price_minor: 8000, quantity: 2, unit: 'pcs', pickup_from: at(18), pickup_to: at(21), status: 'draft', is_bundle: false, allergens: ['milk', 'eggs'], below_cost: false, version: 1, photo: P.syrtea, note: '2 шт · перевірте ціну' },
+  { id: 'lot-set-tea', name: 'Сет «Сирник + чай»', base_price_minor: 6500, regular_price_minor: 11500, quantity: 2, unit: 'sets', pickup_from: at(18), pickup_to: at(21), status: 'draft', is_bundle: true, bundle_items: [{ name: 'Сирник із родзинками', quantity: 1 }, { name: 'Чай', quantity: 1 }], allergens: ['milk', 'eggs'], below_cost: false, version: 1, photo: P.syrnyk, note: 'Запропонований набір' },
+  { id: 'lot-coffee-sold', name: 'Кава фільтр', base_price_minor: 3000, regular_price_minor: 5500, quantity: 0, unit: 'portions', pickup_from: at(18), pickup_to: at(21), status: 'sold_out', is_bundle: false, allergens: [], below_cost: false, version: 1, photo: P.coffee },
 ];
 
 /** Що «бачить» Vision на тестовому фото вітрини. */
@@ -150,7 +150,8 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
   const createLot = (input: Partial<StaffLot> & Pick<StaffLot, 'name' | 'base_price_minor' | 'quantity' | 'pickup_to'>): StaffLot => {
     const lot: StaffLot = {
       id: `lot-new-${++seq}`, regular_price_minor: null, unit: input.bundle_items ? 'sets' : 'pcs', status: 'draft', is_bundle: Boolean(input.bundle_items),
-      allergens: [], version: 1, photo: null, ...input,
+      // `below_cost` сервер віддає завжди; без звʼязку з позицією меню порога немає — false.
+      allergens: [], version: 1, photo: null, below_cost: false, ...input,
     };
     data = [lot, ...data];
     return { ...lot };
@@ -695,11 +696,12 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async exportCsv(from, to) {
       await analyticsWait();
       const money = (minor: number) => (minor / 100).toFixed(2).replace('.', ',');
-      const lines = [['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано']];
+      // Як на сервері: 9-та колонка «Сюрприз» є завжди (у тестовому журналі сюрпризів немає).
+      const lines = [['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано', 'Сюрприз']];
       for (const r of [...journalBetween(from, to)].reverse()) {
         const time = new Date(r.purchased_at);
-        lines.push([r.purchased_date, `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`, 'Продаж', r.lot_name, String(r.quantity), money(r.unit_price_minor), money(r.total_minor), r.state === 'redeemed' ? 'так' : 'ні']);
-        if (r.state === 'not_picked_up') lines.push([r.purchased_date, '21:00', 'Списання', r.lot_name, '2', money(r.unit_price_minor), money(2 * r.unit_price_minor), '']);
+        lines.push([r.purchased_date, `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`, 'Продаж', r.lot_name, String(r.quantity), money(r.unit_price_minor), money(r.total_minor), r.state === 'redeemed' ? 'так' : 'ні', 'ні']);
+        if (r.state === 'not_picked_up') lines.push([r.purchased_date, '21:00', 'Списання', r.lot_name, '2', money(r.unit_price_minor), money(2 * r.unit_price_minor), '', 'ні']);
       }
       return `\uFEFF${lines.map((l) => l.map((c) => (/[;"\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\r\n')}\r\n`;
     },

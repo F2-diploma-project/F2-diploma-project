@@ -26,7 +26,7 @@ describe('Не вдалося розпізнати', () => {
     const onManual = jest.fn();
     const user = userEvent.setup();
     await render(<ThemeProvider><FailedScreen code="DAILY_LIMIT_REACHED" onRetry={jest.fn()} onManual={onManual} onClose={jest.fn()} /></ThemeProvider>);
-    expect(screen.getByText('Ліміт розпізнавань на сьогодні вичерпано, створіть чернетку вручну')).toBeOnTheScreen();
+    expect(screen.getByText('Ліміт розпізнавань на сьогодні вичерпано. Створіть чернетку вручну.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Сфотографувати ще раз' })).toBeNull();
     await user.press(screen.getByRole('button', { name: 'Додати лот вручну' }));
     expect(onManual).toHaveBeenCalledTimes(1);

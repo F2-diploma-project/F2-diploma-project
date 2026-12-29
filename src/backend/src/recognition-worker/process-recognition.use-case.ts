@@ -8,6 +8,7 @@ import { classifyItem } from '../recognition/domain/confidence.policy';
 import { lotPrice } from '../lots/domain/lot-price';
 import { pickupWindow } from '../recognition/domain/draft-defaults';
 import { matchMenuItem, normalizeName } from '../recognition/domain/menu-matcher';
+import { mergeSameMenuItems } from '../recognition/domain/same-dish-merger';
 import { VisionItem, VisionResponseValidator } from '../recognition/domain/vision-response.validator';
 import type { DraftLotWriter } from '../recognition/draft-lot-writer.port';
 import type { ImageStoragePort } from '../storage/image-storage.port';
@@ -77,7 +78,7 @@ export class ProcessRecognitionUseCase {
       if (!locked || FINAL_STATUSES.includes(locked.status)) return null;
 
       const rows: NewItem[] = [];
-      for (const [index, dish] of checked.items.entries()) {
+      for (const [index, dish] of mergeSameMenuItems(checked.items, menu).entries()) {
         rows.push(await this.buildItem(client, job, index + 1, dish, menu, window, pricing));
       }
       await recognitionRepository.insertItems(client, rows);
