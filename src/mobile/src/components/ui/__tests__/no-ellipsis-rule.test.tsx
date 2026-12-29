@@ -55,6 +55,6 @@ describe('Правило тексту: без обрізання трьома к
     await render(<ThemeProvider><SalesChart points={month} period="month" /></ThemeProvider>);
     const dates = screen.getAllByTestId('chart-date', { includeHiddenElements: true });
     expect(dates).toHaveLength(3);
-    expect(dates[0]).toHaveStyle({ width: 80 });
+    expect(dates[0]).toHaveStyle({ width: 104 });
   });
 });

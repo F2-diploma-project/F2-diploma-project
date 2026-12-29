@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, EmptyState, SegmentTabs, TopBar } from '../../components/ui';
 import { parseCsv, type AnalyticsService } from '../../data/analytics';
 import { plural } from '../../data/format';
 import { size, useTheme } from '../../theme';
-import { dateRange, LEDGER_PERIODS, ledgerRange, type LedgerPeriod } from './ledger';
+import { dateRange, EXPORT_PERIODS, ledgerRange, shortDayMonth, type LedgerPeriod } from './ledger';
 import { shareCsv } from './shareCsv';
 
 /** Ширини колонок таблиці — у порядку колонок файла: Дата, Час, Тип, Позиція, Кількість, Ціна, Сума, Видано. */
 const WIDTHS = [76, 40, 72, 112, 64, 60, 64, 52];
 const RIGHT = new Set([4, 5, 6]);
+/** Ширина затінення біля правого краю таблиці: видно, що далі є ще колонки (П11). */
+const FADE = 24;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; csv: string; rows: string[][]; from: string; to: string };
 
@@ -24,13 +28,11 @@ const systemNow = () => new Date();
 export function ExportScreen({
   service,
   onBack,
-  onClose,
   now = systemNow,
   share = shareCsv,
 }: {
   service: AnalyticsService;
   onBack: () => void;
-  onClose: () => void;
   now?: () => Date;
   share?: (filename: string, csv: string) => Promise<void>;
 }) {
@@ -41,6 +43,7 @@ export function ExportScreen({
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
+  const [tableEnd, setTableEnd] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -120,18 +123,36 @@ export function ExportScreen({
             </View>
           </View>
           <View style={{ borderWidth: 1, borderColor: c.outlineVariant, borderRadius: t.radius.md, overflow: 'hidden' }}>
-            <ScrollView horizontal accessibilityLabel="Таблиця файла, гортається вбік">
+            <ScrollView
+              horizontal
+              accessibilityLabel="Таблиця файла, гортається вбік"
+              scrollEventThrottle={64}
+              onScroll={({ nativeEvent: e }) => setTableEnd(e.contentOffset.x + e.layoutMeasurement.width >= e.contentSize.width - 1)}
+            >
               <View style={{ paddingHorizontal: t.space.md }}>
                 <View testID="table-head" style={[styles.row, { gap: t.space.sm, paddingVertical: t.space.sm }]}>
                   {head.map((text, i) => cell(text, i, true))}
                 </View>
                 {rows.map((row, r) => (
                   <View key={r} testID="table-row" style={[styles.row, { gap: t.space.sm, paddingVertical: t.space.sm, borderTopWidth: 1, borderTopColor: c.outlineVariant }]}>
-                    {row.map((text, i) => cell(text, i, false))}
+                    {row.map((text, i) => cell(i === 0 && ISO_DATE.test(text) ? shortDayMonth(text) : text, i, false))}
                   </View>
                 ))}
               </View>
             </ScrollView>
+            {tableEnd ? null : (
+              <View testID="table-fade" pointerEvents="none" style={[styles.fade, { width: FADE }]}>
+                <Svg width={FADE} height="100%">
+                  <Defs>
+                    <LinearGradient id="table-fade" x1="0" y1="0" x2="1" y2="0">
+                      <Stop offset="0" stopColor={c.card} stopOpacity={0} />
+                      <Stop offset="1" stopColor={c.card} stopOpacity={1} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width={FADE} height="100%" fill="url(#table-fade)" />
+                </Svg>
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -140,9 +161,9 @@ export function ExportScreen({
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.flex, { backgroundColor: c.screen }]}>
-      <TopBar title="Експорт для бухгалтера" onBack={onBack} onClose={onClose} />
+      <TopBar title="Експорт для бухгалтера" onBack={onBack} />
       <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
-        <SegmentTabs items={LEDGER_PERIODS} value={period} onChange={(next) => next !== period && change(() => setPeriod(next))} />
+        <SegmentTabs items={EXPORT_PERIODS} value={period} onChange={(next) => next !== period && change(() => setPeriod(next))} />
       </View>
       {body}
       {ready && dataRows > 0 ? (
@@ -158,5 +179,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
+  fade: { position: 'absolute', top: 0, right: 0, bottom: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
 });
