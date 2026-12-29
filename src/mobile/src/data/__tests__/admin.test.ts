@@ -35,9 +35,9 @@ describe('меню (заглушка)', () => {
     const backend = createMockBackend({ delayMs: 0 });
     const manual = (await backend.menu.list()).find((i) => i.source === 'manual');
     if (!manual) throw new Error('немає позиції, доданої вручну');
-    const saved = await backend.menu.update(manual.id, { version: manual.version, name: 'Лимонад м’ятний', base_price_minor: 7000 });
-    expect(saved).toEqual(expect.objectContaining({ name: 'Лимонад м’ятний', base_price_minor: 7000 }));
-    expect((await backend.menu.get(manual.id)).name).toBe('Лимонад м’ятний');
+    const saved = await backend.menu.update(manual.id, { version: manual.version, name: 'Лимонад мʼятний', base_price_minor: 7000 });
+    expect(saved).toEqual(expect.objectContaining({ name: 'Лимонад мʼятний', base_price_minor: 7000 }));
+    expect((await backend.menu.get(manual.id)).name).toBe('Лимонад мʼятний');
   });
 
   it('зміна зі старою версією — VERSION_CONFLICT, як на сервері', async () => {
@@ -119,7 +119,7 @@ describe('аналітика (заглушка)', () => {
     expect(compareTrend(points, 2)).toEqual({ revenuePercent: 0, itemsDelta: 2 });
     expect(compareTrend([{ date: '2026-12-01', revenue_minor: 0, items_count: 0 }, { date: '2026-12-02', revenue_minor: 50_00, items_count: 1 }], 1)).toEqual({ revenuePercent: null, itemsDelta: 1 });
     expect(bestDay(points.slice(2))).toEqual(points[2]);
-    expect(weekdayName('2026-12-04')).toBe('п’ятниця');
+    expect(weekdayName('2026-12-04')).toBe('пʼятниця');
   });
 });
 

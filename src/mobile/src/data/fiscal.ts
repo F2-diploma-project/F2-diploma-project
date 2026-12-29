@@ -23,7 +23,7 @@ export interface FiscalConnectInput {
 /**
  * `CREDENTIALS_REJECTED` — Checkbox не прийняв ключ чи PIN-код; `UNAVAILABLE` — Checkbox недоступний (503);
  * `MODULE_OFF` — модуль чеків вимкнено на сервері (404); `RATE_LIMITED` — забагато спроб; `VALIDATION` — сервер не прийняв
- * дані; `FORBIDDEN` — не адміністратор; `NETWORK` — немає зв'язку.
+ * дані; `FORBIDDEN` — не адміністратор; `NETWORK` — немає звʼязку.
  */
 export type FiscalErrorCode = 'CREDENTIALS_REJECTED' | 'UNAVAILABLE' | 'MODULE_OFF' | 'RATE_LIMITED' | 'VALIDATION' | 'FORBIDDEN' | 'NETWORK';
 

@@ -34,7 +34,7 @@ export function Avatar({ staff, size = 48 }: { staff: Staff; size?: number }) {
 }
 
 /**
- * Картка касира (Figma «14 Персонал»): ініціали, ім'я, стан (логін — лише на екрані касира, рішення Марії) і праворуч перемикач.
+ * Картка касира (Figma «14 Персонал»): ініціали, імʼя, стан (логін — лише на екрані касира, рішення Марії), шеврон (картка відкривається) і праворуч перемикач.
  * Плашка з ініціалами — по центру висоти тексту.
  */
 export function StaffCard({ staff, onPress, trailing }: { staff: Staff; onPress?: () => void; trailing?: ReactNode }) {
@@ -52,6 +52,7 @@ export function StaffCard({ staff, onPress, trailing }: { staff: Staff; onPress?
             <StatusPill status={status} />
           </View>
         </View>
+        {onPress ? <Icon name="chevron_right" color={c.onSurfaceVariant} /> : null}
       </Pressable>
       {trailing}
     </View>
