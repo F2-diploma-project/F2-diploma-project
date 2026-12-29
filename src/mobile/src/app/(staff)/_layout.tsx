@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { BottomNavFabAbove, useBottomNavInset } from '../../components/ui/BottomNav';
 import { useAuth } from '../../data/auth';
 import type { PosConnection } from '../../data/pos';
-import { ordersService, posService } from '../../data/services';
+import { offlineQueue, ordersService, posService } from '../../data/services';
 import { loadNotificationPrefs } from '../../data/settings';
 import { NewOrderToast } from '../../features/orders/NewOrderToast';
 import { OrdersProvider, useOrders } from '../../features/orders/OrdersProvider';
@@ -70,7 +70,7 @@ export default function StaffLayout() {
   if (session.role === 'operator') return <Redirect href="/venues" />;
   if (session.role === 'owner') return <Redirect href="/network" />;
   return (
-    <OrdersProvider key={`${session.login}:${session.owner?.venueId ?? ''}`} service={ordersService}>
+    <OrdersProvider key={`${session.login}:${session.owner?.venueId ?? ''}`} service={ordersService} queue={offlineQueue}>
       <Stack screenOptions={{ headerShown: false }} />
       <BottomNavFabAbove value={session.role === 'admin'}>
         <NewOrderToastHost />

@@ -17,7 +17,11 @@ export function IssuedScreen({ redemption, onNext }: { redemption: Redemption; o
         <EmptyState
           icon="check_circle"
           title="Видано"
-          text={`Замовлення ${redemption.confirmation_code} видано о ${formatTime(redemption.redeemed_at)}${late}. Запис додано в журнал.`}
+          text={
+            redemption.queued === true
+              ? 'Видачу збережено на телефоні. Її буде відправлено, щойно зʼявиться звʼязок.'
+              : `Замовлення ${redemption.confirmation_code} видано о ${formatTime(redemption.redeemed_at)}${late}. Запис додано в журнал.`
+          }
           actions={<AppButton icon="qr_code_scanner" label="Сканувати наступне" onPress={onNext} />}
         />
       </View>

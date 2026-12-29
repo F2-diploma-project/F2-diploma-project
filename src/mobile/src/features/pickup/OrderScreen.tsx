@@ -83,8 +83,8 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     inFlight.current = true;
     setBusy(true);
     try {
-      const orderId = load.state === 'ready' ? load.order.order_id : undefined;
-      onIssued(await service.redeem(pickupRef, { allowLate, clientActionId: actionKey.current ?? undefined, orderId }));
+      const order = load.state === 'ready' ? load.order : undefined;
+      onIssued(await service.redeem(pickupRef, { allowLate, clientActionId: actionKey.current ?? undefined, orderId: order?.order_id, order }));
     } catch (e: unknown) {
       // Стан змінився між переглядом і видачею (видали з іншої каси, минув термін) — показуємо актуальний.
       if (e instanceof PickupError && (e.code === 'TOKEN_ALREADY_USED' || e.code === 'TOKEN_EXPIRED' || e.code === 'ORDER_REFUNDED')) reload();

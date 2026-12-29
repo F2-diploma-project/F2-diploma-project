@@ -33,6 +33,8 @@ export interface Redemption {
   quantity: number;
   redeemed_at: string;
   late: boolean;
+  /** Збережено в черзі на телефоні без звʼязку, ще не на сервері (PRD 8, FR-8.11). */
+  queued?: boolean;
 }
 
 /** Замовлення визначається QR-токеном або кодом підтвердження (рівно одне). */
@@ -56,6 +58,8 @@ export interface RedeemOptions {
   clientActionId?: string;
   /** Замовлення, яке касир бачив: код чи токен іншого замовлення сервер не видасть (FR-8.18). */
   orderId?: string;
+  /** Що касир бачив на екрані: потрібне, щоб без звʼязку поставити видачу в чергу (PRD 8). */
+  order?: Pick<OrderPreview, 'lot_name' | 'quantity' | 'confirmation_code'>;
 }
 
 export interface PickupService {

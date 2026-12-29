@@ -36,10 +36,13 @@ import type { LotsService } from './types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createOfflineLookup, withOfflineLookup } from './offline/check';
 import { connection } from './offline/connection';
+import { createOfflineQueue, withOfflineRedeem } from './offline/queue';
 import { createSnapshotStore, withOffline } from './offline/snapshot';
 
 /** Копія даних для роботи без інтернету (PRD 8); стирається під час виходу. */
 export const offlineSnapshots = createSnapshotStore(AsyncStorage);
+/** Черга видач без звʼязку (PRD 8): у захищеному сховищі, бо містить введений код. */
+export const offlineQueue = createOfflineQueue(secureStorage, () => offlineSnapshots.scope());
 
 export type DataSource = { kind: 'mock' } | { kind: 'api'; baseUrl: string };
 
@@ -91,7 +94,7 @@ function build(): Services {
       },
     },
     lots: withOffline(createApiLotsService(client), { list: (status) => `lots.list.${status}`, counts: () => 'lots.counts' }, offline),
-    pickup: withOfflineLookup(createApiPickupService(client), createOfflineLookup({ snapshots: offlineSnapshots, storage: AsyncStorage }), connection),
+    pickup: withOfflineRedeem(withOfflineLookup(createApiPickupService(client), createOfflineLookup({ snapshots: offlineSnapshots, storage: AsyncStorage }), connection), offlineQueue, connection),
     orders: withOffline(createApiOrdersService(client), { list: () => 'orders.list' }, { ...offline, strip: ['fiscal_receipt'] }),
     staff: createApiStaffService(client),
     menu: withOffline(createApiMenuService(client), { categories: () => 'menu.categories', list: (categoryId) => `menu.list.${categoryId ?? 'all'}` }, offline),

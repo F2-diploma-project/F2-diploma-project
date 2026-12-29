@@ -133,3 +133,25 @@ describe('опитування нових замовлень', () => {
     expect(result.current.fresh).toBeNull();
   });
 });
+
+describe('видане без звʼязку зникає з «Очікують видачі» (PRD 8, FR-8.11)', () => {
+  it('замовлення з черги на телефоні не показується як очікуване, хоч копія ще стара', async () => {
+    const { createOfflineQueue } = jest.requireActual<typeof import('../../../data/offline/queue')>('../../../data/offline/queue');
+    const { createMemoryStorage } = jest.requireActual<typeof import('../../../data/api/storage')>('../../../data/api/storage');
+    const queue = createOfflineQueue(createMemoryStorage(), () => ({ login: 'cashier.olena', venueId: 'venue-1' }));
+    const fake = fakeService([order('a'), order('b')]);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <OrdersProvider service={fake.service} queue={queue}>
+        {children}
+      </OrdersProvider>
+    );
+    const hook = await renderHook(() => useOrders(), { wrapper });
+    await act(async () => undefined);
+    expect(hook.result.current.pending.map((o) => o.order_id)).toEqual(['a', 'b']);
+    await act(async () => {
+      await queue.add({ id: 'act-1', order_id: 'a', ref: { confirmation_code: 'K7Q-4M2' }, handed_over_at: '2026-12-15T15:30:00.000Z', allow_late: false, lot_name: 'Лот a', quantity: 1 });
+    });
+    expect(hook.result.current.pending.map((o) => o.order_id)).toEqual(['b']);
+    expect(hook.result.current.pendingCount).toBe(1);
+  });
+});
