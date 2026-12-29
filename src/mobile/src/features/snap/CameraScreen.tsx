@@ -6,7 +6,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton } from '../../components/ui';
+import { AppButton, Banner } from '../../components/ui';
 import { checkImage, IMAGE_PROBLEM_TEXT, type PickedImage } from '../../data/recognition';
 import { size, useTheme } from '../../theme';
 
@@ -108,9 +108,8 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
           </View>
         ) : null}
         {problem ? (
-          <View accessibilityRole="alert" style={[styles.problem, { backgroundColor: c.errorContainer, borderRadius: t.radius.lg, gap: t.space.sm, padding: t.space.md }]}>
-            <Icon name="error" color={c.onErrorContainer} size={t.size.iconSm} />
-            <Text style={[t.type.bodyMedium, styles.flexText, { color: c.onErrorContainer }]}>{problem}</Text>
+          <View style={styles.problem}>
+            <Banner kind="error" icon="error" text={problem} />
           </View>
         ) : null}
       </View>
@@ -140,7 +139,7 @@ const styles = StyleSheet.create({
   viewfinder: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: size.tagPadRight },
   center: { textAlign: 'center' },
-  problem: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  problem: { alignSelf: 'stretch' },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 60, height: 60, borderRadius: 30 },

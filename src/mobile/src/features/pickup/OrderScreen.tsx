@@ -81,7 +81,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     body = (
       <View style={styles.center}>
         <ActivityIndicator color={c.primary} size="large" />
-        <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Шукаємо замовлення…</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Шукаємо замовлення…</Text>
       </View>
     );
   } else if (load.state === 'not_found') {
@@ -168,14 +168,14 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
             </View>
             {/* Сюрприз: мітка «Сюрприз» і категорія, без переліку позицій (PRD 4.13.2; поруч із міткою слово не повторюємо). */}
             <View style={[styles.flex, { gap: t.space.xs }]}>
-              <Text style={[t.type.bodyLarge, { color: c.onSurface }]}>{order.is_surprise ? nameBesideSurpriseTag(order.lot_name) : order.lot_name}</Text>
+              <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{order.is_surprise ? nameBesideSurpriseTag(order.lot_name) : order.lot_name}</Text>
               {order.is_surprise ? (
                 <View style={styles.tagRow}>
                   <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" />
                 </View>
               ) : null}
             </View>
-            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
+            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
             <Text style={[t.type.bodyMedium, { color: c.onSurface }]}>{formatPrice(order.total_minor)}</Text>
           </View>
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />

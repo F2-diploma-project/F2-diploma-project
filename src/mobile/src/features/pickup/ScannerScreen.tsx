@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { AppButton, EmptyState } from '../../components/ui';
+import { AppButton, Banner, EmptyState, ScreenHeader } from '../../components/ui';
 import type { PickupRef } from '../../data/pickup';
 import { useTheme } from '../../theme';
 
@@ -61,7 +61,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
   if (!permission?.granted) {
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
-        <Text accessibilityRole="header" style={[t.type.headlineMedium, { color: c.onSurface, paddingHorizontal: t.space.lg, paddingTop: t.space.lg }]}>Видача</Text>
+        <ScreenHeader title="Видача" />
         <View style={[styles.center, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}>
           <EmptyState
             icon="no_photography"
@@ -117,9 +117,8 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
         </View>
         <Text style={[t.type.bodyLarge, styles.text, { color: c.cameraOnBg }]}>Наведіть камеру на QR-код замовлення в телефоні покупця</Text>
         {hint ? (
-          <View accessibilityRole="alert" style={[styles.hint, { backgroundColor: c.errorContainer, borderRadius: t.radius.lg, gap: t.space.sm, padding: t.space.md }]}>
-            <Icon name="error" color={c.onErrorContainer} size={t.size.iconSm} />
-            <Text style={[t.type.bodyMedium, styles.flex, { color: c.onErrorContainer }]}>{hint}</Text>
+          <View style={styles.hint}>
+            <Banner kind="error" icon="error" text={hint} />
           </View>
         ) : null}
         {pending ? (
@@ -159,5 +158,5 @@ const styles = StyleSheet.create({
   bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
   br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
   text: { textAlign: 'center' },
-  hint: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  hint: { alignSelf: 'stretch' },
 });

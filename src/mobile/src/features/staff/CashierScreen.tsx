@@ -66,7 +66,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
               <Avatar staff={staff} size={t.size.thumb} />
               <View style={[styles.flex, styles.start, { gap: 2 }]}>
                 <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{staff.display_name}</Text>
-                {isAnonymized(staff) ? null : <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{staff.login}</Text>}
+                {isAnonymized(staff) ? null : <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{staff.login}</Text>}
                 <View style={{ marginTop: t.space.xs }}>
                   <StatusPill status={statusOf(staff)} />
                 </View>

@@ -35,7 +35,7 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
         {order.expired ? (
           <Tag testID="order-expired" icon="error" label={sub} tone="error" />
         ) : (
-          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{sub}</Text>
+          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{sub}</Text>
         )}
       </View>
       <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{price}</Text>

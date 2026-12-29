@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { AppButton, Banner, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
+import { AppButton, Banner, EmptyRow, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
 import { filterByName } from '../../data/search';
 import { MenuError, menuLoadError, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
@@ -54,7 +54,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
     body = (
       <View style={styles.center}>
         <ActivityIndicator color={c.primary} size="large" />
-        <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Завантажуємо меню…</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Завантажуємо меню…</Text>
       </View>
     );
   } else if (load.state === 'error') {
@@ -119,7 +119,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
                 />
               </View>
             ) : (
-              <Text style={[t.type.bodyMedium, styles.empty, { color: c.onSurfaceVariant, padding: t.space.xl }]}>У цій категорії ще немає позицій.</Text>
+              <EmptyRow text="У цій категорії ще немає позицій." />
             )
           }
           ListFooterComponent={<View style={{ marginTop: t.space.sm }}>{addButton}</View>}
@@ -147,6 +147,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
   // flexShrink 0: інакше список під фільтрами стискає ряд чипів і обрізає їх знизу.
   chipsBar: { flexGrow: 0, flexShrink: 0 },
-  empty: { textAlign: 'center' },
   emptyWrap: { paddingTop: space.xl },
 });
