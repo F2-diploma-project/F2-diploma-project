@@ -20,6 +20,7 @@ export default function AdminSettings() {
       onStaff={() => router.push('/settings/staff')}
       onPos={() => router.push('/pos')}
       onPricing={() => router.push('/settings/pricing')}
+      onClosingDiscount={() => router.push('/settings/closing-discount')}
       onNotifications={() => router.push('/settings/notifications')}
       onHelp={() => router.push('/settings/help')}
       onSignOut={signOut}
