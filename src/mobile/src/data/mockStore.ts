@@ -393,10 +393,12 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     purchased_at: o.pickup_from,
     status: o.status,
     redeemed_at: o.redeemed_at,
+    refunded_at: null,
     today: true,
     expired: new Date(o.pickup_to).getTime() <= Date.now(),
   });
   const ordersWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new OrdersError('NETWORK')) : resolve()), delayMs));
+  const refundedAt: Record<string, string> = {};
   const ordersService: OrdersService = {
     async list() {
       await ordersWait();
@@ -409,7 +411,20 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       await ordersWait();
       const order = orders.find((o) => o.order_id === orderId);
       if (!order) throw new OrdersError('NOT_FOUND');
-      return venueOrder(order);
+      return { ...venueOrder(order), ...(refundedAt[orderId] ? { status: 'refunded' as const, refunded_at: refundedAt[orderId] } : {}) };
+    },
+    async retryReceipt() {
+      await ordersWait();
+      // У заглушці чеків немає: повторювати нічого.
+      throw new OrdersError('NOT_RETRYABLE');
+    },
+    async refund(orderId) {
+      await ordersWait();
+      const order = orders.find((o) => o.order_id === orderId);
+      if (!order) throw new OrdersError('NOT_FOUND');
+      if (refundedAt[orderId]) throw new OrdersError('ALREADY_REFUNDED');
+      refundedAt[orderId] = new Date().toISOString();
+      return { ...venueOrder(order), status: 'refunded', refunded_at: refundedAt[orderId] };
     },
     async simulateNew() {
       const base = orders[orders.length % Object.keys(FIXTURE_ORDERS).length];
@@ -610,6 +625,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
           pickup_to: atOn(date, '21:00'),
           state,
           redeemed_at: state === 'redeemed' ? new Date(new Date(purchased).getTime() + 22 * 60_000).toISOString() : null,
+          fiscal_receipt: null,
         });
       });
     }

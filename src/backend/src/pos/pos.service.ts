@@ -11,7 +11,7 @@ import { PosTokenRejectedError } from './pos-provider.port';
 import { PosImportQueue } from './pos.queue';
 import { PosConnectionRecord, PosImportRunRecord, posRepository, PosSettingsPatch } from './pos.repository';
 import { POS_CATALOG_LINK, POS_IMPORT_QUEUE, POS_PROVIDER, TOKEN_CIPHER } from './pos.tokens';
-import { CURRENT_TOKEN_KEY_ID, TokenCipher } from './token-cipher';
+import { CURRENT_TOKEN_KEY_ID, SecretCipher } from '../common/secret-cipher';
 
 /** How many times "import now" looks for the active run when its own insert lost a race to a finishing run. */
 const ACTIVE_RUN_LOOKUPS = 3;
@@ -28,7 +28,7 @@ export class PosService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(POS_PROVIDER) private readonly provider: PosProvider,
-    @Inject(TOKEN_CIPHER) private readonly cipher: TokenCipher,
+    @Inject(TOKEN_CIPHER) private readonly cipher: SecretCipher,
     @Inject(POS_IMPORT_QUEUE) private readonly queue: PosImportQueue,
     @Inject(POS_CATALOG_LINK) private readonly catalog: PosCatalogLink,
   ) {}

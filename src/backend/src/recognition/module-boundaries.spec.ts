@@ -54,6 +54,19 @@ describe('module boundaries', () => {
     expect(offenders(['pos', 'pos-worker'], /lots\.repository$/)).toEqual([]);
   });
 
+  it('the core modules never import the fiscal module: it can be removed without touching them (FR-FIS-18, D2)', () => {
+    expect(
+      offenders(['orders', 'redemption', 'analytics', 'lots', 'catalog', 'pos', 'pos-worker', 'recognition', 'recognition-worker'], /(^|\/)fiscal(-worker)?(\/|$)/),
+    ).toEqual([]);
+  });
+
+  it('fiscal and fiscal-worker reach other modules only through common ports (D2)', () => {
+    expect(
+      offenders(['fiscal', 'fiscal-worker'], /(^|\/)(pos(-worker)?|recognition(-worker)?|orders|lots|analytics|redemption|catalog)(\/|$)/),
+    ).toEqual([]);
+    expect(offenders(['fiscal', 'fiscal-worker'], /(?<!fiscal)\.repository$/)).toEqual([]);
+  });
+
   it('the scanner sees the source tree (guards against a vacuous pass)', () => {
     expect(sourceFiles(join(SRC, 'recognition')).length).toBeGreaterThan(5);
     expect(sourceFiles(join(SRC, 'recognition-worker')).length).toBeGreaterThan(3);
@@ -61,5 +74,7 @@ describe('module boundaries', () => {
     expect(sourceFiles(join(SRC, 'catalog')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'storage')).length).toBeGreaterThan(3);
     expect(sourceFiles(join(SRC, 'pos')).length).toBeGreaterThan(0);
+    expect(sourceFiles(join(SRC, 'fiscal')).length).toBeGreaterThan(3);
+    expect(sourceFiles(join(SRC, 'fiscal-worker')).length).toBeGreaterThan(1);
   });
 });

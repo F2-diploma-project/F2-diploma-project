@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { CURRENT_TOKEN_KEY_ID, TokenCipher, TokenKeyMismatchError } from './token-cipher';
+import { CURRENT_TOKEN_KEY_ID, SecretCipher, TokenKeyMismatchError } from './secret-cipher';
 
 const TOKEN = '686d9d17e7b4a2f11f3e1f3a9c1c1ea0:9f2b7a4c';
 
-describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
-  const cipher = new TokenCipher(randomBytes(32));
+describe('SecretCipher (AES-256-GCM, AAD = venue id)', () => {
+  const cipher = new SecretCipher(randomBytes(32));
   const venueId = randomUUID();
 
   it('decrypts what it encrypted (TC-1.14)', () => {
@@ -39,7 +39,7 @@ describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
   it('does not decrypt with another key', () => {
     const encrypted = cipher.encrypt(TOKEN, venueId);
 
-    expect(() => new TokenCipher(randomBytes(32)).decrypt(encrypted, venueId, CURRENT_TOKEN_KEY_ID)).toThrow();
+    expect(() => new SecretCipher(randomBytes(32)).decrypt(encrypted, venueId, CURRENT_TOKEN_KEY_ID)).toThrow();
   });
 
   it('rejects a tampered ciphertext without leaking the plaintext', () => {
@@ -82,6 +82,24 @@ describe('TokenCipher (AES-256-GCM, AAD = venue id)', () => {
   });
 
   it('rejects a key that is not 32 bytes', () => {
-    expect(() => new TokenCipher(randomBytes(16))).toThrow();
+    expect(() => new SecretCipher(randomBytes(16))).toThrow();
+  });
+
+  it('still decrypts a POS token stored by the old pos/token-cipher (same AAD: the venue id only)', () => {
+    // Made once by the TokenCipher of commit 2760240 with a key of 32 bytes of 7.
+    const stored = {
+      ciphertext: Buffer.from('xMaL1R4uKFHVi/o98jwAdnSi7MrgocB27fGoVVCIgWW9O7ylahuSEjs=', 'base64'),
+      nonce: Buffer.from('5/rSbi1qFXubj936', 'base64'),
+      tag: Buffer.from('EPl7gkiaEaRfkWQQlpk7lw==', 'base64'),
+    };
+
+    expect(new SecretCipher(Buffer.alloc(32, 7)).decrypt(stored, '0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e', 1)).toBe(TOKEN);
+  });
+
+  it('binds a fiscal secret to its venue and field: a license key ciphertext does not decrypt as the PIN', () => {
+    const encrypted = cipher.encrypt('license-key-value', `${venueId}:license_key`);
+
+    expect(cipher.decrypt(encrypted, `${venueId}:license_key`, CURRENT_TOKEN_KEY_ID)).toBe('license-key-value');
+    expect(() => cipher.decrypt(encrypted, `${venueId}:pin`, CURRENT_TOKEN_KEY_ID)).toThrow('Secret could not be decrypted');
   });
 });

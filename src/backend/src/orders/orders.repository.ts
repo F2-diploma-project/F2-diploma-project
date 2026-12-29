@@ -2,7 +2,7 @@ import { Pool, PoolClient } from 'pg';
 
 type Db = Pool | PoolClient;
 
-export type OrderStatus = 'confirmed' | 'redeemed';
+export type OrderStatus = 'confirmed' | 'redeemed' | 'refunded';
 
 export interface OrderRecord {
   orderId: string;
@@ -62,6 +62,7 @@ export interface VenueOrderRecord {
   purchasedAt: Date;
   status: OrderStatus;
   redeemedAt: Date | null;
+  refundedAt: Date | null;
   today: boolean;
   expired: boolean;
   lotId: string;
@@ -79,6 +80,7 @@ interface VenueOrderRow {
   purchased_at: Date;
   status: OrderStatus;
   used_at: Date | null;
+  refunded_at: Date | null;
   today: boolean;
   expired: boolean;
   lot_id: string;
@@ -87,7 +89,7 @@ interface VenueOrderRow {
 
 // "Today" is the venue's own day (venues.timezone): the window overlaps it when it starts before the next local midnight.
 const VENUE_ORDER_SELECT = `SELECT o.order_id, l.name AS lot_name, o.quantity, o.unit_price_minor, o.currency,
-         l.pickup_from, l.pickup_to, o.purchased_at, o.status, q.used_at,
+         l.pickup_from, l.pickup_to, o.purchased_at, o.status, q.used_at, o.refunded_at,
          l.pickup_from < (date_trunc('day', now() AT TIME ZONE v.timezone) + interval '1 day') AT TIME ZONE v.timezone AS today,
          l.pickup_to <= now() AS expired, l.id AS lot_id, l.photo_key
   FROM orders o
@@ -107,6 +109,7 @@ function toVenueOrder(row: VenueOrderRow): VenueOrderRecord {
     purchasedAt: row.purchased_at,
     status: row.status,
     redeemedAt: row.used_at,
+    refundedAt: row.refunded_at,
     today: row.today,
     expired: row.expired,
     lotId: row.lot_id,
@@ -172,6 +175,22 @@ export const ordersRepository = {
       [venueId, limit],
     );
     return result.rows.map(toVenueOrder);
+  },
+
+  /** The order row, locked for the refund (the first lock of that transaction); null for another venue's order. */
+  async lockForRefund(client: PoolClient, venueId: string, orderId: string): Promise<{ status: OrderStatus } | null> {
+    const result = await client.query<{ status: OrderStatus }>(
+      'SELECT status FROM orders WHERE venue_id = $1 AND order_id = $2 FOR UPDATE',
+      [venueId, orderId],
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async markRefunded(client: PoolClient, orderId: string, userId: string): Promise<void> {
+    await client.query(
+      `UPDATE orders SET status = 'refunded', refunded_at = now(), refunded_by = $2, updated_at = now() WHERE order_id = $1`,
+      [orderId, userId],
+    );
   },
 
   /** One order of the venue in any status (order details); another venue's order reads as missing. */

@@ -11,7 +11,7 @@ import type { PosProvider } from './pos-provider.port';
 import { PosImportQueue } from './pos.queue';
 import { PosService } from './pos.service';
 import { POS_CATALOG_LINK, POS_IMPORT_QUEUE, POS_PROVIDER, TOKEN_CIPHER } from './pos.tokens';
-import { TokenCipher } from './token-cipher';
+import { SecretCipher } from '../common/secret-cipher';
 import { VenuePosController } from './venue-pos.controller';
 
 /** The POS integration in the API process: connection endpoints, the Poster webhook and the producer of the `pos-import` queue. */
@@ -31,8 +31,8 @@ import { VenuePosController } from './venue-pos.controller';
     {
       provide: TOKEN_CIPHER,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): TokenCipher =>
-        TokenCipher.fromBase64(config.get('POS_TOKEN_ENCRYPTION_KEY', { infer: true })),
+      useFactory: (config: ConfigService<Env, true>): SecretCipher =>
+        SecretCipher.fromBase64(config.get('POS_TOKEN_ENCRYPTION_KEY', { infer: true })),
     },
     {
       provide: POS_IMPORT_QUEUE,
