@@ -10,7 +10,10 @@ import type { ConnectionStore } from './connection';
 import type { OfflineQueue } from './queue';
 import { parseOr, scopeKey, type SnapshotStorage, type SnapshotStore } from './snapshot';
 
-/** Як на сервері: 10 невдалих кодів за хвилину (FR-8.9). */
+/**
+ * Як на сервері: 10 невдалих кодів за хвилину (FR-8.9). Без звʼязку рахуються й невдалі QR: відбиток QR має лише
+ * 20 біт, тож без ліміту підроблені QR можна було б сканувати, доки якийсь не збіжеться з чужим замовленням.
+ */
 export const OFFLINE_MISSES_LIMIT = 10;
 const MISSES_WINDOW_MS = 60_000;
 
@@ -51,7 +54,7 @@ export function createOfflineLookup(deps: { snapshots: SnapshotStore; storage: S
 
   return async (ref) => {
     const typed = 'confirmation_code' in ref;
-    if (typed && (await recentMisses()).length >= OFFLINE_MISSES_LIMIT) throw new PickupError('RATE_LIMITED');
+    if ((await recentMisses()).length >= OFFLINE_MISSES_LIMIT) throw new PickupError('RATE_LIMITED');
     const scope = deps.snapshots.scope();
     const saved = await deps.snapshots.load<VenueOrder[]>('orders.list');
     if (saved === null || scope === null || !isVenueToday(saved.savedAt, now(), scope.timezone ?? 'Europe/Kyiv')) throw new PickupError('OFFLINE_NO_DATA');
@@ -64,7 +67,7 @@ export function createOfflineLookup(deps: { snapshots: SnapshotStore; storage: S
     }
     if (matches.length > 1) throw new PickupError('OFFLINE_AMBIGUOUS');
     const [found] = matches;
-    if (found === undefined) return typed ? miss() : Promise.reject(new PickupError('TOKEN_NOT_FOUND'));
+    if (found === undefined) return miss();
     return {
       order_id: found.order_id,
       // Код із QR без звʼязку невідомий: у копії немає ні коду, ні токена.
