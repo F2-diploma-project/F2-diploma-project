@@ -177,6 +177,22 @@ export const ordersRepository = {
     return result.rows.map(toVenueOrder);
   },
 
+  /** The order row, locked for the refund (the first lock of that transaction); null for another venue's order. */
+  async lockForRefund(client: PoolClient, venueId: string, orderId: string): Promise<{ status: OrderStatus } | null> {
+    const result = await client.query<{ status: OrderStatus }>(
+      'SELECT status FROM orders WHERE venue_id = $1 AND order_id = $2 FOR UPDATE',
+      [venueId, orderId],
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async markRefunded(client: PoolClient, orderId: string, userId: string): Promise<void> {
+    await client.query(
+      `UPDATE orders SET status = 'refunded', refunded_at = now(), refunded_by = $2, updated_at = now() WHERE order_id = $1`,
+      [orderId, userId],
+    );
+  },
+
   /** One order of the venue in any status (order details); another venue's order reads as missing. */
   async findForVenue(db: Db, venueId: string, orderId: string): Promise<VenueOrderRecord | null> {
     const result = await db.query<VenueOrderRow>(`${VENUE_ORDER_SELECT} WHERE o.venue_id = $1 AND o.order_id = $2`, [venueId, orderId]);

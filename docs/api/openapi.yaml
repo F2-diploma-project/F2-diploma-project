@@ -1344,7 +1344,7 @@ paths:
                 code: TOKEN_NOT_FOUND
                 message: Token not found.
         '409':
-          description: Токен уже використано.
+          description: 'Токен уже використано (`TOKEN_ALREADY_USED`) або замовлення повернено (`ORDER_REFUNDED`): видавати його не потрібно.'
           content:
             application/json:
               schema:
@@ -1610,6 +1610,59 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/orders/{orderId}/refund:
+    post:
+      tags: [Redemptions]
+      operationId: refundVenueOrder
+      summary: Оформити повернення
+      x-required-roles: [admin]
+      description: |
+        Роль: `admin`. Будь-яке замовлення свого закладу (видане чи ні, без обмеження часу) стає `refunded`:
+        видати його вже не можна, у виручку й підсумки воно не рахується, залишок лота не змінюється. Гроші покупцю
+        повертає застосунок покупця. Якщо чек продажу видано — система видає чек повернення; якщо чек продажу не
+        потрапив у податкову — його скасовано. Повторне повернення — `409 ORDER_ALREADY_REFUNDED`.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Замовлення повернено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VenueOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Замовлення немає у цьому закладі.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: ORDER_NOT_FOUND
+                message: Order not found.
+        '409':
+          description: Замовлення вже повернено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: ORDER_ALREADY_REFUNDED
+                message: The order is already refunded.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/venue/orders/{orderId}/fiscal-receipt/retry:
     post:
       tags: [Fiscal]
@@ -3358,6 +3411,8 @@ components:
             - LOT_NOT_FOUND
             - ORDER_NOT_FOUND
             - FISCAL_RECEIPT_NOT_RETRYABLE
+            - ORDER_ALREADY_REFUNDED
+            - ORDER_REFUNDED
             - INSUFFICIENT_QUANTITY
             - LOT_NOT_AVAILABLE
             - ORDER_ID_CONFLICT
@@ -4833,7 +4888,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [awaiting_pickup, picked_up]
+          enum: [awaiting_pickup, picked_up, refunded]
         redeemed_at:
           type: [string, 'null']
           format: date-time

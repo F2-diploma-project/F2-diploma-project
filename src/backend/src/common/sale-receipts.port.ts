@@ -20,6 +20,11 @@ export interface ConfirmedSale {
 export interface SaleReceiptsWriter {
   /** In the transaction that confirms the order: records a pending sale receipt if the venue issues receipts. */
   onConfirmed(client: PoolClient, sale: ConfirmedSale): Promise<void>;
+  /**
+   * In the refund transaction, after the order row is locked and marked refunded (D5): cancels a sale receipt that
+   * never reached the tax service, puts one that may have into check mode, or records the refund receipt.
+   */
+  onRefunded(client: PoolClient, refund: { orderId: string; venueId: string }): Promise<void>;
   /** After the commit: hands the order's waiting receipts to the queue. Never throws (a missed job is swept later). */
   afterCommit(orderId: string): Promise<void>;
 }

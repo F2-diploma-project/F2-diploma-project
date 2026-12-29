@@ -42,6 +42,22 @@ export class SaleReceiptsAdapter implements SaleReceiptsWriter {
     });
   }
 
+  async onRefunded(client: PoolClient, refund: { orderId: string; venueId: string }): Promise<void> {
+    const sale = await fiscalRepository.saleOfOrderForUpdate(client, refund.orderId);
+    if (!sale) return;
+    if (sale.status === 'pending' || sale.status === 'failed') {
+      if (sale.submittedAt === null) await fiscalRepository.markCancelled(client, sale.id);
+      else await fiscalRepository.recheckSale(client, sale.id);
+      return;
+    }
+    // `sending`: the Worker records the refund receipt when it finishes; `cancelled`: nothing reached the tax service.
+    if (sale.status !== 'issued') return;
+    const connection = this.settings.enabled ? await fiscalRepository.findConnection(client, refund.venueId, 'FOR SHARE') : null;
+    if (!this.settings.enabled || connection?.enabled === false) await fiscalRepository.insertFailedRefund(client, sale.id, 'disabled');
+    else if (!connection) await fiscalRepository.insertFailedRefund(client, sale.id, 'not_connected');
+    else await fiscalRepository.insertPendingRefund(client, sale.id);
+  }
+
   async afterCommit(orderId: string): Promise<void> {
     if (!this.settings.enabled) return;
     try {

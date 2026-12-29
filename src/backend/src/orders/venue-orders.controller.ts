@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
 import { orderIdPipe } from '../common/order-id.pipe';
@@ -19,5 +19,13 @@ export class VenueOrdersController {
   @Get(':orderId')
   get(@CurrentUser() user: AuthenticatedUser, @Param('orderId', orderIdPipe) orderId: string): Promise<VenueOrder> {
     return this.orders.getForVenue(user.venueId, orderId, user.role);
+  }
+
+  /** «Оформити повернення»: the admin only (UC-7). */
+  @Post(':orderId/refund')
+  @Roles('admin')
+  @HttpCode(HttpStatus.OK)
+  refund(@CurrentUser() user: AuthenticatedUser, @Param('orderId', orderIdPipe) orderId: string): Promise<VenueOrder> {
+    return this.orders.refund(user.venueId, orderId, user.userId);
   }
 }

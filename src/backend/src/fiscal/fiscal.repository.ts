@@ -284,6 +284,37 @@ export const fiscalRepository = {
     return result.rows[0]?.status ?? null;
   },
 
+  /** The order's sale receipt, locked for the refund transaction (lock order: orders row, then receipt). */
+  async saleOfOrderForUpdate(db: Db, orderId: string): Promise<{ id: string; status: FiscalReceiptStatus; submittedAt: Date | null } | null> {
+    const result = await db.query<{ id: string; status: FiscalReceiptStatus; submitted_at: Date | null }>(
+      `SELECT id, status, submitted_at FROM fiscal_receipts WHERE order_id = $1 AND kind = 'sale' FOR UPDATE`,
+      [orderId],
+    );
+    const row = result.rows[0];
+    return row ? { id: row.id, status: row.status, submittedAt: row.submitted_at } : null;
+  },
+
+  /** A sale receipt that may be at the provider goes back to pending with fresh attempts, only to be looked up (U1). */
+  async recheckSale(db: Db, receiptId: string): Promise<void> {
+    await db.query(
+      `UPDATE fiscal_receipts SET status = 'pending', attempts = 0, error_code = NULL, claimed_at = NULL, updated_at = clock_timestamp()
+       WHERE id = $1 AND status IN ('pending', 'failed')`,
+      [receiptId],
+    );
+  },
+
+  /** A refund receipt that cannot be issued now (receipts off or no cash register): visible as failed, retryable. */
+  async insertFailedRefund(db: Db, saleReceiptId: string, code: FiscalErrorCode): Promise<void> {
+    await db.query(
+      `INSERT INTO fiscal_receipts (venue_id, order_id, kind, related_receipt_id, status, error_code, item_code, item_name,
+                                    quantity, unit_price_minor, total_minor)
+       SELECT venue_id, order_id, 'refund', id, 'failed', $2, item_code, item_name, quantity, unit_price_minor, total_minor
+       FROM fiscal_receipts WHERE id = $1 AND kind = 'sale' AND status = 'issued'
+       ON CONFLICT (order_id, kind) DO NOTHING`,
+      [saleReceiptId, code],
+    );
+  },
+
   /** A pending refund receipt for an issued sale receipt; a repeat does nothing. Returns the new receipt id. */
   async insertPendingRefund(db: Db, saleReceiptId: string): Promise<string | null> {
     const result = await db.query<{ id: string }>(

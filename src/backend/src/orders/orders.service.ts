@@ -93,6 +93,24 @@ export class OrdersService {
     return view;
   }
 
+  /**
+   * «Оформити повернення» (UC-7, PRD 6.13): any order of the venue, given out or not, with no time limit. The lot's
+   * stock does not change; the money goes back through the buyer's app. The order row is locked first, so a
+   * concurrent give-out or a second refund waits and then sees `refunded`.
+   */
+  async refund(venueId: string, orderId: string, userId: string): Promise<VenueOrder> {
+    await withTransaction(this.pool, async (client) => {
+      const order = await ordersRepository.lockForRefund(client, venueId, orderId);
+      if (!order) throw ApiError.orderNotFound(orderId);
+      if (order.status === 'refunded') throw ApiError.orderAlreadyRefunded(orderId);
+      await ordersRepository.markRefunded(client, orderId, userId);
+      await this.receipts?.onRefunded(client, { orderId, venueId });
+    });
+    this.logger.log(JSON.stringify({ event: 'order.refunded', order_id: orderId, user_id: userId }));
+    void this.receipts?.afterCommit(orderId);
+    return this.getForVenue(venueId, orderId, 'admin');
+  }
+
   /** Idempotent by order_id: a repeat with the same data returns the first result and takes nothing more. */
   async confirm(body: OrderConfirmationRequest): Promise<ConfirmResult> {
     const orderId = body.order_id.toLowerCase();
