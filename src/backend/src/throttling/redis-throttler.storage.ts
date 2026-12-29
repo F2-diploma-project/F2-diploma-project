@@ -30,6 +30,16 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     }
   }
 
+  /** Takes back one hit counted by `increment` (e.g. a reserved attempt that turned out to be a success). */
+  async decrement(key: string): Promise<void> {
+    try {
+      // Only while the window lives: a DECR on an expired key would create a counter without expiry.
+      await this.redis.eval("if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end return 0", 1, key);
+    } catch (error) {
+      this.logger.error(`Rate limit release skipped: ${describeError(error)}`);
+    }
+  }
+
   async increment(key: string, ttl: number, limit: number): Promise<ThrottlerStorageRecord> {
     try {
       const result = await this.redis.multi().incr(key).pexpire(key, ttl, 'NX').pttl(key).exec();

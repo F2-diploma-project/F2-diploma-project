@@ -126,7 +126,10 @@ export class RedemptionService {
     return redemptionRepository.countRedeemedToday(this.pool, venueId, userId);
   }
 
-  /** Exactly one of the fields; a typed code counts against the employee's attempts before any lookup. */
+  /**
+   * Exactly one of the fields. A typed code takes one of the employee's and the venue's attempts before any lookup,
+   * atomically, so parallel guesses cannot all slip past the limit; `find` gives the attempt back on a hit.
+   */
   private async ref(user: AuthenticatedUser, body: LookupRef): Promise<PickupRef> {
     const hasToken = body.token !== undefined;
     const hasCode = body.confirmation_code !== undefined;
@@ -135,13 +138,16 @@ export class RedemptionService {
     }
     if (body.token !== undefined) return { token: body.token };
 
-    const misses = await this.limiter.peek(codeMissesKey(user));
-    if (misses.totalHits >= CODE_ATTEMPTS_LIMIT) {
+    const misses = await this.limiter.increment(codeMissesKey(user), CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);
+    if (misses.isBlocked) {
+      await this.limiter.decrement(codeMissesKey(user));
       this.logger.warn(JSON.stringify({ event: 'rate_limit.exceeded', tracker: `code:u:${user.userId}` }));
       throw ApiError.rateLimited(misses.timeToExpire);
     }
-    const venueMisses = await this.limiter.peek(venueCodeMissesKey(user));
-    if (venueMisses.totalHits >= VENUE_CODE_MISSES_LIMIT) {
+    const venueMisses = await this.limiter.increment(venueCodeMissesKey(user), VENUE_CODE_MISSES_WINDOW_MS, VENUE_CODE_MISSES_LIMIT);
+    if (venueMisses.isBlocked) {
+      await this.limiter.decrement(venueCodeMissesKey(user));
+      await this.limiter.decrement(codeMissesKey(user));
       this.logger.warn(JSON.stringify({ event: 'rate_limit.venue_code_misses', venue_id: user.venueId, user_id: user.userId }));
       throw ApiError.rateLimited(venueMisses.timeToExpire);
     }
@@ -163,7 +169,7 @@ export class RedemptionService {
 
   /**
    * Another venue's token answers exactly like an unknown one; so does a code or token of another order than
-   * the one the cashier saw (`expectedOrderId`, FR-8.18), and a typed code then counts as a missed attempt.
+   * the one the cashier saw (`expectedOrderId`, FR-8.18), and a typed code then stays counted as a missed attempt.
    */
   private async find(user: AuthenticatedUser, ref: PickupRef, expectedOrderId: string | null = null): Promise<PickupOrder> {
     const found =
@@ -173,11 +179,11 @@ export class RedemptionService {
     const order = found && (expectedOrderId === null || found.orderId === expectedOrderId) ? found : null;
     if (!order) {
       this.logger.warn(JSON.stringify({ event: 'redemption.token_not_found', user_id: user.userId }));
-      if ('code' in ref) {
-        await this.limiter.increment(codeMissesKey(user), CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);
-        await this.limiter.increment(venueCodeMissesKey(user), VENUE_CODE_MISSES_WINDOW_MS, VENUE_CODE_MISSES_LIMIT);
-      }
       throw ApiError.tokenNotFound();
+    }
+    if ('code' in ref) {
+      await this.limiter.decrement(codeMissesKey(user));
+      await this.limiter.decrement(venueCodeMissesKey(user));
     }
     return order;
   }

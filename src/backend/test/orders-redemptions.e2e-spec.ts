@@ -550,6 +550,18 @@ describe('Orders (B2C) and redemptions (staff)', () => {
         .expect(404);
     });
 
+    it('keeps the 10-a-minute code limit under a burst of parallel guesses', async () => {
+      const guesses = await Promise.all(
+        Array.from({ length: 20 }, () =>
+          t.http().post('/v1/venue/redemptions/lookup').set(...bearer()).send({ confirmation_code: 'AAA-AAA' }),
+        ),
+      );
+
+      const statuses = guesses.map((r) => r.status);
+      expect(statuses.filter((s) => s === 404)).toHaveLength(10);
+      expect(statuses.filter((s) => s === 429)).toHaveLength(10);
+    });
+
     it('follows a later change of the pickup window: an earlier end makes the token expired', async () => {
       const { orderId, token } = await placeOrder();
       await movePickupTo(orderId, inHours(-0.5));
