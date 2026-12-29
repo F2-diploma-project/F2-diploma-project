@@ -52,7 +52,7 @@ describe('Заклади', () => {
     const onOpen = jest.fn();
     const user = userEvent.setup();
     await wrap(<VenuesScreen service={service()} onAdd={jest.fn()} onOpen={onOpen} />);
-    await user.press(await screen.findByRole('button', { name: 'Кав’ярня «Зерно», Активний' }));
+    await user.press(await screen.findByRole('button', { name: 'Кавʼярня «Зерно», Активний' }));
     expect(screen.getByText('2 активні лоти')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Відкрити' }));
     expect(onOpen).toHaveBeenCalledWith('venue-zerno');
@@ -94,7 +94,7 @@ describe('Новий заклад', () => {
     await waitFor(() => expect(screen.getByLabelText('Адреса')).toHaveDisplayValue('вул. Хрещатик, 22, Київ'));
     await user.press(screen.getByRole('button', { name: 'Далі' }));
 
-    await user.type(screen.getByLabelText("Ім'я"), 'Ганна Шевчук');
+    await user.type(screen.getByLabelText("Імʼя"), 'Ганна Шевчук');
     await user.type(screen.getByLabelText('Логін'), 'admin.maria');
     await user.type(screen.getByLabelText('Тимчасовий пароль'), 'kolosok-secret-1');
     await user.press(screen.getByRole('button', { name: 'Створити заклад' }));
@@ -263,7 +263,7 @@ describe('Оператор: збої й додаткові дії', () => {
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     expect(screen.getByText('Крок 1 з 2 · Заклад')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Далі' }));
-    await user.type(screen.getByLabelText("Ім'я"), 'Ганна');
+    await user.type(screen.getByLabelText("Імʼя"), 'Ганна');
     await user.type(screen.getByLabelText('Логін'), 'admin.hanna');
     await user.type(screen.getByLabelText('Тимчасовий пароль'), 'kolosok-secret-1');
     await user.press(screen.getByRole('button', { name: 'Показати пароль' }));

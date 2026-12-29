@@ -137,7 +137,7 @@ export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now 
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         {header}
         <View style={styles.center}>
-          <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося завантажити журнал. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => change(() => setAttempt((n) => n + 1))} />
+          <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити журнал. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => change(() => setAttempt((n) => n + 1))} />
         </View>
       </SafeAreaView>
     );
@@ -150,7 +150,7 @@ export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now 
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         {header}
         <View style={styles.center}>
-          <EmptyState icon="shopping_bag" title="Продажів ще немає" text="Тут з’являться покупки за вибраний період." />
+          <EmptyState icon="shopping_bag" title="Продажів ще немає" text="Тут зʼявляться покупки за вибраний період." />
         </View>
       </SafeAreaView>
     );

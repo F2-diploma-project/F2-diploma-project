@@ -31,7 +31,7 @@ function LotTag({ item }: { item: ShiftReportItem }) {
 
 /**
  * Картка позиції звіту (рішення Марії 2026-12-21): мітка праворуч угорі на рівні назви, назва переноситься, не заходячи під мітку;
- * п'ять рядків чисел із тонкими розділювачами лише між рядками.
+ * пʼять рядків чисел із тонкими розділювачами лише між рядками.
  */
 function ItemCard({ item }: { item: ShiftReportItem }) {
   const t = useTheme();
@@ -105,7 +105,7 @@ export function ShiftReportScreen({ service, onBack, now = systemNow }: { servic
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося завантажити звіт. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити звіт. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
             setLoad({ state: 'loading' });
             setAttempt((n) => n + 1);
           }} />
@@ -114,7 +114,7 @@ export function ShiftReportScreen({ service, onBack, now = systemNow }: { servic
   } else if (load.report.items.length === 0) {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="inventory_2" title="Цього дня нічого не виставляли" text="У звіті з’являться лоти, вікно видачі яких закінчується цього дня." />
+        <EmptyState icon="inventory_2" title="Цього дня нічого не виставляли" text="У звіті зʼявляться лоти, вікно видачі яких закінчується цього дня." />
       </View>
     );
   } else {

@@ -59,7 +59,7 @@ export function PendingOrdersList({ orders, loaded, onOpen, bottomInset }: Props
       ListEmptyComponent={
         loaded ? (
           <View style={styles.empty}>
-            <EmptyState icon="shopping_bag" title="Замовлень поки немає" text="Нові замовлення з’являться тут самі — оновлювати екран не треба." />
+            <EmptyState icon="shopping_bag" title="Замовлень поки немає" text="Нові замовлення зʼявляться тут самі — оновлювати екран не треба." />
           </View>
         ) : (
           <ActivityIndicator color={c.primary} accessibilityLabel="Завантажуємо замовлення" />

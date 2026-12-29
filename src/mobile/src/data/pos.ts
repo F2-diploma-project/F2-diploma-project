@@ -53,7 +53,7 @@ export type PosSettingsInput = Partial<Pick<PosConnection, 'import_time' | 'pick
 
 /**
  * `TOKEN_REJECTED` — Poster не прийняв ключ; `UNAVAILABLE` — Poster чи черга недоступні (503); `ACCOUNT_TAKEN` — акаунт
- * уже підключено до іншого закладу; `ACCOUNT_MISMATCH` — ключ належить іншому акаунту Poster, ніж введений; `FORBIDDEN` — не адміністратор; `VALIDATION` — сервер не прийняв дані; `NETWORK` — немає зв'язку.
+ * уже підключено до іншого закладу; `ACCOUNT_MISMATCH` — ключ належить іншому акаунту Poster, ніж введений; `FORBIDDEN` — не адміністратор; `VALIDATION` — сервер не прийняв дані; `NETWORK` — немає звʼязку.
  */
 export type PosErrorCode = 'TOKEN_REJECTED' | 'UNAVAILABLE' | 'ACCOUNT_TAKEN' | 'ACCOUNT_MISMATCH' | 'NETWORK' | 'FORBIDDEN' | 'VALIDATION';
 
