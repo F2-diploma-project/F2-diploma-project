@@ -246,10 +246,10 @@ describe('Історія екранів після збереження й пу�
     expect(router.canGoBack()).toBe(false);
   }, 30000);
 
-  it('«Зберегти» у «Знайдено на фото» повертає на наявні «Лоти», без зайвих екранів позаду', async () => {
+  it('«Готово» у «Знайдено на фото» повертає на наявні «Лоти», без зайвих екранів позаду', async () => {
     const user = userEvent.setup();
     await openResults(user);
-    await user.press(await screen.findByRole('button', { name: 'Зберегти' }));
+    await user.press(await screen.findByRole('button', { name: 'Готово' }));
     expect(await screen.findByRole('header', { name: 'Лоти' }, { timeout: 5000 })).toBeOnTheScreen();
     expect(router.canGoBack()).toBe(false);
   }, 30000);

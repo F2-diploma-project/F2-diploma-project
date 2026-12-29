@@ -1,5 +1,5 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatDiscount, formatPrice, imageSource, isLowStock, lotSubtitle } from '../../data/format';
+import { formatDiscount, formatPrice, imageSource, isLowStock, lotSubtitle, needsPriceCheck } from '../../data/format';
 import { nameBesideSurpriseTag } from '../../data/surprise';
 import type { StaffLot } from '../../data/types';
 import { opacity, size, useTheme } from '../../theme';
@@ -10,7 +10,7 @@ import { Tag } from './Tag';
  * Картка лота: фото, назва, залишок, ціна зі старою ціною й знижкою (компонент «Лот / рядок» у Figma).
  * `showSurpriseTag` — необовʼязкова мітка «Сюрприз» компонента (властивість «Сюрприз», типово вимкнена; PRD 4.15.4).
  */
-export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffLot; onPress?: () => void; showSurpriseTag?: boolean }) {
+export function LotCard({ lot, onPress, showSurpriseTag = false, duplicate = false }: { lot: StaffLot; onPress?: () => void; showSurpriseTag?: boolean; duplicate?: boolean }) {
   const t = useTheme();
   const c = t.colors;
   const price = formatPrice(lot.base_price_minor);
@@ -20,9 +20,16 @@ export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffL
   const old = surpriseValue ? `~${formatPrice(surpriseValue)}` : lot.regular_price_minor ? formatPrice(lot.regular_price_minor) : null;
   const discount = formatDiscount(lot.base_price_minor, compareMinor);
   const low = isLowStock(lot);
+  const checkPrice = needsPriceCheck(lot);
   const subtitle = lotSubtitle(lot);
+  // Мітки стану: колір + іконка + текст. «Лишився останній» — поруч із часом видачі, час не ховаємо (П15).
+  const tags = [
+    ...(low ? [{ id: 'low-stock', icon: 'timer' as const, label: 'Лишився останній', tone: 'error' as const }] : []),
+    ...(checkPrice ? [{ id: 'check-price', icon: 'warning' as const, label: 'Перевірте ціну', tone: 'warning' as const }] : []),
+    ...(duplicate ? [{ id: 'duplicate', icon: 'warning' as const, label: 'Така чернетка вже є', tone: 'warning' as const }] : []),
+  ];
   const priceLabel = surpriseValue ? `${price}, орієнтовна вартість ${formatPrice(surpriseValue)}` : old ? `${price} замість ${old}` : price;
-  const label = [lot.name, priceLabel, subtitle].join(', ').replace(/ /g, ' ');
+  const label = [lot.name, priceLabel, subtitle, ...tags.map((x) => x.label)].join(', ').replace(/ /g, ' ');
 
   return (
     <Pressable
@@ -39,11 +46,12 @@ export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffL
       <View style={styles.text}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{showSurpriseTag ? nameBesideSurpriseTag(lot.name) : lot.name}</Text>
         {showSurpriseTag ? <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" /> : null}
-        {low ? (
-          <Tag testID="low-stock" icon="timer" label={subtitle} tone="error" />
-        ) : (
+        <View style={[styles.meta, { columnGap: t.space.sm, rowGap: t.space.xs }]}>
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{subtitle}</Text>
-        )}
+          {tags.map((x) => (
+            <Tag key={x.id} testID={x.id} icon={x.icon} label={x.label} tone={x.tone} />
+          ))}
+        </View>
       </View>
       <View style={[styles.price, { gap: t.space.xs }]}>
         <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{price}</Text>
@@ -61,6 +69,7 @@ export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffL
 }
 
 const styles = StyleSheet.create({
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   card: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
