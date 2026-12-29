@@ -17,6 +17,16 @@ import { PickupOrder, redemptionRepository } from './redemption.repository';
  */
 const CODE_ATTEMPTS_LIMIT = 10;
 const CODE_ATTEMPTS_WINDOW_MS = 60_000;
+/**
+ * And 30 wrong codes an hour per venue (PRD 8, NFR-8.8): the offline fingerprint leaves about a thousand candidate
+ * codes per order, so several employees together must not be able to try them all within an order's life.
+ */
+const VENUE_CODE_MISSES_LIMIT = 30;
+const VENUE_CODE_MISSES_WINDOW_MS = 60 * 60_000;
+
+function venueCodeMissesKey(user: AuthenticatedUser): string {
+  return `rl:code:v:${user.venueId}`;
+}
 
 type PickupRef = { token: string } | { code: string };
 
@@ -130,6 +140,11 @@ export class RedemptionService {
       this.logger.warn(JSON.stringify({ event: 'rate_limit.exceeded', tracker: `code:u:${user.userId}` }));
       throw ApiError.rateLimited(misses.timeToExpire);
     }
+    const venueMisses = await this.limiter.peek(venueCodeMissesKey(user));
+    if (venueMisses.totalHits >= VENUE_CODE_MISSES_LIMIT) {
+      this.logger.warn(JSON.stringify({ event: 'rate_limit.venue_code_misses', venue_id: user.venueId, user_id: user.userId }));
+      throw ApiError.rateLimited(venueMisses.timeToExpire);
+    }
     return { code: body.confirmation_code ?? '' };
   }
 
@@ -158,7 +173,10 @@ export class RedemptionService {
     const order = found && (expectedOrderId === null || found.orderId === expectedOrderId) ? found : null;
     if (!order) {
       this.logger.warn(JSON.stringify({ event: 'redemption.token_not_found', user_id: user.userId }));
-      if ('code' in ref) await this.limiter.increment(codeMissesKey(user), CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);
+      if ('code' in ref) {
+        await this.limiter.increment(codeMissesKey(user), CODE_ATTEMPTS_WINDOW_MS, CODE_ATTEMPTS_LIMIT);
+        await this.limiter.increment(venueCodeMissesKey(user), VENUE_CODE_MISSES_WINDOW_MS, VENUE_CODE_MISSES_LIMIT);
+      }
       throw ApiError.tokenNotFound();
     }
     return order;

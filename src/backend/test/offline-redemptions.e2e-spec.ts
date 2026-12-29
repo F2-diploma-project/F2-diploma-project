@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createApiKey } from '../src/cli/api-key-setup';
+import { deriveOrderSecrets } from '../src/orders/order-secrets';
 import { createTestApp, TestApp } from './support/test-app';
 
 const HOUR = 60 * 60 * 1000;
@@ -206,6 +207,25 @@ describe('idempotent give-out (client_action_id)', () => {
     expect(responses.find((r) => r.status === 409)?.body).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
     const records = (await logRows(first.orderId)).length + (await logRows(second.orderId)).length;
     expect(records).toBe(1);
+  });
+
+  it('stops typed codes for the whole venue after 30 misses an hour, while QR still works (NFR-8.8)', async () => {
+    const { orderId } = await buy();
+    const secrets = await t.pool.query<{ code: string }>('SELECT confirmation_code AS code FROM orders WHERE order_id = $1', [orderId]);
+    const tokens: string[] = [];
+    for (const login of ['cashier.a', 'cashier.b', 'cashier.c', 'cashier.d']) {
+      await t.createStaff({ venueId, login, role: 'cashier' });
+      tokens.push((await t.login(login)).access_token);
+    }
+    // Three cashiers, 10 misses each: every one stays within the per-employee limit.
+    for (const token of tokens.slice(0, 3)) {
+      for (let i = 0; i < 10; i += 1) await redeem(token, { confirmation_code: 'ZZZ-999' }).expect(404);
+    }
+
+    const fourth = tokens[3] ?? '';
+    await redeem(fourth, { confirmation_code: secrets.rows[0]?.code }).expect(429);
+    const { token } = deriveOrderSecrets(process.env.QR_TOKEN_SECRET ?? '', orderId);
+    await redeem(fourth, { token, order_id: orderId }).expect(200);
   });
 
   it('rejects a key that is not a uuid', async () => {
