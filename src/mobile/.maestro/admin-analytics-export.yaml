@@ -1,0 +1,32 @@
+# Адміністратор: «Аналітика» → показники → «Журнал продажів» → назад → «Експорт для бухгалтера»
+# → таблиця файла й кнопка «Поділитися файлом» (саме системне вікно «Поділитися» не відкриваємо).
+appId: host.exp.Exponent
+name: Адміністратор дивиться аналітику й експорт
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: admin.maria
+- extendedWaitUntil:
+    visible: "Аналітика"
+    timeout: 20000
+- tapOn: "Аналітика"
+- extendedWaitUntil:
+    visible: "Відновлений дохід.*"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Журнал продажів.*"
+- tapOn: "Журнал продажів.*"
+- extendedWaitUntil:
+    visible: "Журнал продажів"
+    timeout: 10000
+- tapOn: "Назад"
+- scrollUntilVisible:
+    element: "Експорт для бухгалтера.*"
+    # Рядок інакше лишається під висячою навігацією, і натиск влучає у вкладку.
+    centerElement: true
+- tapOn: "Експорт для бухгалтера.*"
+- extendedWaitUntil:
+    visible: "Поділитися файлом"
+    timeout: 10000
+- assertVisible: "Таблиця файла, гортається вбік"

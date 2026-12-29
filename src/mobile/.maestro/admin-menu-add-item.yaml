@@ -1,0 +1,31 @@
+# Адміністратор: «Меню» → «Додати позицію вручну» → назва й ціна → «Зберегти» → позиція в списку.
+appId: host.exp.Exponent
+name: Адміністратор додає позицію меню
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: admin.maria
+- extendedWaitUntil:
+    visible: "Меню"
+    timeout: 20000
+- tapOn: "Меню"
+- scrollUntilVisible:
+    element: "Додати позицію вручну"
+- tapOn: "Додати позицію вручну"
+# Спершу числа, назва — останньою: Return у полі назви ховає клавіатуру,
+# а цифрова клавіатура без Return закриває кнопку «Зберегти».
+- tapOn: "Ціна, ₴"
+- inputText: "55"
+- tapOn: "Собівартість, ₴"
+- inputText: "20"
+- tapOn: "Назва"
+- inputText: "Пиріг із вишнею"
+- pressKey: Enter
+- tapOn: "Зберегти"
+# Форма закрилась (кнопки «Зберегти» більше немає) — і позиція є у списку меню.
+- extendedWaitUntil:
+    notVisible: "Зберегти"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Пиріг із вишнею.*"

@@ -1,0 +1,31 @@
+# Касир: «Лоти» → «Чернетки» → «Сирник із родзинками» → «Опублікувати» → лот серед «Активні»;
+# потім «Профіль» → «Вийти» → підтвердження → знову екран входу.
+appId: host.exp.Exponent
+name: Касир публікує чернетку й виходить з облікового запису
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: cashier.olena
+- extendedWaitUntil:
+    visible: "Лоти"
+    timeout: 20000
+- tapOn: "Чернетки.*"
+- tapOn: "Сирник із родзинками.*"
+- extendedWaitUntil:
+    visible: "Чернетка лота"
+    timeout: 10000
+- tapOn: "Опублікувати"
+- extendedWaitUntil:
+    visible: "Активні.*"
+    timeout: 10000
+- tapOn: "Активні.*"
+- assertVisible: "Сирник із родзинками.*"
+- tapOn: "Профіль"
+- tapOn: "Вийти"
+- assertVisible: "Вийти з облікового запису?"
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "Увійти"
+    timeout: 10000
