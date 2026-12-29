@@ -33,6 +33,12 @@ import type { ProfileService } from './profile';
 import type { RecognitionService } from './recognition';
 import type { StaffService } from './staff';
 import type { LotsService } from './types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { connection } from './offline/connection';
+import { createSnapshotStore, withOffline } from './offline/snapshot';
+
+/** Копія даних для роботи без інтернету (PRD 8); стирається під час виходу. */
+export const offlineSnapshots = createSnapshotStore(AsyncStorage);
 
 export type DataSource = { kind: 'mock' } | { kind: 'api'; baseUrl: string };
 
@@ -68,14 +74,26 @@ interface Services {
 function build(): Services {
   if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, fiscal: createMockFiscalService(), network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
+  // Робота без інтернету (PRD 8): стан звʼязку — з кожного запиту; читання лотів, замовлень і меню мають копію.
+  client.onNetworkState((state) => connection.report(state));
+  const offline = { connection, snapshots: offlineSnapshots };
+  const profile = createApiProfileService(client);
   return {
     auth: createApiAuthService(client, secureStorage),
-    profile: createApiProfileService(client),
-    lots: createApiLotsService(client),
+    profile: {
+      ...profile,
+      // Копія даних належить парі (людина, заклад): заклад відомий після профілю.
+      async me(login) {
+        const me = await profile.me(login);
+        offlineSnapshots.setScope({ login: me.staff.login, venueId: me.venue.id });
+        return me;
+      },
+    },
+    lots: withOffline(createApiLotsService(client), { list: (status) => `lots.list.${status}`, counts: () => 'lots.counts' }, offline),
     pickup: createApiPickupService(client),
-    orders: createApiOrdersService(client),
+    orders: withOffline(createApiOrdersService(client), { list: () => 'orders.list' }, { ...offline, strip: ['fiscal_receipt'] }),
     staff: createApiStaffService(client),
-    menu: createApiMenuService(client),
+    menu: withOffline(createApiMenuService(client), { categories: () => 'menu.categories', list: (categoryId) => `menu.list.${categoryId ?? 'all'}` }, offline),
     pos: createApiPosService(client),
     pricing: createApiPricingService(client),
     closingDiscount: createApiClosingDiscountService(client),

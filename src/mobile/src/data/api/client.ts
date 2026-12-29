@@ -53,6 +53,8 @@ export interface ApiClient {
   /** Відкликає вхід на сервері (не довше `LOGOUT_TIMEOUT_MS`) і стирає ключі з телефона — навіть без звʼязку. */
   logout(): Promise<void>;
   onSessionExpired(listener: () => void): () => void;
+  /** Стан звʼязку з сервером після кожного запиту (PRD 8): мережева помилка — `offline`, відповідь — `online`. */
+  onNetworkState(listener: (state: 'online' | 'offline') => void): () => void;
   /** Роль із чинного короткого ключа (лише щоб обрати екрани; права перевіряє сервер). */
   role(): Promise<string | null>;
   /** Точка власника мережі з чинного короткого ключа (`venue_id`); null — «Усі точки» чи не власник. */
@@ -98,6 +100,8 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
   let access: { token: string; expiresAt: number } | null = null;
   let refreshing: Promise<void> | null = null;
   const listeners = new Set<() => void>();
+  const networkListeners = new Set<(state: 'online' | 'offline') => void>();
+  const network = (state: 'online' | 'offline') => networkListeners.forEach((l) => l(state));
 
   async function send(method: Method, path: string, body?: unknown, accessToken?: string, timeout = timeoutMs, asText = false): Promise<unknown> {
     const controller = new AbortController();
@@ -111,10 +115,12 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     try {
       response = await fetchFn(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body), signal: controller.signal });
     } catch {
+      network('offline');
       throw new ApiRequestError('NETWORK', null);
     } finally {
       clearTimeout(timer);
     }
+    network('online');
     if (asText && response.ok) return response.text();
     const data: unknown = await response.json().catch(() => null);
     if (response.ok) return data;
@@ -234,6 +240,13 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
 
     async authorized(path) {
       return { uri: `${baseUrl}${path}`, headers: { Authorization: `Bearer ${await validAccessToken()}` } };
+    },
+
+    onNetworkState(listener) {
+      networkListeners.add(listener);
+      return () => {
+        networkListeners.delete(listener);
+      };
     },
 
     onSessionExpired(listener) {

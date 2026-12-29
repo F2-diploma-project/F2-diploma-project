@@ -6,6 +6,7 @@ import { LotError, type LotsService, type StaffLot, type VenueLotStatus } from '
 import { useTheme } from '../../theme';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, LotCard, ScreenHeader, SegmentTabs, Toast } from '../../components/ui';
+import { ConnectionBanner } from '../offline/ConnectionBanner';
 
 type Tab = Extract<VenueLotStatus, 'active' | 'draft' | 'sold_out'>;
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; lots: StaffLot[] };
@@ -135,6 +136,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         action={{ icon: 'search', label: 'Пошук лотів', onPress: () => setQuery('') }}
         search={searching ? { value: query, onChangeText: setQuery, label: 'Пошук лотів', onClose: () => setQuery(null) } : undefined}
       />
+      <ConnectionBanner />
       <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
         <SegmentTabs items={tabs} value={tab} onChange={changeTab} />
       </View>

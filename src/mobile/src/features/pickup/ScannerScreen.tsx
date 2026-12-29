@@ -8,6 +8,7 @@ import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, ScreenHeader } from '../../components/ui';
 import type { PickupRef } from '../../data/pickup';
 import { useTheme } from '../../theme';
+import { ConnectionBanner } from '../offline/ConnectionBanner';
 
 /** Вміст QR-коду замовлення — токен base64url від 256 біт (`QrToken` в API). */
 const QR_TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -62,6 +63,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         <ScreenHeader title="Видача" />
+        <ConnectionBanner />
         <View style={[styles.center, { paddingHorizontal: t.space.lg, paddingBottom: bottomInset }]}>
           <EmptyState
             icon="no_photography"
@@ -104,6 +106,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
           <Icon name={torch ? 'flashlight_off' : 'flashlight_on'} color={c.cameraOnBg} />
         </Pressable>
       </SafeAreaView>
+      <ConnectionBanner />
 
       <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
