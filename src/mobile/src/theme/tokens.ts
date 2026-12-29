@@ -66,7 +66,7 @@ export const size = {
 export const opacity = { pressed: 0.85 };
 export const fontFamily = raw.font.weights;
 
-/** Тінь «F2/Тінь м’яка» (y 8, розмиття 28, 8 %) — навігація, сповіщення, кнопка камери. */
+/** Тінь «F2/Тінь мʼяка» (y 8, розмиття 28, 8 %) — навігація, сповіщення, кнопка камери. */
 export const shadow = {
   soft: {
     shadowColor: '#0A2826',

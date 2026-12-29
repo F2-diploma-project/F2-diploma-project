@@ -107,7 +107,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
       <View style={styles.center}>
         <EmptyState
           icon={limited ? 'timer' : 'cloud_off'}
-          title={limited ? 'Забагато спроб' : 'Немає зв’язку'}
+          title={limited ? 'Забагато спроб' : 'Немає звʼязку'}
           text={limited ? 'Код вводили надто часто. Зачекайте хвилину й спробуйте ще раз.' : 'Не вдалося перевірити замовлення. Перевірте інтернет і спробуйте ще раз.'}
           actions={
             <>

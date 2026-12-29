@@ -51,7 +51,7 @@ function typeOf(value: unknown): string {
   return typeof value;
 }
 
-/** Перевіряє обов'язкові поля, типи й переліки (без форматів на кшталт uuid). Повертає список розбіжностей. */
+/** Перевіряє обовʼязкові поля, типи й переліки (без форматів на кшталт uuid). Повертає список розбіжностей. */
 function mismatches(value: unknown, raw: Schema, path = '', options: { partial?: boolean } = {}): string[] {
   const schema = resolve(raw);
   const problems: string[] = [];
@@ -59,14 +59,14 @@ function mismatches(value: unknown, raw: Schema, path = '', options: { partial?:
     const allowed = Array.isArray(schema.type) ? schema.type : [schema.type];
     const actual = typeOf(value);
     if (!allowed.includes(actual) && !(actual === 'integer' && allowed.includes('number'))) {
-      return [`${path || '(об’єкт)'}: тип ${actual}, а в API ${allowed.join(' | ')}`];
+      return [`${path || '(обʼєкт)'}: тип ${actual}, а в API ${allowed.join(' | ')}`];
     }
   }
   if (schema.enum && !schema.enum.includes(value)) problems.push(`${path}: значення ${JSON.stringify(value)} не з переліку API`);
   if (typeOf(value) === 'object' && schema.properties) {
     const obj = value as Record<string, unknown>;
     if (!options.partial) {
-      for (const key of schema.required ?? []) if (!(key in obj)) problems.push(`${path}.${key}: немає обов'язкового поля`);
+      for (const key of schema.required ?? []) if (!(key in obj)) problems.push(`${path}.${key}: немає обовʼязкового поля`);
     }
     for (const [key, v] of Object.entries(obj)) {
       const sub = schema.properties[key];
@@ -77,7 +77,7 @@ function mismatches(value: unknown, raw: Schema, path = '', options: { partial?:
   return problems;
 }
 
-/** Поля об'єкта застосунку, яких немає в схемі API (крім свідомо дозволених). */
+/** Поля обʼєкта застосунку, яких немає в схемі API (крім свідомо дозволених). */
 function extraKeys(value: object, schemaName: string, allowed: string[] = []): string[] {
   const props = schemaOf(schemaName).properties ?? {};
   return Object.keys(value).filter((k) => !(k in props) && !allowed.includes(k));
@@ -136,7 +136,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(extraKeys(form, 'CreateCashierRequest')).toEqual([]);
     const created = await backend().staff.create(form);
     expect(mismatches(created, schemaOf('Staff'))).toEqual([]);
-    const patch: Required<StaffPatch> = { is_active: false, display_name: 'Нове ім’я' };
+    const patch: Required<StaffPatch> = { is_active: false, display_name: 'Нове імʼя' };
     expect(mismatches(patch, schemaOf('Staff'), '', { partial: true })).toEqual([]);
   });
 

@@ -149,7 +149,7 @@ export function createApiLotsService(client: ApiClient): LotsService {
           name: input.name,
           base_price_minor: input.base_price_minor,
           quantity: input.quantity,
-          // `pickup_from` в API обов'язковий; якщо екран його не задав — видача від цієї хвилини.
+          // `pickup_from` в API обовʼязковий; якщо екран його не задав — видача від цієї хвилини.
           pickup_from: input.pickup_from ?? new Date().toISOString(),
           pickup_to: input.pickup_to,
           ...(input.allergens ? { allergens: input.allergens } : {}),

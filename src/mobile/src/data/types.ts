@@ -48,7 +48,7 @@ export interface StaffLot {
   price_floor_minor?: number | null;
 }
 
-/** Зміна лота (`UpdateLotRequest`): версія обов'язкова для оптимістичного блокування. */
+/** Зміна лота (`UpdateLotRequest`): версія обовʼязкова для оптимістичного блокування. */
 export interface LotPatch {
   version: number;
   name?: string;

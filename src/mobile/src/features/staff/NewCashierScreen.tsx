@@ -4,11 +4,11 @@ import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, TextField, TopBar } from '../../components/ui';
-import { FORBIDDEN_TEXT, PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
+import { FORBIDDEN_TEXT, generatePassword, PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
 
 /**
- * «Новий касир» (Figma «17–18»): ім'я, логін і тимчасовий пароль (`POST /v1/venue/staff`).
+ * «Новий касир» (Figma «17–18»): імʼя, логін і тимчасовий пароль (`POST /v1/venue/staff`).
  * Та сама форма — «Новий адміністратор» оператора платформи (інші заголовок, пояснення й кнопка).
  */
 export function NewCashierScreen({
@@ -68,7 +68,7 @@ export function NewCashierScreen({
           <Banner kind="info" icon="info" text={intro} />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           <View testID="cashier-fields" style={{ gap: t.space.sm }}>
-            <TextField {...field("Ім'я", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" />
+            <TextField {...field("Імʼя", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" />
             <TextField {...field('Логін', 'login', 'Латиниця, цифри, крапка, дефіс або _')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
             <View>
               <TextField
@@ -89,6 +89,18 @@ export function NewCashierScreen({
                   />
                 }
               />
+              <View style={styles.generate}>
+                <AppButton
+                  variant="text"
+                  size="medium"
+                  icon="key"
+                  label="Згенерувати пароль"
+                  onPress={() => {
+                    set({ password: generatePassword() });
+                    setVisible(true);
+                  }}
+                />
+              </View>
             </View>
           </View>
         </ScrollView>
@@ -102,4 +114,5 @@ export function NewCashierScreen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  generate: { alignItems: 'flex-start' },
 });

@@ -244,6 +244,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           {lotId && !original ? null : step === 1 ? (
             <>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Покупець бачить категорію, фото й орієнтовну вартість, але не знає точного складу пакунка.</Text>
               <PhotoTile photo={photo?.uri ?? original?.photo ?? null} onPick={() => void pickPhoto().then((p) => p && setPhoto(p))} />
               <View style={{ gap: t.space.sm }}>
                 <TextField
@@ -294,7 +295,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                   onChangeText={setValue}
                   keyboardType="decimal-pad"
                   error={touched[2] ? errors.value : null}
-                  hint="Сума цін позначених позицій"
+                  hint="Сума цін позначених позицій. Можна змінити."
                 />
                 <TextField
                   label="Ціна пакунка"
@@ -303,7 +304,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                   onChangeText={setPrice}
                   keyboardType="decimal-pad"
                   error={touched[2] ? errors.price : null}
-                  hint={priceHint ?? `Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %`}
+                  hint={priceHint ?? `Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %, округлено до гривні.`}
                 />
                 <View style={[styles.row, { gap: t.space.md, alignItems: 'flex-start' }]}>
                   <TextField label="Кількість пакунків" background="screen" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
@@ -323,7 +324,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
         {step === 1 ? (
           <View style={styles.flex}>
-            <AppButton label="Далі" onPress={next} disabled={selected.length === 0} />
+            <AppButton label="Далі" onPress={next} />
           </View>
         ) : (
           <>

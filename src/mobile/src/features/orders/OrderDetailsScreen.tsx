@@ -69,7 +69,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
       <View style={styles.center}>
         <EmptyState
           icon="cloud_off"
-          title="Немає зв’язку"
+          title="Немає звʼязку"
           text="Не вдалося завантажити замовлення. Перевірте інтернет і спробуйте ще раз."
           actions={<AppButton variant="filled" label="Спробувати ще раз" onPress={reload} />}
         />

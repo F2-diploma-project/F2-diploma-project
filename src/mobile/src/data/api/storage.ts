@@ -1,4 +1,4 @@
-/** Сховище ключів входу. На телефоні — захищене (Keychain / Keystore), у тестах — у пам'яті. */
+/** Сховище ключів входу. На телефоні — захищене (Keychain / Keystore), у тестах — у памʼяті. */
 import * as SecureStore from 'expo-secure-store';
 
 export interface KeyValueStorage {

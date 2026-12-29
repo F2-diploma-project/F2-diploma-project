@@ -36,7 +36,7 @@ export type MenuItemPatch = Pick<MenuItem, 'version'> & Partial<Pick<MenuItem, '
 
 /**
  * `VALIDATION` — 400, сервер не прийняв дані; `FORBIDDEN` — 403, немає доступу; `VERSION_CONFLICT` — позицію щойно
- * змінив хтось інший; `READ_ONLY` — лише заглушка (позиція з каси); `NETWORK` — немає зв'язку або збій сервера.
+ * змінив хтось інший; `READ_ONLY` — лише заглушка (позиція з каси); `NETWORK` — немає звʼязку або збій сервера.
  */
 export type MenuErrorCode = 'NETWORK' | 'NOT_FOUND' | 'READ_ONLY' | 'VALIDATION' | 'FORBIDDEN' | 'VERSION_CONFLICT';
 
@@ -80,5 +80,5 @@ export function menuSaveErrorText(code: MenuErrorCode): string {
 export function menuLoadError(code: MenuErrorCode, networkText: string): { icon: 'cloud_off' | 'error'; title: string; text: string } {
   if (code === 'FORBIDDEN') return { icon: 'error', title: 'Немає доступу', text: 'Меню доступне лише адміністратору. Увійдіть під іншим обліковим записом.' };
   if (code === 'NOT_FOUND') return { icon: 'error', title: 'Не знайдено', text: 'Цієї позиції вже немає в меню. Поверніться до меню й оновіть його.' };
-  return { icon: 'cloud_off', title: 'Немає зв’язку', text: networkText };
+  return { icon: 'cloud_off', title: 'Немає звʼязку', text: networkText };
 }

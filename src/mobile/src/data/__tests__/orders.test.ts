@@ -54,7 +54,7 @@ describe('заглушка: список замовлень', () => {
     expect(await b.orders.get(first.order_id)).toMatchObject({ order_id: first.order_id });
   });
 
-  it('режим розробки: імітоване нове замовлення з’являється в списку з новим id', async () => {
+  it('режим розробки: імітоване нове замовлення зʼявляється в списку з новим id', async () => {
     const b = createMockBackend({ delayMs: 0 });
     const before = await b.orders.list();
     await b.orders.simulateNew?.();

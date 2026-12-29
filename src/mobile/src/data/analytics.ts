@@ -193,7 +193,7 @@ export function bestDay(points: TrendPoint[]): TrendPoint | null {
   return points.reduce<TrendPoint | null>((best, p) => (p.revenue_minor > 0 && (!best || p.revenue_minor > best.revenue_minor) ? p : best), null);
 }
 
-const WEEKDAYS = ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'п’ятниця', 'субота'];
+const WEEKDAYS = ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'];
 const WEEKDAYS_SHORT = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
 const dayOf = (date: string) => {
