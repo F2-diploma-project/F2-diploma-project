@@ -1,0 +1,89 @@
+# Адміністратор, «Ще» (налаштування):
+# 1) «Каса» (Poster): відключити → підключити знову з акаунтом і ключем;
+# 2) «Фіскальні чеки» (заглушка Checkbox): ключ ліцензії й PIN → «Підключити»;
+# 3) «Знижка до закриття»: увімкнути → «Зберегти».
+appId: host.exp.Exponent
+name: Адміністратор налаштовує касу, фіскальні чеки й знижку до закриття
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: admin.maria
+- extendedWaitUntil:
+    visible: "Ще"
+    timeout: 20000
+- tapOn: "Ще"
+# Каса Poster
+- tapOn: "Каса.*"
+- scrollUntilVisible:
+    element: "Відключити касу"
+- tapOn: "Відключити касу"
+- assertVisible: "Відключити касу?"
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "Ключ інтеграції"
+    timeout: 10000
+- tapOn: "Ключ інтеграції"
+- inputText: "poster-test-key"
+- tapOn: "Акаунт Poster"
+- inputText: "pekarnia-zhyto"
+- pressKey: Enter
+- tapOn: "Підключити"
+# Поле ключа приховане, тож iOS пропонує зберегти «пароль» — закрити це вікно.
+- tapOn:
+    text: "Not Now"
+    optional: true
+- scrollUntilVisible:
+    element: "Відключити касу"
+    timeout: 15000
+- tapOn: "Назад"
+# Фіскальні чеки (заглушка: будь-який PIN, крім 0000, приймається)
+- scrollUntilVisible:
+    element: "Фіскальні чеки.*"
+- tapOn: "Фіскальні чеки.*"
+- extendedWaitUntil:
+    visible: "PIN-код касира"
+    timeout: 10000
+- tapOn: "PIN-код касира"
+- inputText: "1234"
+- tapOn: "Ключ ліцензії каси"
+- inputText: "test-license-key"
+- pressKey: Enter
+- tapOn: "Підключити"
+- tapOn:
+    text: "Not Now"
+    optional: true
+- scrollUntilVisible:
+    element: "Відключити касу"
+    timeout: 15000
+- tapOn: "Назад"
+- scrollUntilVisible:
+    element: "Фіскальні чеки, Каса Checkbox підключена.*"
+# Знижка до закриття
+- scrollUntilVisible:
+    element: "Знижка до закриття.*"
+- tapOn: "Знижка до закриття.*"
+- extendedWaitUntil:
+    visible: "Знижувати ціну ввечері"
+    timeout: 10000
+- tapOn:
+    id: "toggle-track"
+- tapOn: "Додати крок"
+- tapOn: "Знижка, %, крок 1"
+- inputText: "30"
+- tapOn: "Час, крок 1"
+- inputText: "20:00"
+- pressKey: Enter
+- tapOn: "Зберегти"
+- extendedWaitUntil:
+    notVisible: "Знижувати ціну ввечері"
+    timeout: 10000
+# Відкрити знову: перемикач увімкнений, крок збережений.
+- tapOn: "Знижка до закриття.*"
+- extendedWaitUntil:
+    visible:
+      text: "Знижувати ціну ввечері"
+      checked: true
+    timeout: 10000
+- assertVisible: "Знижка, %, крок 1"

@@ -1,0 +1,37 @@
+# Оператор платформи: «Заклади» → «Список» → «Пекарня «Жито»» (картка закладу з адміністраторами)
+# → «Мережі» → «Нова мережа» → назва → «Створити» (мережа «Мережа Ранок») → «Додати точку» → «Кавʼярня «Зерно»» у мережі.
+appId: host.exp.Exponent
+name: Оператор переглядає заклади й створює мережу
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: operator.ira
+- extendedWaitUntil:
+    visible: "Заклади"
+    timeout: 20000
+- tapOn: "Список"
+- tapOn: "Пекарня «Жито».*"
+- extendedWaitUntil:
+    visible: ".*Марія Гнатюк.*"
+    timeout: 10000
+- tapOn: "Назад"
+- tapOn: "Мережі"
+- tapOn: "Нова мережа"
+# Натискаємо саме поле (index 1), а не підпис над ним (index 0) — інакше текст не вводиться.
+- tapOn:
+    text: "Назва мережі"
+    index: 1
+# Проста назва без спецсимволів, щоб її легко знайти на картці мережі.
+- inputText: "Мережа Ранок"
+- pressKey: Enter
+- tapOn: "Створити"
+- extendedWaitUntil:
+    visible: "Мережа Ранок"
+    timeout: 10000
+- tapOn: "Додати точку"
+- tapOn: "Кавʼярня «Зерно».*"
+- extendedWaitUntil:
+    visible: "Кавʼярня «Зерно».*"
+    timeout: 10000
+- assertVisible: "Мережа Ранок"

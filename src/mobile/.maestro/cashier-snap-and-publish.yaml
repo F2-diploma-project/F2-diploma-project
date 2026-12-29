@@ -1,0 +1,22 @@
+# Касир: «Лоти» → кнопка камери → «Тестове фото вітрини (розробка)» → «Знайдено на фото»
+# → позиція «Перевірте» додається до чернеток → «Опублікувати всі» → тост «Опубліковано лотів».
+appId: host.exp.Exponent
+name: Касир публікує лоти з фото вітрини (Snap & Sell)
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: cashier.olena
+- extendedWaitUntil:
+    visible: "Лоти"
+    timeout: 20000
+- tapOn: "Сфотографувати вітрину"
+- tapOn: "Тестове фото вітрини \\(розробка\\)"
+- extendedWaitUntil:
+    visible: "Знайдено на фото"
+    timeout: 30000
+- tapOn: "Додати до чернеток"
+- tapOn: "Опублікувати всі"
+- extendedWaitUntil:
+    visible: "Опубліковано лотів.*"
+    timeout: 10000
