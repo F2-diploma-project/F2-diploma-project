@@ -8,6 +8,7 @@ import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { hashQrToken } from '../orders/order-secrets';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
 import { LookupRef, OrderPreview, RedeemOptions, Redemption } from './redemption.dto';
+import { AnalyticsCache } from '../analytics/analytics-cache';
 import { PickupOrder, redemptionRepository } from './redemption.repository';
 
 /**
@@ -35,6 +36,7 @@ export class RedemptionService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly limiter: RedisThrottlerStorage,
+    private readonly analyticsCache: AnalyticsCache,
   ) {}
 
   /** The order before giving it out; changes nothing. A redeemed order is shown, not refused. */
@@ -59,7 +61,8 @@ export class RedemptionService {
   }
 
   /** Checks in the contract's order: found in the venue (404), not used (409), not expired (410). */
-  async redeem(user: AuthenticatedUser, body: LookupRef, { allowLate, clientActionId, orderId }: RedeemOptions): Promise<Redemption> {
+  async redeem(user: AuthenticatedUser, body: LookupRef, { allowLate, clientActionId, orderId, handedOverAt }: RedeemOptions): Promise<Redemption> {
+    const offline = handedOverAt !== null;
     const order = await this.find(user, await this.ref(user, body), orderId);
     let used: { usedAt: Date; late: boolean } | null;
     try {
@@ -69,8 +72,10 @@ export class RedemptionService {
         const earlier = clientActionId === null ? null : await this.earlierAction(client, user, order.orderId, clientActionId);
         if (earlier) return earlier;
         if (locked?.refunded) throw ApiError.orderRefunded(order.orderId);
-        const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate);
-        if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late, clientActionId);
+        const at = await redemptionRepository.handOverTime(client, order.orderId, handedOverAt);
+        if (!at) throw ApiError.validation([{ field: 'handed_over_at', issue: 'must be after the purchase and at most 24 hours ago' }]);
+        const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate, at);
+        if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late, { clientActionId, offline });
         return marked;
       });
     } catch (error) {
@@ -79,7 +84,20 @@ export class RedemptionService {
       used = await this.earlierAction(this.pool, user, order.orderId, clientActionId);
       if (!used) throw error;
     }
-    if (!used) throw await this.refusal(user, order.orderId);
+    if (!used) {
+      const refusal = await this.refusal(user, order.orderId);
+      if (offline && refusal instanceof ApiError && refusal.body.code === 'TOKEN_ALREADY_USED') {
+        this.logger.warn(JSON.stringify({ event: 'redemption.offline_conflict', order_id: order.orderId, user_id: user.userId }));
+      }
+      throw refusal;
+    }
+    if (offline) {
+      // Handed over in time by the phone's clock, but arrived after the window: kept for the audit (arch. review 3).
+      if (!used.late && order.pickupTo.getTime() <= Date.now()) {
+        this.logger.warn(JSON.stringify({ event: 'redemption.late_by_receipt', order_id: order.orderId, user_id: user.userId }));
+      }
+      await this.analyticsCache.invalidateVenue(user.venueId, await redemptionRepository.networkOf(this.pool, user.venueId));
+    }
 
     this.logger.log(
       JSON.stringify({ event: 'order.redeemed', order_id: order.orderId, user_id: user.userId, late: used.late }),

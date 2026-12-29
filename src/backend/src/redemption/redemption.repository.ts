@@ -99,26 +99,55 @@ export const redemptionRepository = {
     return result.rows[0] ?? null;
   },
 
-  async markUsed(client: PoolClient, orderId: string, allowLate: boolean): Promise<{ usedAt: Date; late: boolean } | null> {
+  /**
+   * The hand-over time by the database clock: now() online; offline the phone's time, a future one taken as now().
+   * Null when it is before the purchase or more than 24 hours back (FR-8.19).
+   */
+  async handOverTime(client: PoolClient, orderId: string, handedOverAt: Date | null): Promise<Date | null> {
+    const result = await client.query<{ at: Date | null }>(
+      `SELECT CASE WHEN $2::timestamptz IS NULL THEN now()
+                   WHEN LEAST($2::timestamptz, now()) >= GREATEST(o.purchased_at, now() - interval '24 hours') THEN LEAST($2::timestamptz, now())
+              END AS at
+       FROM orders o WHERE o.order_id = $1`,
+      [orderId, handedOverAt],
+    );
+    return result.rows[0]?.at ?? null;
+  },
+
+  /** `at` is the hand-over time from handOverTime: lateness is judged by it, not by the arrival time. */
+  async markUsed(client: PoolClient, orderId: string, allowLate: boolean, at: Date): Promise<{ usedAt: Date; late: boolean } | null> {
     const result = await client.query<{ used_at: Date; late: boolean }>(
-      `UPDATE qr_tokens q SET used_at = now()
+      `UPDATE qr_tokens q SET used_at = $3
        FROM orders o JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
        WHERE q.order_id = $1 AND o.order_id = q.order_id
-         AND q.used_at IS NULL AND (l.pickup_to > now() OR $2::boolean)
+         AND q.used_at IS NULL AND (l.pickup_to > $3 OR $2::boolean)
        RETURNING q.used_at, l.pickup_to <= q.used_at AS late`,
-      [orderId, allowLate],
+      [orderId, allowLate, at],
     );
     const row = result.rows[0];
     return row ? { usedAt: row.used_at, late: row.late } : null;
   },
 
-  async logRedemption(client: PoolClient, orderId: string, cashierId: string, redeemedAt: Date, late: boolean, clientActionId: string | null): Promise<void> {
+  async logRedemption(
+    client: PoolClient,
+    orderId: string,
+    cashierId: string,
+    redeemedAt: Date,
+    late: boolean,
+    action: { clientActionId: string | null; offline: boolean },
+  ): Promise<void> {
     await client.query(`UPDATE orders SET status = 'redeemed', updated_at = now() WHERE order_id = $1 AND status = 'confirmed'`, [orderId]);
-    // received_at is the server's arrival time; online it equals redeemed_at (both now() of this transaction).
+    // received_at is the server's arrival time (default now()); online it equals redeemed_at.
     await client.query(
-      'INSERT INTO redemption_log (order_id, cashier_id, redeemed_at, late, client_action_id, received_at) VALUES ($1, $2, $3, $4, $5, $3)',
-      [orderId, cashierId, redeemedAt, late, clientActionId],
+      'INSERT INTO redemption_log (order_id, cashier_id, redeemed_at, late, client_action_id, offline) VALUES ($1, $2, $3, $4, $5, $6)',
+      [orderId, cashierId, redeemedAt, late, action.clientActionId, action.offline],
     );
+  },
+
+  /** The venue's network, if any: its cached figures include this venue's (PRD 7). */
+  async networkOf(db: Db, venueId: string): Promise<string | null> {
+    const result = await db.query<{ network_id: string | null }>('SELECT network_id FROM venues WHERE id = $1', [venueId]);
+    return result.rows[0]?.network_id ?? null;
   },
 
   /** The give-out recorded under the staff app's action key, if any (PRD 8, FR-8.17). */

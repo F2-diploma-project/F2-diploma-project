@@ -26,6 +26,26 @@ export class AnalyticsCache {
     }
   }
 
+  /**
+   * Drops every cached figure of the venue and of its network (keys of either have no fixed date, so all go).
+   * Used when a give-out recorded earlier offline arrives; a Redis failure only leaves figures stale for the TTL.
+   */
+  async invalidateVenue(venueId: string, networkId: string | null): Promise<void> {
+    const patterns = [`analytics:${venueId}:*`, ...(networkId === null ? [] : [`analytics:network:${networkId}:*`])];
+    try {
+      for (const match of patterns) {
+        let cursor = '0';
+        do {
+          const [next, keys] = await this.redis.scan(cursor, 'MATCH', match, 'COUNT', 100);
+          if (keys.length > 0) await this.redis.del(...keys);
+          cursor = next;
+        } while (cursor !== '0');
+      }
+    } catch (error) {
+      this.logger.warn(`Cache invalidation failed: ${describeError(error)}`);
+    }
+  }
+
   async write(key: string, value: unknown): Promise<void> {
     try {
       await this.redis.set(key, JSON.stringify(value), 'EX', CACHE_TTL_SECONDS);

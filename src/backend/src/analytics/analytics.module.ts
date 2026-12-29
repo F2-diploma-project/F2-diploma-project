@@ -10,5 +10,7 @@ import { AnalyticsService } from './analytics.service';
   imports: [DatabaseModule, RedisModule],
   controllers: [AnalyticsController],
   providers: [AnalyticsCache, AnalyticsRepository, AnalyticsService],
+  // A give-out sent late from a phone without a connection drops the venue's cached figures (PRD 8, FR-8.21).
+  exports: [AnalyticsCache],
 })
 export class AnalyticsModule {}

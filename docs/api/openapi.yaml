@@ -5603,6 +5603,20 @@ components:
           description: |
             Замовлення, яке касир бачив на екрані. Якщо токен чи код належить іншому замовленню, нічого не видається
             й відповідь — `404 TOKEN_NOT_FOUND`, як для неіснуючого коду (введений код рахується невдалою спробою).
+            Обовʼязкове з `offline: true`.
+        offline:
+          type: boolean
+          default: false
+          description: |
+            Видачу зафіксовано на телефоні без звʼязку й відправлено пізніше (PRD 8). Потребує `handed_over_at`,
+            `order_id` і бажано `client_action_id`; без них — `400 VALIDATION_ERROR`.
+        handed_over_at:
+          type: string
+          format: date-time
+          description: |
+            Коли замовлення фактично видали (лише з `offline: true`). Допустимо від часу покупки й не раніше ніж
+            24 год тому, інакше `400 VALIDATION_ERROR`; час із майбутнього сервер приймає як поточний. Пізню видачу
+            (`late`, `410` без `allow_late`) визначає цей час, а не час надходження; його сервер зберігає окремо.
 
     RedemptionLookupRequest:
       type: object

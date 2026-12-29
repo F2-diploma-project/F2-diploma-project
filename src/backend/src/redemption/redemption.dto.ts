@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsBoolean, IsISO8601, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 
 export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const CONFIRMATION_CODE_PATTERN = /^[A-Z0-9]{3}-[A-Z0-9]{3}$/;
@@ -34,6 +34,16 @@ export class RedeemRequest extends RedemptionLookupRequest {
   @IsOptional()
   @IsUUID()
   order_id?: string;
+
+  /** The give-out was recorded on the phone without a connection and is sent now (FR-8.19). */
+  @IsOptional()
+  @IsBoolean()
+  offline?: boolean;
+
+  /** When the order was handed over on the phone; only with `offline: true`. */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  handed_over_at?: string;
 }
 
 /** What a give-out carries besides the order reference. */
@@ -41,6 +51,8 @@ export interface RedeemOptions {
   allowLate: boolean;
   clientActionId: string | null;
   orderId: string | null;
+  /** Hand-over time of an offline action (null online). */
+  handedOverAt: Date | null;
 }
 
 export interface OrderPreview {
