@@ -19,7 +19,7 @@ const STATES: { value: SaleState | 'all'; label: string }[] = [
   { value: 'refunded', label: 'Повернено' },
 ];
 
-const SOLD_LABEL: Record<LedgerPeriod, string> = { today: 'Продано сьогодні', week: 'Продано за 7 днів', month: 'Продано за 30 днів' };
+const SOLD_LABEL: Record<LedgerPeriod, string> = { today: 'Продано сьогодні', yesterday: 'Продано вчора', week: 'Продано за 7 днів', month: 'Продано за 30 днів' };
 
 type Row = { kind: 'day'; key: string; title: string } | { kind: 'sale'; key: string; sale: SaleRecord };
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; journal: SalesJournal; items: SaleRecord[]; more: 'idle' | 'loading' | 'failed' };
