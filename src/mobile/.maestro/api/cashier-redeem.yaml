@@ -1,0 +1,15 @@
+# Режим API: касир входить, бачить лот і видає замовлення за кодом підтвердження.
+# Параметри: CASHIER_LOGIN, PASSWORD, LOT_NAME, ORDER_CODE (код без дефіса, напр. SL4SXB).
+appId: host.exp.Exponent
+name: API — касир видає замовлення за кодом
+---
+- runFlow: { file: login.yaml, env: { LOGIN: "${CASHIER_LOGIN}" } }
+- extendedWaitUntil: { visible: "Лоти", timeout: 30000 }
+- extendedWaitUntil: { visible: "${LOT_NAME}.*", timeout: 15000 }
+- tapOn: "Видача"
+- tapOn: "Ввести код вручну"
+- tapOn: "Код замовлення"
+- inputText: "${ORDER_CODE}"
+- extendedWaitUntil: { visible: "Видати замовлення", timeout: 15000 }
+- tapOn: "Видати замовлення"
+- extendedWaitUntil: { visible: "Видано", timeout: 15000 }

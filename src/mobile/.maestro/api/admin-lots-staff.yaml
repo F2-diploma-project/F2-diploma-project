@@ -1,0 +1,11 @@
+# Режим API: адміністратор бачить опублікований лот і касира в «Персоналі».
+# Параметри: ADMIN_LOGIN, PASSWORD, LOT_NAME, CASHIER_NAME (див. README.md).
+appId: host.exp.Exponent
+name: API — адміністратор бачить лот і касира
+---
+- runFlow: { file: login.yaml, env: { LOGIN: "${ADMIN_LOGIN}" } }
+- extendedWaitUntil: { visible: "Лоти", timeout: 30000 }
+- extendedWaitUntil: { visible: "${LOT_NAME}.*", timeout: 15000 }
+- tapOn: "Ще"
+- tapOn: "Персонал.*"
+- extendedWaitUntil: { visible: "${CASHIER_NAME}.*", timeout: 15000 }

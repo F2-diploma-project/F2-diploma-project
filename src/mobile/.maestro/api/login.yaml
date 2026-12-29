@@ -1,0 +1,31 @@
+# Вхід у режимі API (справжній бекенд). Якщо вже хтось увійшов — спершу виходить. Параметри: LOGIN, PASSWORD.
+appId: host.exp.Exponent
+---
+- stopApp
+- openLink: exp://127.0.0.1:8081
+- extendedWaitUntil:
+    visible: "Увійти|Лоти"
+    timeout: 90000
+- runFlow:
+    when: { visible: "Ще" }
+    commands:
+      - tapOn: "Ще"
+      - scrollUntilVisible: { element: "Вийти" }
+      - tapOn: "Вийти"
+- runFlow:
+    when: { visible: "Профіль" }
+    commands:
+      - tapOn: "Профіль"
+      - scrollUntilVisible: { element: "Вийти" }
+      - tapOn: "Вийти"
+- extendedWaitUntil:
+    visible: "Увійти"
+    timeout: 20000
+- tapOn: "Логін"
+- inputText: ${LOGIN}
+- tapOn: "Пароль"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- tapOn:
+    text: "Not Now"
+    optional: true
