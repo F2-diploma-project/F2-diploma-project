@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -177,6 +177,7 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
   const [drafts, setDrafts] = useState<Record<string, StaffLot>>({});
   const [bundle, setBundle] = useState<BundleSuggestion | null>(null);
   const [bundleAdded, setBundleAdded] = useState(false);
+  const published = useRef<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bundleBusy, setBundleBusy] = useState(false);
@@ -248,13 +249,20 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
   const publishAll = async () => {
     setBusy(true);
     setError(null);
+    const ids = accepted.map((i) => i.lot_id as string);
+    // Уже опубліковані (повтор після збою) не публікуємо вдруге (П16 експертної оцінки).
+    const done = new Set(published.current);
     try {
-      const ids = accepted.map((i) => i.lot_id as string);
-      for (const id of ids) await lots.publish(id);
+      for (const id of ids) {
+        if (done.has(id)) continue;
+        await lots.publish(id);
+        done.add(id);
+      }
       onPublished(ids.length);
     } catch {
-      setError('Не вдалося опублікувати всі лоти. Перевірте звʼязок і спробуйте ще раз.');
+      setError(done.size > 0 ? `Опубліковано ${done.size} з ${ids.length}. Спробуйте ще раз для решти.` : 'Не вдалося опублікувати лоти. Перевірте звʼязок і спробуйте ще раз.');
     } finally {
+      published.current = done;
       setBusy(false);
     }
   };

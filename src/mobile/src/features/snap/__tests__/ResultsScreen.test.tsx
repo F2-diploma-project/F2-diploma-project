@@ -77,6 +77,18 @@ describe('«Знайдено на фото»', () => {
     expect(active.map((l) => l.name)).toEqual(expect.arrayContaining(['Сирник із родзинками', 'Кава фільтр']));
   });
 
+  it('«Опублікувати всі» зірвалось посередині — каже, скільки вийшло, повтор публікує лише решту (П16)', async () => {
+    const { user, onPublished, backend } = await setup();
+    const real = backend.lots.publish.bind(backend.lots);
+    let calls = 0;
+    const spy = jest.spyOn(backend.lots, 'publish').mockImplementation((id) => (++calls === 2 ? Promise.reject(new Error('offline')) : real(id)));
+    await user.press(screen.getByRole('button', { name: 'Опублікувати всі' }));
+    expect(await screen.findByText('Опубліковано 1 з 3. Спробуйте ще раз для решти.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Опублікувати всі' }));
+    await waitFor(() => expect(onPublished).toHaveBeenCalledWith(3));
+    expect(spy).toHaveBeenCalledTimes(4);
+  });
+
   it('натискання на чернетку відкриває редагування', async () => {
     const { user, onOpenLot } = await setup();
     await user.press(screen.getByRole('button', { name: /Кава фільтр/ }));
