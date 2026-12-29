@@ -130,7 +130,7 @@ const owner = (id: string, login: string, display_name: string): NetworkOwner =>
 
 export function createMockOperatorNetworkService({ delayMs = 300, fail = false }: { delayMs?: number; fail?: boolean } = {}): OperatorNetworkService {
   let free: FreeVenue[] = [
-    { id: 'venue-zerno', name: 'Кав’ярня «Зерно»', address: 'вул. Січових Стрільців, 5, Львів' },
+    { id: 'venue-zerno', name: 'Кавʼярня «Зерно»', address: 'вул. Січових Стрільців, 5, Львів' },
     { id: 'venue-smak', name: 'Їдальня «Смаколик»', address: 'просп. Науки, 14, Харків' },
   ];
   const networks: NetworkDetail[] = [

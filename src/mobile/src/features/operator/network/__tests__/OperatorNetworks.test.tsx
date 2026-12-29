@@ -28,7 +28,7 @@ describe('мережі оператора (PRD 7)', () => {
     await wrap(<NewNetworkScreen service={service()} onClose={jest.fn()} onCreated={onCreated} />);
     await user.press(screen.getByRole('button', { name: 'Створити' }));
     expect(screen.getByText('Введіть назву мережі')).toBeOnTheScreen();
-    await user.type(screen.getByLabelText('Назва мережі'), 'Кав’ярні «Зерно»');
+    await user.type(screen.getByLabelText('Назва мережі'), 'Кавʼярні «Зерно»');
     await user.press(screen.getByRole('button', { name: 'Створити' }));
     expect(onCreated).toHaveBeenCalledWith('network-new-1');
   });
@@ -48,7 +48,7 @@ describe('мережі оператора (PRD 7)', () => {
     const onAdded = jest.fn();
     const user = userEvent.setup();
     await wrap(<AddNetworkVenueScreen service={service()} networkId="network-khlib" onClose={jest.fn()} onAdded={onAdded} />);
-    await user.press(await screen.findByRole('button', { name: /^Кав’ярня «Зерно»/ }));
+    await user.press(await screen.findByRole('button', { name: /^Кавʼярня «Зерно»/ }));
     expect(onAdded).toHaveBeenCalled();
   });
 });

@@ -74,7 +74,7 @@ export function CopyDiscountScreen({ service, onBack, onClose }: { service: Netw
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає зв’язку" text="Не вдалося завантажити правила точок. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => setAttempt((n) => n + 1)} />
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити правила точок. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => setAttempt((n) => n + 1)} />
       </View>
     );
   } else {

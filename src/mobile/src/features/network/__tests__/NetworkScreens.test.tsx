@@ -46,7 +46,7 @@ describe('«Мережа» власника (PRD 7)', () => {
 
   it('помилка з повтором', async () => {
     await wrap(<NetworkScreen service={service({ fail: true })} onOpenPoint={jest.fn()} onOpen={jest.fn()} />);
-    expect(await screen.findByText('Немає зв’язку')).toBeOnTheScreen();
+    expect(await screen.findByText('Немає звʼязку')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });
 
