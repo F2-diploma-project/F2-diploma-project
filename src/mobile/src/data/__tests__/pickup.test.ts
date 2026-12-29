@@ -83,7 +83,7 @@ describe('сервіс видачі (заглушка)', () => {
     await expect(pickup.lookup({ token: awaiting.token })).resolves.toMatchObject({ status: 'awaiting_pickup' });
   });
 
-  it('немає зв’язку → NETWORK', async () => {
+  it('немає звʼязку → NETWORK', async () => {
     await expect(createMockBackend({ delayMs: 0, fail: true }).pickup.lookup({ confirmation_code: awaiting.code })).rejects.toMatchObject({ code: 'NETWORK' });
   });
 });

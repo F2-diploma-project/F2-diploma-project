@@ -21,7 +21,7 @@ describe('Персонал', () => {
     return { service, user, ...props };
   };
 
-  it('картки касирів: ініціали, ім’я, статус і перемикач, без логіна; адміністратора немає', async () => {
+  it('картки касирів: ініціали, імʼя, статус і перемикач, без логіна; адміністратора немає', async () => {
     await setup();
     expect(await screen.findByText('Олена Коваль')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Персонал' })).toBeOnTheScreen();
@@ -33,6 +33,8 @@ describe('Персонал', () => {
     expect(screen.getByRole('switch', { name: 'Олена Коваль може входити' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Ігор Савчук може входити' })).not.toBeChecked();
     expect(screen.getByText(/Вимкнений касир не зможе увійти в застосунок/)).toBeOnTheScreen();
+    // П13: картка відкривається — праворуч шеврон, як у рядках налаштувань
+    expect(screen.getAllByTestId('icon-chevron_right', { includeHiddenElements: true })).toHaveLength(3);
   });
 
   it('вимкнення — після підтвердження в діалозі', async () => {
@@ -98,7 +100,7 @@ describe('Персонал', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(2);
   });
 
-  it('немає зв’язку — повтор', async () => {
+  it('немає звʼязку — повтор', async () => {
     const service = createMockBackend({ delayMs: 0, fail: true }).staff;
     await wrap(<StaffScreen service={service} onBack={jest.fn()} onAdd={jest.fn()} onOpen={jest.fn()} />);
     expect(await screen.findByText('Не вдалося завантажити персонал')).toBeOnTheScreen();
@@ -115,7 +117,7 @@ describe('Новий касир', () => {
     return { service, user, ...props };
   };
   const fill = async (user: ReturnType<typeof userEvent.setup>, login = 'cashier.taras', password = 'Hlib-Zhyto-2026') => {
-    await user.type(screen.getByLabelText("Ім'я"), 'Тарас Бондар');
+    await user.type(screen.getByLabelText("Імʼя"), 'Тарас Бондар');
     await user.type(screen.getByLabelText('Логін'), login);
     await user.type(screen.getByLabelText('Тимчасовий пароль'), password);
   };
@@ -168,9 +170,17 @@ describe('Новий касир', () => {
     expect(screen.getByRole('button', { name: 'Сховати пароль' })).toBeOnTheScreen();
   });
 
+  it('«Згенерувати пароль» вставляє надійний пароль і показує його (П24)', async () => {
+    const { user } = await setup();
+    await user.press(screen.getByRole('button', { name: 'Згенерувати пароль' }));
+    const input = screen.getByLabelText('Тимчасовий пароль');
+    expect(input.props.value).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
+    expect(input).toHaveProp('secureTextEntry', false);
+  });
+
   it('телефон не пропонує зберегти чи підставити пароль адміністратора', async () => {
     await setup();
-    for (const label of ["Ім'я", 'Логін', 'Тимчасовий пароль']) {
+    for (const label of ["Імʼя", 'Логін', 'Тимчасовий пароль']) {
       expect(screen.getByLabelText(label)).toHaveProp('textContentType', 'none');
       expect(screen.getByLabelText(label)).toHaveProp('autoComplete', 'off');
     }
@@ -199,7 +209,7 @@ describe('Касир (знеособлення)', () => {
     await setup();
     expect(screen.getByText('cashier.anna')).toBeOnTheScreen();
     expect(screen.getByText('Активний')).toBeOnTheScreen();
-    expect(screen.getByText(/Ім’я й логін буде стерто назавжди/)).toBeOnTheScreen();
+    expect(screen.getByText(/Імʼя й логін буде стерто назавжди/)).toBeOnTheScreen();
   });
 
   it('знеособлення — лише після підтвердження', async () => {

@@ -53,7 +53,7 @@ function typeOf(value: unknown): string {
   return typeof value;
 }
 
-/** Перевіряє обов'язкові поля, типи й переліки (без форматів на кшталт uuid). Повертає список розбіжностей. */
+/** Перевіряє обовʼязкові поля, типи й переліки (без форматів на кшталт uuid). Повертає список розбіжностей. */
 function mismatches(value: unknown, raw: Schema, path = '', options: { partial?: boolean } = {}): string[] {
   const schema = resolve(raw);
   const problems: string[] = [];
@@ -61,14 +61,14 @@ function mismatches(value: unknown, raw: Schema, path = '', options: { partial?:
     const allowed = Array.isArray(schema.type) ? schema.type : [schema.type];
     const actual = typeOf(value);
     if (!allowed.includes(actual) && !(actual === 'integer' && allowed.includes('number'))) {
-      return [`${path || '(об’єкт)'}: тип ${actual}, а в API ${allowed.join(' | ')}`];
+      return [`${path || '(обʼєкт)'}: тип ${actual}, а в API ${allowed.join(' | ')}`];
     }
   }
   if (schema.enum && !schema.enum.includes(value)) problems.push(`${path}: значення ${JSON.stringify(value)} не з переліку API`);
   if (typeOf(value) === 'object' && schema.properties) {
     const obj = value as Record<string, unknown>;
     if (!options.partial) {
-      for (const key of schema.required ?? []) if (!(key in obj)) problems.push(`${path}.${key}: немає обов'язкового поля`);
+      for (const key of schema.required ?? []) if (!(key in obj)) problems.push(`${path}.${key}: немає обовʼязкового поля`);
     }
     for (const [key, v] of Object.entries(obj)) {
       const sub = schema.properties[key];
@@ -79,7 +79,7 @@ function mismatches(value: unknown, raw: Schema, path = '', options: { partial?:
   return problems;
 }
 
-/** Поля об'єкта застосунку, яких немає в схемі API (крім свідомо дозволених). */
+/** Поля обʼєкта застосунку, яких немає в схемі API (крім свідомо дозволених). */
 function extraKeys(value: object, schemaName: string, allowed: string[] = []): string[] {
   const props = schemaOf(schemaName).properties ?? {};
   return Object.keys(value).filter((k) => !(k in props) && !allowed.includes(k));
@@ -138,7 +138,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(extraKeys(form, 'CreateCashierRequest')).toEqual([]);
     const created = await backend().staff.create(form);
     expect(mismatches(created, schemaOf('Staff'))).toEqual([]);
-    const patch: Required<StaffPatch> = { is_active: false, display_name: 'Нове ім’я' };
+    const patch: Required<StaffPatch> = { is_active: false, display_name: 'Нове імʼя' };
     expect(mismatches(patch, schemaOf('Staff'), '', { partial: true })).toEqual([]);
   });
 
@@ -147,7 +147,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     const SCREEN_ONLY = ['unit', 'regular_price_minor', 'photo', 'note'];
     for (const lot of FIXTURE_LOTS) {
       expect(mismatches(lot, schemaOf('VenueLot'), '', { partial: true })).toEqual([]);
-      // Обов'язкові в VenueLot поля, які читають екрани: сервер віддає їх завжди, заглушка — теж.
+      // Обовʼязкові в VenueLot поля, які читають екрани: сервер віддає їх завжди, заглушка — теж.
       expect([lot.id, typeof lot.pickup_from, typeof lot.below_cost]).toEqual([lot.id, 'string', 'boolean']);
       if (lot.is_bundle) expect([lot.id, lot.bundle_items?.length ?? 0]).not.toEqual([lot.id, 0]);
       expect(extraKeys(lot, 'VenueLot', SCREEN_ONLY)).toEqual([]);
@@ -288,7 +288,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     for (const row of rows) expect(row.split(';')).toHaveLength(documented.length);
   });
 
-  it('новий лот заглушки має обов’язкове поле VenueLot below_cost, як і на сервері', async () => {
+  it('новий лот заглушки має обовʼязкове поле VenueLot below_cost, як і на сервері', async () => {
     const lot = await backend().lots.create({ name: 'Круасан', base_price_minor: 4500, quantity: 1, pickup_to: '2026-11-15T21:00:00+02:00' });
     expect(typeof lot.below_cost).toBe('boolean');
   });

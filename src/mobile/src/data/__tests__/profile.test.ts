@@ -3,7 +3,7 @@ import { createMockBackend, FIXTURE_ORDERS } from '../mockStore';
 import { DEFAULT_NOTIFICATIONS, loadNotificationPrefs, loadThemePreference, saveNotificationPrefs, saveThemePreference } from '../settings';
 
 describe('профіль (заглушка)', () => {
-  it('хто я: ім’я, роль і заклад за логіном', async () => {
+  it('хто я: імʼя, роль і заклад за логіном', async () => {
     const me = await createMockBackend({ delayMs: 0 }).profile.me('cashier.olena');
     expect(me).toEqual({ staff: expect.objectContaining({ login: 'cashier.olena', display_name: 'Олена Коваль', role: 'cashier' }), venue: expect.objectContaining({ name: 'Пекарня «Жито»' }) });
   });
@@ -19,7 +19,7 @@ describe('профіль (заглушка)', () => {
     expect(after.published_lots).toBe(before.published_lots + 1);
   });
 
-  it('немає зв’язку → помилка', async () => {
+  it('немає звʼязку → помилка', async () => {
     await expect(createMockBackend({ delayMs: 0, fail: true }).profile.today()).rejects.toBeTruthy();
   });
 });

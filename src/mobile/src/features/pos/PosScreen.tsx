@@ -295,7 +295,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
         <EmptyState
           icon={forbidden ? 'error' : 'cloud_off'}
           tone={forbidden ? 'error' : 'primary'}
-          title={forbidden ? 'Немає доступу' : 'Немає зв’язку'}
+          title={forbidden ? 'Немає доступу' : 'Немає звʼязку'}
           text={forbidden ? FORBIDDEN_TEXT : `Не вдалося завантажити дані каси. ${NETWORK_TEXT}`}
           actionLabel={forbidden ? undefined : 'Спробувати ще раз'}
           onAction={forbidden ? undefined : () => {
