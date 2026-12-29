@@ -25,6 +25,8 @@ export interface PlatformVenueRecord {
   version: number;
   /** Storage key of the cleaned photo; null when the venue has none. */
   photoKey: string | null;
+  /** The venue network it belongs to (PRD 7); null when none. */
+  networkId: string | null;
   createdAt: Date;
 }
 
@@ -40,10 +42,11 @@ interface PlatformVenueRow {
   active_lot_count: number;
   version: number;
   photo_key: string | null;
+  network_id: string | null;
   created_at: Date;
 }
 
-const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.version, v.photo_key, v.created_at,
+const VENUE_SELECT = `SELECT v.id, v.name, v.address, v.latitude, v.longitude, v.timezone, v.suspended_at, v.version, v.photo_key, v.network_id, v.created_at,
          (SELECT count(*)::int FROM users u WHERE u.venue_id = v.id AND u.is_active) AS active_staff_count,
          (SELECT count(*)::int FROM lots l
            WHERE l.venue_id = v.id AND l.status = 'active' AND l.pickup_to > now()) AS active_lot_count
@@ -62,6 +65,7 @@ function toRecord(row: PlatformVenueRow): PlatformVenueRecord {
     activeLotCount: row.active_lot_count,
     version: row.version,
     photoKey: row.photo_key,
+    networkId: row.network_id,
     createdAt: row.created_at,
   };
 }

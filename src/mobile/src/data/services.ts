@@ -13,6 +13,9 @@ import { createApiFiscalService } from './api/fiscal';
 import { createApiPosService } from './api/pos';
 import { createApiRecognitionService } from './api/recognition';
 import { createApiPlatformService } from './api/platform';
+import { createApiNetworkService, createApiOperatorNetworkService } from './api/network';
+import { createMockNetworkService, createMockOperatorNetworkService } from './mockNetwork';
+import type { NetworkService, OperatorNetworkService } from './network';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
@@ -58,10 +61,12 @@ interface Services {
   platform: PlatformService;
   analytics: AnalyticsService;
   fiscal: FiscalService;
+  network: NetworkService;
+  operatorNetworks: OperatorNetworkService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, fiscal: createMockFiscalService() };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, fiscal: createMockFiscalService(), network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -78,6 +83,8 @@ function build(): Services {
     platform: createApiPlatformService(client),
     analytics: createApiAnalyticsService(client),
     fiscal: createApiFiscalService(client),
+    network: createApiNetworkService(client),
+    operatorNetworks: createApiOperatorNetworkService(client),
   };
 }
 
@@ -96,3 +103,5 @@ export const posService = services.pos;
 export const pricingService = services.pricing;
 export const fiscalService = services.fiscal;
 export const closingDiscountService = services.closingDiscount;
+export const networkService = services.network;
+export const operatorNetworkService = services.operatorNetworks;

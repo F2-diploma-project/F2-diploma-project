@@ -120,6 +120,7 @@ export interface PlatformVenueResponse {
   active_lot_count: number;
   version: number;
   photo_url: string | null;
+  network_id: string | null;
   created_at: string;
 }
 
@@ -146,6 +147,7 @@ export function toPlatformVenueResponse(venue: PlatformVenueRecord): PlatformVen
     active_lot_count: venue.activeLotCount,
     version: venue.version,
     photo_url: venuePhotoUrl(venue),
+    network_id: venue.networkId,
     created_at: venue.createdAt.toISOString(),
   };
 }

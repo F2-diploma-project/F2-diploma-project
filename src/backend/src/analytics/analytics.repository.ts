@@ -83,14 +83,14 @@ const IN_PERIOD = `o.venue_id = $1
   AND o.purchased_at < (($3::date + 1)::timestamp AT TIME ZONE v.timezone)`;
 
 /** Journal rows: the order, its lot, the lot's menu photo and the give-out record. */
-const JOURNAL_FROM = `orders o
+export const JOURNAL_FROM = `orders o
        JOIN venues v ON v.id = o.venue_id
        JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id
        LEFT JOIN menu_items m ON m.venue_id = l.venue_id AND m.id = l.menu_item_id
        LEFT JOIN redemption_log r ON r.order_id = o.order_id`;
 
 /** Pickup state of a journal row, as the service names it (redeemed / not picked up / awaiting). */
-const STATE_OF_ROW = `CASE WHEN o.status = 'refunded' THEN 'refunded' WHEN r.order_id IS NOT NULL THEN 'redeemed' WHEN l.pickup_to <= now() THEN 'not_picked_up' ELSE 'awaiting' END`;
+export const STATE_OF_ROW = `CASE WHEN o.status = 'refunded' THEN 'refunded' WHEN r.order_id IS NOT NULL THEN 'redeemed' WHEN l.pickup_to <= now() THEN 'not_picked_up' ELSE 'awaiting' END`;
 
 /** Read-only SQL over orders and lots; days are the venue's own (venues.timezone). */
 @Injectable()

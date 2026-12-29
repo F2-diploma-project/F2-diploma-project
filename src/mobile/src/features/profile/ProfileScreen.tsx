@@ -14,7 +14,7 @@ import { size, space, useTheme, type ThemePreference } from '../../theme';
 import { MetricCard } from '../analytics/MetricCard';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
 
-const ROLE_LABEL: Record<Me['staff']['role'], string> = { cashier: 'Касир', admin: 'Адміністратор' };
+const ROLE_LABEL: Record<Me['staff']['role'], string> = { cashier: 'Касир', admin: 'Адміністратор', owner: 'Власник мережі' };
 const VERSION = appConfig.expo.version.split('.').slice(0, 2).join('.');
 
 type Load = { state: 'loading' } | { state: 'ready'; me: Me; today: TodaySummary | null; pos: PosStatus | null; fiscal: { connected: boolean } | null; staff: string | null } | { state: 'error' };
@@ -45,10 +45,12 @@ interface Props {
   onNotifications: () => void;
   onHelp: () => void;
   onSignOut: () => void;
+  /** Власник мережі в точці (PRD 7): назва точки й «Змінити точку» в шапці. */
+  networkPoint?: { name: string; onSwitch: () => void };
 }
 
 /** Профіль касира (хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід) або «Налаштування» адміністратора. */
-export function ProfileScreen({ variant = 'cashier', login, service, posService, fiscalService, staffService, onStaff, onPos, onFiscal, onPricing, onClosingDiscount, onNotifications, onHelp, onSignOut }: Props) {
+export function ProfileScreen({ variant = 'cashier', login, service, posService, fiscalService, staffService, onStaff, onPos, onFiscal, onPricing, onClosingDiscount, onNotifications, onHelp, onSignOut, networkPoint }: Props) {
   const [signOutAsk, setSignOutAsk] = useState(false);
   const isAdmin = variant === 'admin';
   const t = useTheme();
@@ -125,7 +127,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
               </View>
               <View style={[styles.row, styles.shrink, { gap: t.space.sm }]}>
                 {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
-                <Text style={[t.type.bodySmall, styles.shrink, { color: c.onSurfaceVariant }]}>{me.venue.name}</Text>
+                <Text style={[t.type.bodySmall, styles.shrink, { color: c.onSurfaceVariant }]}>{networkPoint?.name ?? me.venue.name}</Text>
               </View>
             </View>
           </View>
@@ -171,8 +173,16 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
-      <ScreenHeader title={isAdmin ? 'Налаштування' : 'Профіль'} />
+      <ScreenHeader
+        title={isAdmin ? 'Налаштування' : 'Профіль'}
+        action={networkPoint ? { icon: 'storefront', label: 'Змінити точку', onPress: networkPoint.onSwitch } : undefined}
+      />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset, gap: t.space.md }}>
+        {networkPoint ? (
+          <View style={[card, { paddingVertical: t.space.xs }]}>
+            <SettingsRow icon="storefront" title="Точка мережі" subtitle={networkPoint.name} onPress={networkPoint.onSwitch} />
+          </View>
+        ) : null}
         {top}
         <View style={[card, { paddingVertical: t.space.xs }]}>
           <SettingsRow icon="dark_mode" title="Тема" />

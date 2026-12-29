@@ -5,6 +5,8 @@ import { Pool } from 'pg';
 import { TEST_DB_SCHEMA } from './support/test-env';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_fismig`;
+/** Migrations newer than the fiscal one (venue network), rolled back first. */
+const MIGRATIONS_AFTER_FISCAL = 1;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {
@@ -104,6 +106,7 @@ describe('fiscal receipts migration (PRD 6.6, architecture D3)', () => {
 
   it('refuses to roll back while a refunded order exists, then rolls back cleanly and applies again', async () => {
     await pool.query(`UPDATE orders SET status = 'refunded', refunded_at = now() WHERE order_id = $1`, [orderId]);
+    for (let i = 0; i < MIGRATIONS_AFTER_FISCAL; i += 1) migrate('down', MIGRATION_SCHEMA);
     expect(() => {
       migrate('down', MIGRATION_SCHEMA);
     }).toThrow(/Refunded orders exist/);

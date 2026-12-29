@@ -55,21 +55,37 @@ export interface ApiClient {
   onSessionExpired(listener: () => void): () => void;
   /** Роль із чинного короткого ключа (лише щоб обрати екрани; права перевіряє сервер). */
   role(): Promise<string | null>;
+  /** Точка власника мережі з чинного короткого ключа (`venue_id`); null — «Усі точки» чи не власник. */
+  actingVenue(): Promise<string | null>;
+  /** Власник мережі: нова пара ключів для точки чи «Усіх точок» (`POST /v1/auth/switch-venue`). */
+  switchVenue(venueId: string | null): Promise<void>;
   /** Повна адреса й заголовок із ключем — щоб показати файл (напр. фото закладу) у `<Image>`. */
   authorized(path: string): Promise<{ uri: string; headers: Record<string, string> }>;
 }
 
-/** Поле `role` з тіла JWT (без перевірки підпису — це робить сервер). */
-export function roleFromToken(token: string): string | null {
+/** Тіло JWT (без перевірки підпису — це робить сервер). */
+function claimsOf(token: string): Record<string, unknown> | null {
   const part = token.split('.')[1];
   if (!part) return null;
   try {
     const json = globalThis.atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
     const claims: unknown = JSON.parse(json);
-    return isRecord(claims) && typeof claims.role === 'string' ? claims.role : null;
+    return isRecord(claims) ? claims : null;
   } catch {
     return null;
   }
+}
+
+/** Поле `role` з тіла JWT (без перевірки підпису — це робить сервер). */
+export function roleFromToken(token: string): string | null {
+  const role = claimsOf(token)?.role;
+  return typeof role === 'string' ? role : null;
+}
+
+/** Поле `venue_id` з тіла JWT; null — немає. */
+export function venueFromToken(token: string): string | null {
+  const venue = claimsOf(token)?.venue_id;
+  return typeof venue === 'string' ? venue : null;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -202,6 +218,18 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
 
     async role() {
       return roleFromToken(await validAccessToken());
+    },
+
+    async actingVenue() {
+      return venueFromToken(await validAccessToken());
+    },
+
+    async switchVenue(venueId) {
+      // Як і тихе оновлення: дочекатися його, щоб передати вже новий довгий ключ.
+      await refreshing?.catch(() => undefined);
+      const refreshToken = await storage.getItem(REFRESH_TOKEN_KEY);
+      if (!refreshToken) return expire();
+      await accept(await request('POST', '/v1/auth/switch-venue', { refresh_token: refreshToken, venue_id: venueId }));
     },
 
     async authorized(path) {

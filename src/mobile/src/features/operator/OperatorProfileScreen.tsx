@@ -9,8 +9,8 @@ import { SettingsRow } from '../profile/SettingsRow';
 
 const VERSION = appConfig.expo.version.split('.').slice(0, 2).join('.');
 
-/** «Профіль» оператора платформи: хто увійшов, тема, «Вийти», версія — як групи налаштувань персоналу. */
-export function OperatorProfileScreen({ login, onSignOut }: { login: string; onSignOut: () => void }) {
+/** «Профіль» оператора платформи (і власника мережі, `roleLabel`): хто увійшов, тема, «Вийти», версія — як групи налаштувань персоналу. */
+export function OperatorProfileScreen({ login, roleLabel = 'Оператор платформи', onSignOut }: { login: string; roleLabel?: string; onSignOut: () => void }) {
   const t = useTheme();
   const c = t.colors;
   const inset = useBottomNavInset();
@@ -30,7 +30,7 @@ export function OperatorProfileScreen({ login, onSignOut }: { login: string; onS
           </View>
           <View style={[styles.flex, { gap: 2 }]}>
             <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{login}</Text>
-            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Оператор платформи</Text>
+            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{roleLabel}</Text>
           </View>
         </View>
         <View style={[card, { paddingVertical: t.space.xs }]}>

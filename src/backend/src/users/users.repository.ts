@@ -16,6 +16,8 @@ export interface StaffRecord {
 /** Any account that can sign in: a venue's employee or the platform operator (venueId null). */
 export interface LoginRecord extends Omit<StaffRecord, 'venueId'> {
   venueId: string | null;
+  /** Network owners only: their network. */
+  networkId: string | null;
   /** True while the account's venue is suspended by the platform operator. */
   venueSuspended: boolean;
   passwordHash: string;
@@ -35,6 +37,7 @@ interface StaffRow {
 
 interface LoginRow extends Omit<StaffRow, 'venue_id'> {
   venue_id: string | null;
+  network_id: string | null;
   venue_suspended: boolean;
   password_hash: string;
   locked_until: Date | null;
@@ -82,7 +85,7 @@ export interface Anonymization {
 export const usersRepository = {
   async findForLogin(db: Queryable, login: string): Promise<LoginRecord | undefined> {
     const result = await db.query<LoginRow>(
-      `SELECT u.id, u.venue_id, u.login, u.display_name, u.role, u.is_active, u.created_at,
+      `SELECT u.id, u.venue_id, u.network_id, u.login, u.display_name, u.role, u.is_active, u.created_at,
               u.password_hash, u.locked_until, u.anonymized_at, (v.suspended_at IS NOT NULL) AS venue_suspended
        FROM users u LEFT JOIN venues v ON v.id = u.venue_id
        WHERE lower(u.login) = lower($1)`,
@@ -93,6 +96,7 @@ export const usersRepository = {
     return {
       id: row.id,
       venueId: row.venue_id,
+      networkId: row.network_id,
       venueSuspended: row.venue_suspended,
       login: row.login,
       displayName: row.display_name,

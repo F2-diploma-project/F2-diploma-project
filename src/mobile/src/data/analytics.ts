@@ -49,6 +49,9 @@ export interface SaleRecord {
   redeemed_at: string | null;
   /** Фіскальний чек продажу; `null` — чека немає. */
   fiscal_receipt: OrderReceipt | null;
+  /** Лише зведений журнал мережі (PRD 7): точка продажу. */
+  venue_id?: string;
+  venue_name?: string;
 }
 
 export interface JournalDay {
@@ -72,6 +75,8 @@ export interface SalesJournal {
 export interface SalesQuery {
   from: string;
   to: string;
+  /** Лише зведений журнал мережі: одна точка. */
+  venue_id?: string;
   state?: SaleState;
   cursor?: string;
   limit?: number;

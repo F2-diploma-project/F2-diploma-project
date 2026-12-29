@@ -26,6 +26,10 @@ export interface TestApp {
   reset: () => Promise<void>;
   createVenue: (overrides?: Partial<VenueSeed>) => Promise<string>;
   createStaff: (seed: StaffSeed) => Promise<string>;
+  /** A venue network (PRD 7); `venueIds` join it. */
+  createNetwork: (name?: string, venueIds?: string[]) => Promise<string>;
+  /** A network owner who can log in with TEST_PASSWORD. */
+  createOwner: (networkId: string, login: string) => Promise<string>;
   login: (login: string, password?: string) => Promise<TokenPairBody>;
 }
 
@@ -95,7 +99,7 @@ export async function createTestApp(extraImports: ModuleMetadata['imports'] = []
       await pool.query('TRUNCATE recognition_jobs, category_pairs CASCADE');
       await clearBucket();
       await app.get<RecognitionQueue>(RECOGNITION_QUEUE).queues.main.obliterate({ force: true });
-      await pool.query('TRUNCATE redemption_log, qr_tokens, orders, lot_status_history, lot_bundle_items, lots, menu_items, categories, api_keys, refresh_tokens, users, venues CASCADE');
+      await pool.query('TRUNCATE redemption_log, qr_tokens, orders, lot_status_history, lot_bundle_items, lots, menu_items, categories, api_keys, refresh_tokens, users, venues, networks CASCADE');
       await redis.flushdb();
     },
     createVenue: async (overrides = {}) => {
@@ -118,6 +122,24 @@ export async function createTestApp(extraImports: ModuleMetadata['imports'] = []
       const row = result.rows[0];
       if (!row) throw new Error('Staff account was not created');
       return row.id;
+    },
+    createNetwork: async (name = 'Мережа «Хліб»', venueIds = []) => {
+      const result = await pool.query<{ id: string }>('INSERT INTO networks (name) VALUES ($1) RETURNING id', [name]);
+      const id = result.rows[0]?.id;
+      if (!id) throw new Error('Network was not created');
+      if (venueIds.length > 0) await pool.query('UPDATE venues SET network_id = $1 WHERE id = ANY($2::uuid[])', [id, venueIds]);
+      return id;
+    },
+    createOwner: async (networkId, login) => {
+      const passwordHash = await hasher.hash(TEST_PASSWORD);
+      const result = await pool.query<{ id: string }>(
+        `INSERT INTO users (network_id, login, display_name, password_hash, role)
+         VALUES ($1, $2, $2, $3, 'owner') RETURNING id`,
+        [networkId, login, passwordHash],
+      );
+      const id = result.rows[0]?.id;
+      if (!id) throw new Error('Owner was not created');
+      return id;
     },
     login: async (login, password = TEST_PASSWORD) => {
       const response = await request(server).post('/v1/auth/login').send({ login, password }).expect(200);

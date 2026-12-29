@@ -21,6 +21,8 @@ export interface PlatformVenue {
   version: number;
   /** Шлях до фото на сервері (з токеном оператора); null — фото немає, показуємо іконку. */
   photo_url: string | null;
+  /** Мережа закладів (PRD 7); null — заклад не в мережі. */
+  network_id: string | null;
   created_at: string;
 }
 

@@ -68,6 +68,8 @@ tags:
     description: Лоти для B2C-модуля.
   - name: Orders
     description: Підтвердження покупок і видача QR-кодів для B2C-модуля.
+  - name: Network
+    description: Мережа закладів для власника (роль `owner`, PRD 7).
   - name: System
     description: Службові виклики.
 
@@ -2032,7 +2034,7 @@ paths:
       tags: [Staff]
       operationId: getMe
       summary: Хто я і мій заклад
-      description: 'Роль: `admin` або `cashier`. Дані для профілю: ім''я, роль, назва й фото закладу.'
+      description: 'Роль: `admin` або `cashier` (зокрема власник мережі в режимі точки — тоді `staff.role` = `owner`). Дані для профілю: ім''я, роль, назва й фото закладу.'
       responses:
         '200':
           description: Профіль працівника.
@@ -2311,6 +2313,633 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # --- Мережа закладів (PRD 7, рішення Марії 2026-12-29) ---
+
+  /v1/auth/switch-venue:
+    post:
+      tags: [Network]
+      operationId: switchVenue
+      summary: Власник мережі переходить у точку чи в «Усі точки»
+      description: |
+        Роль: `owner` (у будь-якому режимі). `venue_id` — точка своєї мережі (власник працює в ній з правами
+        адміністратора) або `null` — «Усі точки». Переданий refresh-токен замінюється новим у тому самому ланцюзі,
+        тож вихід завершує всі режими цього входу. Точка іншої мережі, без мережі чи призупинена — `404`.
+        Після `POST /v1/auth/refresh` власник лишається у вибраній точці, якщо доступ до неї є, інакше — «Усі точки».
+      x-required-roles: [owner]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchVenueRequest'
+      responses:
+        '200':
+          description: Нову пару токенів для вибраного режиму видано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Access-токен недійсний або refresh-токен не належить цьому входу, прострочений чи вже використаний.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/network:
+    get:
+      tags: [Network]
+      operationId: getMyNetwork
+      summary: Моя мережа і її точки
+      description: 'Роль: `owner` (у будь-якому режимі). Точки — за назвою.'
+      x-required-roles: [owner]
+      responses:
+        '200':
+          description: Мережа власника.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerNetwork'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/network/analytics/summary:
+    get:
+      tags: [Network]
+      operationId: getNetworkSummary
+      summary: Зведена аналітика мережі й порівняння точок
+      description: |
+        Роль: `owner`. Те саме, що `GET /v1/venue/analytics/summary`, разом по всіх точках мережі (кожна — за своїм
+        часовим поясом) і для кожної точки; точки — від більшого відновленого доходу. Призупинені точки входять у
+        підсумок. Кеш 300 с, ключ залежить від складу мережі.
+      x-required-roles: [owner]
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [day, week, month]
+      responses:
+        '200':
+          description: Зведення за період.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/network/analytics/sales:
+    get:
+      tags: [Network]
+      operationId: listNetworkSales
+      summary: Зведений журнал продажів мережі
+      description: |
+        Роль: `owner`. Як `GET /v1/venue/analytics/sales`, але по всіх точках мережі, з назвою точки в кожному рядку.
+        `venue_id` — лише ця точка; точка поза мережею — `404`. Дні рахуються за часовим поясом кожної точки.
+      x-required-roles: [owner]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: venue_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [awaiting, not_picked_up, redeemed]
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Сторінка журналу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkSalesJournal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/network/analytics/export:
+    get:
+      tags: [Network]
+      operationId: exportNetworkSales
+      summary: Спільний експорт для бухгалтера (CSV)
+      description: |
+        Роль: `owner`. Як `GET /v1/venue/analytics/export`, з рядками всіх точок мережі й першою колонкою «Точка».
+      x-required-roles: [owner]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Файл CSV.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="network-sales-<from>-<to>.csv"`'
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/network/closing-discount:
+    get:
+      tags: [Network]
+      operationId: listNetworkClosingDiscounts
+      summary: «Знижка до закриття» кожної точки мережі
+      description: 'Роль: `owner`. Щоб вибрати точку-джерело для копіювання; точки — за назвою.'
+      x-required-roles: [owner]
+      responses:
+        '200':
+          description: Правила точок.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [venue_id, rule]
+                      properties:
+                        venue_id:
+                          type: string
+                          format: uuid
+                        rule:
+                          $ref: '#/components/schemas/ClosingDiscount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/network/closing-discount/copy:
+    post:
+      tags: [Network]
+      operationId: copyClosingDiscount
+      summary: Скопіювати «Знижку до закриття» з точки на всі інші
+      description: |
+        Роль: `owner`. Правило точки `from_venue_id` (увімкнено/вимкнено й кроки) записується в усі інші точки мережі,
+        зокрема призупинені (рішення Марії 2026-12-29), однією транзакцією. Поточні ціни лотів не підвищуються.
+        Точка поза мережею — `404`.
+      x-required-roles: [owner]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_venue_id]
+              additionalProperties: false
+              properties:
+                from_venue_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Правило записано.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated_venues_count, rule]
+                properties:
+                  updated_venues_count:
+                    type: integer
+                    minimum: 0
+                  rule:
+                    $ref: '#/components/schemas/ClosingDiscount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks:
+    get:
+      tags: [Platform]
+      operationId: listNetworks
+      summary: Мережі закладів
+      description: 'Роль: `operator`. Нові мережі — першими.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Мережі.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NetworkListItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Platform]
+      operationId: createNetwork
+      summary: Створити мережу
+      description: 'Роль: `operator`. Нова мережа без точок і власників.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NetworkNameRequest'
+      responses:
+        '201':
+          description: Мережу створено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks/{networkId}:
+    parameters:
+      - $ref: '#/components/parameters/NetworkId'
+    get:
+      tags: [Platform]
+      operationId: getNetwork
+      summary: Мережа з точками й власниками
+      description: 'Роль: `operator`.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Мережа.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Platform]
+      operationId: renameNetwork
+      summary: Перейменувати мережу
+      description: 'Роль: `operator`. `version` — версія, яку бачив оператор; застаріла → 409 `VERSION_CONFLICT`.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/NetworkNameRequest'
+                - type: object
+                  required: [version]
+                  properties:
+                    version:
+                      type: integer
+                      minimum: 1
+      responses:
+        '200':
+          description: Мережу перейменовано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Мережу вже змінено (`VERSION_CONFLICT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks/{networkId}/venues:
+    parameters:
+      - $ref: '#/components/parameters/NetworkId'
+    post:
+      tags: [Platform]
+      operationId: addNetworkVenue
+      summary: Додати заклад до мережі
+      description: 'Роль: `operator`. Заклад в іншій мережі → 409 `VENUE_IN_OTHER_NETWORK`; уже в цій — без змін.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [venue_id]
+              additionalProperties: false
+              properties:
+                venue_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Мережа після зміни.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Заклад уже в іншій мережі (`VENUE_IN_OTHER_NETWORK`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: VENUE_IN_OTHER_NETWORK
+                message: The venue already belongs to another network.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks/{networkId}/venues/{venueId}:
+    parameters:
+      - $ref: '#/components/parameters/NetworkId'
+      - name: venueId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [Platform]
+      operationId: removeNetworkVenue
+      summary: Вивести заклад з мережі
+      description: 'Роль: `operator`. Дані закладу лишаються; власники мережі втрачають до нього доступ одразу.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Мережа після зміни.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks/{networkId}/owners:
+    parameters:
+      - $ref: '#/components/parameters/NetworkId'
+    post:
+      tags: [Platform]
+      operationId: addNetworkOwner
+      summary: Додати власника мережі
+      description: 'Роль: `operator`. Ті самі поля й обмеження, що й для адміністратора закладу.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCashierRequest'
+      responses:
+        '201':
+          description: Власника додано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Логін зайнятий (`LOGIN_TAKEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks/{networkId}/owners/{userId}/password:
+    parameters:
+      - $ref: '#/components/parameters/NetworkId'
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Platform]
+      operationId: resetNetworkOwnerPassword
+      summary: Скинути пароль власника
+      description: 'Роль: `operator`. Знімає блокування входу; чинні сесії власника відкликаються.'
+      x-required-roles: [operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetAdminPasswordRequest'
+      responses:
+        '204':
+          description: Пароль змінено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/platform/networks/{networkId}/owners/{userId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/NetworkId'
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Platform]
+      operationId: deactivateNetworkOwner
+      summary: Вимкнути власника
+      description: 'Роль: `operator`. Власник більше не входить; усі його сесії відкликано, чинні токени перестають діяти одразу.'
+      x-required-roles: [operator]
+      responses:
+        '200':
+          description: Власника вимкнено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -3245,6 +3874,14 @@ components:
         minimum: 1
 
   parameters:
+    NetworkId:
+      name: networkId
+      in: path
+      required: true
+      description: Ідентифікатор мережі закладів.
+      schema:
+        type: string
+        format: uuid
     VenueId:
       name: venueId
       in: path
@@ -3461,6 +4098,7 @@ components:
             - IMAGE_TOO_LARGE
             - ITEM_ALREADY_REVIEWED
             - POS_ACCOUNT_TAKEN
+            - VENUE_IN_OTHER_NETWORK
             - VERSION_CONFLICT
             - INVALID_STATE_TRANSITION
             - LOT_HAS_ORDERS
@@ -3546,7 +4184,8 @@ components:
           $ref: '#/components/schemas/DisplayName'
         role:
           type: string
-          enum: [admin, cashier]
+          enum: [admin, cashier, owner]
+          description: '`owner` — власник мережі (лише у відповідях оператору про мережу).'
         is_active:
           type: boolean
         created_at:
@@ -3555,7 +4194,7 @@ components:
 
     PlatformVenue:
       type: object
-      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, version, photo_url, created_at]
+      required: [id, name, address, latitude, longitude, timezone, status, active_staff_count, active_lot_count, version, photo_url, network_id, created_at]
       properties:
         id:
           type: string
@@ -3582,6 +4221,10 @@ components:
         active_staff_count:
           type: integer
           minimum: 0
+        network_id:
+          type: [string, 'null']
+          format: uuid
+          description: Мережа закладів, до якої належить заклад (PRD 7); `null` — не в мережі.
         active_lot_count:
           type: integer
           minimum: 0
@@ -3736,7 +4379,8 @@ components:
               $ref: '#/components/schemas/DisplayName'
             role:
               type: string
-              enum: [admin, cashier]
+              enum: [admin, cashier, owner]
+              description: '`owner` — власник мережі, що працює в цій точці з правами адміністратора.'
         venue:
           type: object
           required: [name, photo_url]
@@ -5106,6 +5750,167 @@ components:
               items_count:
                 type: integer
                 minimum: 0
+
+    SwitchVenueRequest:
+      type: object
+      required: [refresh_token, venue_id]
+      additionalProperties: false
+      properties:
+        refresh_token:
+          type: string
+          minLength: 20
+          maxLength: 2048
+        venue_id:
+          type: [string, 'null']
+          format: uuid
+          description: Точка своєї мережі; `null` — «Усі точки».
+
+    NetworkVenue:
+      type: object
+      required: [id, name, address, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended]
+
+    OwnerNetwork:
+      type: object
+      required: [id, name, venues]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        venues:
+          type: array
+          items:
+            $ref: '#/components/schemas/NetworkVenue'
+
+    NetworkNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    NetworkListItem:
+      type: object
+      required: [id, name, version, venues_count, owners_count, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        venues_count:
+          type: integer
+          minimum: 0
+        owners_count:
+          type: integer
+          minimum: 0
+          description: Активні власники.
+        created_at:
+          type: string
+          format: date-time
+
+    NetworkDetail:
+      type: object
+      required: [id, name, version, created_at, venues, owners]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        venues:
+          type: array
+          items:
+            $ref: '#/components/schemas/NetworkVenue'
+        owners:
+          type: array
+          description: Власники мережі (і вимкнені).
+          items:
+            $ref: '#/components/schemas/Staff'
+
+    NetworkSummary:
+      type: object
+      required: [period, recovered_revenue_minor, saved_items_count, currency, generated_at, cached, venues]
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+        recovered_revenue_minor:
+          type: integer
+          minimum: 0
+        saved_items_count:
+          type: integer
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/Currency'
+        generated_at:
+          type: string
+          format: date-time
+        cached:
+          type: boolean
+        venues:
+          type: array
+          description: Точки мережі, від більшого відновленого доходу.
+          items:
+            type: object
+            required: [venue_id, name, status, recovered_revenue_minor, saved_items_count]
+            properties:
+              venue_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              status:
+                type: string
+                enum: [active, suspended]
+              recovered_revenue_minor:
+                type: integer
+                minimum: 0
+              saved_items_count:
+                type: integer
+                minimum: 0
+
+    NetworkSalesJournal:
+      allOf:
+        - $ref: '#/components/schemas/SalesJournal'
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/SaleRecord'
+                  - type: object
+                    required: [venue_id, venue_name]
+                    properties:
+                      venue_id:
+                        type: string
+                        format: uuid
+                      venue_name:
+                        type: string
 
     SalesJournal:
       type: object

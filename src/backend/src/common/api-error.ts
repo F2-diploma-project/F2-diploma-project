@@ -35,6 +35,7 @@ export type ErrorCode =
   | 'IMAGE_TOO_LARGE'
   | 'ITEM_ALREADY_REVIEWED'
   | 'POS_ACCOUNT_TAKEN'
+  | 'VENUE_IN_OTHER_NETWORK'
   | 'INTERNAL_ERROR';
 
 export interface ErrorBody {
@@ -90,6 +91,11 @@ export class ApiError extends HttpException {
       code: 'POS_ACCOUNT_TAKEN',
       message: 'POS account is already connected to another venue.',
     });
+  }
+
+  /** The venue already belongs to another network (PRD 7, FR-NET-02). */
+  static venueInOtherNetwork(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, { code: 'VENUE_IN_OTHER_NETWORK', message: 'The venue already belongs to another network.' });
   }
 
   static invalidImage(): ApiError {

@@ -71,7 +71,8 @@ describe('Навігація оператора платформи', () => {
   it('з головної — «Заклади»; екрани персоналу ведуть туди ж', async () => {
     await renderRouter(routes, { initialUrl: '/' });
     expect(await header('Заклади')).toBeOnTheScreen();
-    expect(screen.getByRole('tab', { name: 'Заклади' })).toBeSelected();
+    // Пункт нижньої навігації й вкладка «Заклади / Мережі» (PRD 7) — обидва вибрані.
+    for (const tab of screen.getAllByRole('tab', { name: 'Заклади' })) expect(tab).toBeSelected();
     await renderRouter(routes, { initialUrl: '/lots' });
     expect(await header('Заклади')).toBeOnTheScreen();
   });

@@ -2,11 +2,11 @@ import { CanActivate, ExecutionContext, Injectable, Logger } from '@nestjs/commo
 import { Reflector } from '@nestjs/core';
 import { ApiError } from '../common/api-error';
 import { HttpRequest } from '../common/http-types';
-import { API_KEY_KEY, IS_PUBLIC_KEY, Principal, Role, ROLES_KEY } from './access-policy';
+import { API_KEY_KEY, IS_PUBLIC_KEY, OWNER_KEY, Principal, Role, ROLES_KEY } from './access-policy';
 
 /**
  * Deny by default: a route passes only if it is @Public(), an @ApiKeyAuth() route called with a valid key,
- * or lists the caller's role in @Roles().
+ * an @OwnerAccess() route called by a network owner (either mode), or lists the caller's role in @Roles().
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -23,6 +23,8 @@ export class RolesGuard implements CanActivate {
       if (request.apiClient !== undefined) return true;
       throw ApiError.unauthorized();
     }
+
+    if (this.reflector.getAllAndOverride<boolean | undefined>(OWNER_KEY, targets) === true && request.owner !== undefined) return true;
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, targets) ?? [];
     const user = request.user as Principal | undefined;

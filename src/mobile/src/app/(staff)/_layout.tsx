@@ -68,8 +68,9 @@ export default function StaffLayout() {
   const { session } = useAuth();
   if (!session) return <Redirect href="/login" />;
   if (session.role === 'operator') return <Redirect href="/venues" />;
+  if (session.role === 'owner') return <Redirect href="/network" />;
   return (
-    <OrdersProvider key={session.login} service={ordersService}>
+    <OrdersProvider key={`${session.login}:${session.owner?.venueId ?? ''}`} service={ordersService}>
       <Stack screenOptions={{ headerShown: false }} />
       <BottomNavFabAbove value={session.role === 'admin'}>
         <NewOrderToastHost />

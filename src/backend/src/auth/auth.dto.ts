@@ -1,4 +1,4 @@
-import { IsString, Length, Matches } from 'class-validator';
+import { IsString, IsUUID, Length, Matches, ValidateIf } from 'class-validator';
 
 /** Shared limits of LoginRequest / CreateCashierRequest in docs/api/openapi.yaml. */
 export const LOGIN_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -22,4 +22,11 @@ export class RefreshRequest {
   @IsString()
   @Length(20, 2048)
   refresh_token!: string;
+}
+
+/** `SwitchVenueRequest`: the owner's current refresh token (rotated in its chain) and the point, or null for all points. */
+export class SwitchVenueRequest extends RefreshRequest {
+  @ValidateIf((_object, value) => value !== null)
+  @IsUUID()
+  venue_id!: string | null;
 }

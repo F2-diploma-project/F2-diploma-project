@@ -46,13 +46,14 @@ function SaleCard({ sale, onOpen }: { sale: SaleRecord; onOpen?: (orderId: strin
   const c = t.colors;
   const details = `× ${sale.quantity} · ${formatMoney(sale.unit_price_minor)} · куплено о ${formatTime(sale.purchased_at)}`;
   return (
-    <Pressable testID="sale-card" accessible accessibilityRole={onOpen ? 'button' : undefined} onPress={onOpen ? () => onOpen(sale.order_id) : undefined} accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
+    <Pressable testID="sale-card" accessible accessibilityRole={onOpen ? 'button' : undefined} onPress={onOpen ? () => onOpen(sale.order_id) : undefined} accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${sale.venue_name ? `${sale.venue_name}, ` : ''}${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Thumb photo={sale.photo_url} size={t.size.thumbLg} />
       <View style={[styles.flex, { gap: t.space.sm }]}>
         <View style={[styles.top, { gap: t.space.md }]}>
           <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{sale.lot_name}</Text>
           <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{formatMoney(sale.total_minor)}</Text>
         </View>
+        {sale.venue_name ? <Text style={[t.type.bodySmall, { color: c.onSurface }]}>{sale.venue_name}</Text> : null}
         <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{details}</Text>
         <View style={[styles.start, { gap: t.space.sm }]}>
           <SaleTag sale={sale} />
@@ -63,12 +64,30 @@ function SaleCard({ sale, onOpen }: { sale: SaleRecord; onOpen?: (orderId: strin
   );
 }
 
-/** «Журнал продажів» адміністратора: кожен продаж за період, за днями, з фільтром за станом видачі (рішення Марії 2026-12-21). */
-export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now = systemNow }: { service: AnalyticsService; onBack: () => void; onClose: () => void; onOpenOrder?: (orderId: string) => void; now?: () => Date }) {
+/**
+ * «Журнал продажів» адміністратора: кожен продаж за період, за днями, з фільтром за станом видачі (рішення Марії 2026-12-21).
+ * З `venues` — зведений журнал мережі (PRD 7): назва точки в рядку й фільтр «Усі точки» / точка.
+ */
+export function SalesJournalScreen({
+  service,
+  venues,
+  onBack,
+  onClose,
+  onOpenOrder,
+  now = systemNow,
+}: {
+  service: Pick<AnalyticsService, 'sales'>;
+  venues?: { id: string; name: string }[];
+  onBack: () => void;
+  onClose: () => void;
+  onOpenOrder?: (orderId: string) => void;
+  now?: () => Date;
+}) {
   const t = useTheme();
   const c = t.colors;
   const [period, setPeriod] = useState<LedgerPeriod>('today');
   const [filter, setFilter] = useState<SaleState | 'all'>('all');
+  const [venue, setVenue] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   /** Номер запиту: сторінка, що прийшла після зміни періоду чи фільтра, відкидається. */
@@ -77,8 +96,9 @@ export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now 
   const today = range.to;
 
   const query = useCallback(
-    (cursor?: string) => service.sales({ ...ledgerRange(period, now()), state: filter === 'all' ? undefined : filter, cursor, limit: PAGE }),
-    [service, period, filter, now],
+    (cursor?: string) =>
+      service.sales({ ...ledgerRange(period, now()), venue_id: venue ?? undefined, state: filter === 'all' ? undefined : filter, cursor, limit: PAGE }),
+    [service, period, filter, venue, now],
   );
 
   useEffect(() => {
@@ -116,8 +136,16 @@ export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now 
   const header = (
     <>
       <TopBar title="Журнал продажів" onBack={onBack} onClose={onClose} />
-      <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
+      <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }}>
         <SegmentTabs items={LEDGER_PERIODS} value={period} onChange={(next) => change(() => setPeriod(next))} />
+        {venues && venues.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel="Точка" contentContainerStyle={{ gap: t.space.sm }}>
+            <FilterChip role="radio" label="Усі точки" selected={venue === null} onPress={() => change(() => setVenue(null))} />
+            {venues.map((v) => (
+              <FilterChip key={v.id} role="radio" label={v.name} selected={venue === v.id} onPress={() => change(() => setVenue(v.id))} />
+            ))}
+          </ScrollView>
+        ) : null}
       </View>
     </>
   );

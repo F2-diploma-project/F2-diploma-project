@@ -2,7 +2,8 @@
 import type { StaffRole } from './auth';
 
 export interface Me {
-  staff: { id: string; login: string; display_name: string; role: StaffRole };
+  /** `owner` — власник мережі, що працює в цій точці (PRD 7). */
+  staff: { id: string; login: string; display_name: string; role: StaffRole | 'owner' };
   /** `photo` — у API `photo_url`; число — вбудоване тестове фото заглушки. */
   venue: { name: string; photo: string | number | null };
 }

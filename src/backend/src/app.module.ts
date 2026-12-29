@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { LotsModule } from './lots/lots.module';
 import { OrdersModule } from './orders/orders.module';
 import { PosModule } from './pos/pos.module';
+import { NetworkModule } from './network/network.module';
 import { PlatformModule } from './platform/platform.module';
 import { RecognitionModule } from './recognition/recognition.module';
 import { RedemptionModule } from './redemption/redemption.module';
@@ -26,6 +27,7 @@ import { StaffModule } from './staff/staff.module';
     RedemptionModule,
     RecognitionModule,
     PlatformModule,
+    NetworkModule,
     AnalyticsModule,
     PosModule,
     FiscalModule,
