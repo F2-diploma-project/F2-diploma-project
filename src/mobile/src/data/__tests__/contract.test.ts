@@ -11,6 +11,7 @@ import { addDays, isoDate } from '../analytics';
 import type { AuthErrorCode } from '../auth';
 import type { MenuErrorCode, MenuItemInput, MenuItemPatch } from '../menu';
 import { FIXTURE_CATEGORIES, FIXTURE_LOTS, FIXTURE_MENU, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
+import { createMockFiscalService } from '../mockFiscal';
 import { createMockPlatformService } from '../mockPlatform';
 import type { PickupErrorCode } from '../pickup';
 import type { PlatformErrorCode } from '../platform';
@@ -239,6 +240,17 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(mismatches(await platform.createApiKey('Новий'), schemaOf('CreatedApiKey'))).toEqual([]);
   });
 
+  it('фіскальні чеки: стан каси заглушки має форму FiscalConnection, запит підключення — FiscalConnectionInput', async () => {
+    const fiscal = createMockFiscalService({ delayMs: 0 });
+    const off = await fiscal.get();
+    const on = await fiscal.connect({ license_key: 'lic-key-123456', pin_code: '1234' });
+    for (const conn of [off, on, await fiscal.setEnabled(false)]) {
+      expect(mismatches(conn, schemaOf('FiscalConnection'))).toEqual([]);
+      expect(extraKeys(conn, 'FiscalConnection')).toEqual([]);
+    }
+    expect(extraKeys({ license_key: 'x', pin_code: '1', enabled: true }, 'FiscalConnectionInput')).toEqual([]);
+  });
+
   it('аналітика: показники, динаміка, журнал продажів і звіт за зміну заглушки мають форму схем API', async () => {
     const a = backend().analytics;
     const summary = await a.summary('week');
@@ -319,7 +331,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
 
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {
     // Record змушує додати сюди кожен новий код: тоді тест звірить його з API.
-    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, RATE_LIMITED: true };
+    const pickup: Record<Exclude<PickupErrorCode, 'NETWORK'>, true> = { TOKEN_NOT_FOUND: true, TOKEN_ALREADY_USED: true, TOKEN_EXPIRED: true, ORDER_REFUNDED: true, RATE_LIMITED: true };
     const auth: Record<Exclude<AuthErrorCode, 'NETWORK' | 'TOO_MANY_REQUESTS'>, true> = { INVALID_CREDENTIALS: true, ACCOUNT_LOCKED: true };
     // VALIDATION і NOT_FOUND застосунок визначає за статусом (400/404), а не за кодом, тож їх тут немає.
     const staff: Record<Exclude<StaffErrorCode, 'NETWORK' | 'VALIDATION' | 'NOT_FOUND'>, true> = { LOGIN_TAKEN: true, FORBIDDEN: true };

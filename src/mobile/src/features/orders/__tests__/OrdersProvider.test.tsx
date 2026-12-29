@@ -17,6 +17,7 @@ const order = (id: string, extra: Partial<VenueOrder> = {}): VenueOrder => ({
   purchased_at: '2026-12-15T14:00:00.000Z',
   status: 'awaiting_pickup',
   redeemed_at: null,
+  refunded_at: null,
   today: true,
   expired: false,
   ...extra,
@@ -29,7 +30,7 @@ function fakeService(initial: VenueOrder[]) {
     if (current instanceof Error) throw current;
     return current;
   });
-  const service: OrdersService = { list, get: async () => order('x') };
+  const service: OrdersService = { list, get: async () => order('x'), retryReceipt: jest.fn(), refund: jest.fn() };
   return { service, list, set: (next: VenueOrder[] | Error) => (current = next) };
 }
 

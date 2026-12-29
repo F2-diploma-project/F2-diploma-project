@@ -5,6 +5,7 @@ import { createMockBackend, FIXTURE_ORDERS } from '../../../data/mockStore';
 import { CodeEntryScreen } from '../CodeEntryScreen';
 import { IssuedScreen } from '../IssuedScreen';
 import { OrderScreen } from '../OrderScreen';
+import { PickupError } from '../../../data/pickup';
 import { ScannerScreen } from '../ScannerScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
@@ -190,6 +191,30 @@ describe('Замовлення', () => {
     expect(h.onScan).toHaveBeenCalled();
     await user.press(screen.getByRole('button', { name: 'Ввести код вручну' }));
     expect(h.onManual).toHaveBeenCalled();
+  });
+
+  it('повернене замовлення: «Замовлення повернено. Видавати його не потрібно.», без кнопки видачі (TC-13.1)', async () => {
+    const base = service();
+    const refunded = { ...base, lookup: async (ref: Parameters<typeof base.lookup>[0]) => ({ ...(await base.lookup(ref)), status: 'refunded' as const }) };
+    await wrap(<OrderScreen service={refunded} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
+    expect(await screen.findByText('Замовлення повернено. Видавати його не потрібно.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Видати замовлення' })).toBeNull();
+  });
+
+  it('замовлення повернули між переглядом і видачею (409 ORDER_REFUNDED) — той самий текст (TC-13.2)', async () => {
+    const base = service();
+    let refundedNow = false;
+    const svc = {
+      lookup: async (ref: Parameters<typeof base.lookup>[0]) => ({ ...(await base.lookup(ref)), ...(refundedNow ? { status: 'refunded' as const } : {}) }),
+      redeem: () => {
+        refundedNow = true;
+        return Promise.reject(new PickupError('ORDER_REFUNDED'));
+      },
+    };
+    const user = userEvent.setup();
+    await wrap(<OrderScreen service={svc} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
+    await user.press(await screen.findByRole('button', { name: 'Видати замовлення' }));
+    expect(await screen.findByText('Замовлення повернено. Видавати його не потрібно.')).toBeOnTheScreen();
   });
 
   it('«Видати» вимикається на час запиту — друге натискання не видає вдруге', async () => {

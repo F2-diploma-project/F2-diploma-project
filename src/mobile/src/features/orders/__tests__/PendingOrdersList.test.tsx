@@ -10,7 +10,7 @@ const wrap = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
 const order = (id: string, extra: Partial<VenueOrder> = {}): VenueOrder => ({
   order_id: id, lot_name: `Лот ${id}`, photo: null, quantity: 2, unit_price_minor: 6900, total_minor: 13800, currency: 'UAH',
   pickup_from: '2026-12-15T17:00:00.000Z', pickup_to: '2026-12-15T19:00:00.000Z', purchased_at: '2026-12-15T14:00:00.000Z',
-  status: 'awaiting_pickup', redeemed_at: null, today: true, expired: false, ...extra,
+  status: 'awaiting_pickup', redeemed_at: null, refunded_at: null, today: true, expired: false, ...extra,
 });
 
 describe('Очікують видачі', () => {

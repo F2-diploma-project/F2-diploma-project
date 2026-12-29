@@ -67,7 +67,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
       onIssued(await service.redeem(pickupRef, { allowLate }));
     } catch (e: unknown) {
       // Стан змінився між переглядом і видачею (видали з іншої каси, минув термін) — показуємо актуальний.
-      if (e instanceof PickupError && (e.code === 'TOKEN_ALREADY_USED' || e.code === 'TOKEN_EXPIRED')) reload();
+      if (e instanceof PickupError && (e.code === 'TOKEN_ALREADY_USED' || e.code === 'TOKEN_EXPIRED' || e.code === 'ORDER_REFUNDED')) reload();
       else setLoad({ state: 'error', code: e instanceof PickupError && e.code === 'RATE_LIMITED' ? 'RATE_LIMITED' : 'NETWORK' });
     } finally {
       inFlight.current = false;
@@ -124,7 +124,12 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     const late = isLate(order, now);
     const until = formatTime(order.pickup_to);
     let banner: React.ReactNode;
-    if (order.status === 'picked_up') {
+    if (order.status === 'refunded') {
+      banner = <Banner kind="warn" icon="cached" text="Замовлення повернено. Видавати його не потрібно." />;
+      actions = [
+        <ActionButton key="Сканувати інше" label="Сканувати інше" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />,
+      ];
+    } else if (order.status === 'picked_up') {
       const at = order.redeemed_at ?? order.pickup_to;
       const when = sameDay(new Date(at), now) ? `сьогодні о ${formatTime(at)}` : `о ${formatTime(at)}`;
       banner = <Banner kind="warn" icon="warning" text={`Це замовлення вже видано ${when}. Повторно видати не можна.`} />;

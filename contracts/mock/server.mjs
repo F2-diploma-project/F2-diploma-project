@@ -348,6 +348,8 @@ export function createMockServer(options = {}) {
       confirmation_code: order.confirmation.confirmation_code,
       status: order.pickupStatus,
       qr_image: { mime_type: 'image/png', data_base64: QR_PNG_BASE64 },
+      // The mock venue issues no fiscal receipts (contract: null when the venue has them off).
+      fiscal_receipt: null,
       pickup_from: order.lot.pickup_from,
       pickup_to: order.lot.pickup_to,
       venue: order.lot.venue,

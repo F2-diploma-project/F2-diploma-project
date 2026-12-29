@@ -40,7 +40,7 @@ export interface OrderPreview {
   currency: string;
   pickup_from: string;
   pickup_to: string;
-  status: 'awaiting_pickup' | 'picked_up';
+  status: 'awaiting_pickup' | 'picked_up' | 'refunded';
   redeemed_at: string | null;
 }
 

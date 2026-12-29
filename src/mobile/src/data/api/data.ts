@@ -7,7 +7,7 @@ import { MenuError, type Category, type MenuItem, type MenuService } from '../me
 import type { ClosingDiscount, ClosingDiscountService } from '../closingDiscount';
 import { PricingError, type PricingService, type PricingSettings } from '../pricing';
 import { PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../pickup';
-import { OrdersError, type OrdersService, type VenueOrder } from '../orders';
+import { OrdersError, type OrderReceipt, type OrdersErrorCode, type OrdersService, type VenueOrder } from '../orders';
 import { StaffError, type Staff, type StaffService } from '../staff';
 import { LotError, type AllergenCode, type LotsService, type PhotoSource, type StaffLot, type SurpriseQuote, type VenueLotStatus } from '../types';
 import { ApiRequestError, type ApiClient } from './client';
@@ -196,8 +196,8 @@ export function createApiLotsService(client: ApiClient): LotsService {
   };
 }
 
-type PickupCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED';
-const PICKUP_CODES: readonly string[] = ['TOKEN_NOT_FOUND', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED'] satisfies PickupCode[];
+type PickupCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED';
+const PICKUP_CODES: readonly string[] = ['TOKEN_NOT_FOUND', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED', 'ORDER_REFUNDED'] satisfies PickupCode[];
 
 function toPickupError(e: unknown): PickupError {
   if (e instanceof ApiRequestError) {
@@ -360,11 +360,19 @@ export function createApiClosingDiscountService(client: ApiClient): ClosingDisco
 type ApiVenueOrder = Omit<VenueOrder, 'photo'> & { photo_url: string | null };
 const fromApiOrder = async (client: ApiClient, { photo_url, ...rest }: ApiVenueOrder): Promise<VenueOrder> => ({ ...rest, photo: await photoFromApi(client, photo_url) });
 
+function ordersErrorCode(e: unknown): OrdersErrorCode {
+  if (!(e instanceof ApiRequestError)) return 'NETWORK';
+  if (e.status === 404) return 'NOT_FOUND';
+  if (e.status === 403) return 'FORBIDDEN';
+  if (e.status === 409) return e.code === 'ORDER_ALREADY_REFUNDED' ? 'ALREADY_REFUNDED' : 'NOT_RETRYABLE';
+  return 'NETWORK';
+}
+
 async function ordersCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    throw new OrdersError(e instanceof ApiRequestError && e.status === 404 ? 'NOT_FOUND' : 'NETWORK');
+    throw new OrdersError(ordersErrorCode(e));
   }
 }
 
@@ -373,6 +381,8 @@ export function createApiOrdersService(client: ApiClient): OrdersService {
   return {
     list: () => ordersCall(async () => Promise.all((await client.get<{ orders: ApiVenueOrder[] }>('/v1/venue/orders')).orders.map((o) => fromApiOrder(client, o)))),
     get: (orderId) => ordersCall(async () => fromApiOrder(client, await client.get<ApiVenueOrder>(`/v1/venue/orders/${encodeURIComponent(orderId)}`))),
+    retryReceipt: (orderId) => ordersCall(() => client.request<OrderReceipt>('POST', `/v1/venue/orders/${encodeURIComponent(orderId)}/fiscal-receipt/retry`)),
+    refund: (orderId) => ordersCall(async () => fromApiOrder(client, await client.request<ApiVenueOrder>('POST', `/v1/venue/orders/${encodeURIComponent(orderId)}/refund`))),
   };
 }
 

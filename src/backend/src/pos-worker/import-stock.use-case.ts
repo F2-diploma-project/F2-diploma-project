@@ -9,7 +9,7 @@ import type { PosLeftover, PosProvider } from '../pos/pos-provider.port';
 import { PosImportWarningCode, posRepository } from '../pos/pos.repository';
 import { POS_CLOCK, POS_LOT_WRITER, POS_MENU_WRITER, POS_PROVIDER, TOKEN_CIPHER } from '../pos/pos.tokens';
 import type { PosClock } from '../pos/pos.tokens';
-import { TokenCipher } from '../pos/token-cipher';
+import { SecretCipher } from '../common/secret-cipher';
 
 interface StockCounts {
   created: number;
@@ -57,7 +57,7 @@ export class ImportStockUseCase {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(POS_PROVIDER) private readonly provider: PosProvider,
-    @Inject(TOKEN_CIPHER) private readonly cipher: TokenCipher,
+    @Inject(TOKEN_CIPHER) private readonly cipher: SecretCipher,
     @Inject(POS_MENU_WRITER) private readonly menu: PosMenuWriter,
     @Inject(POS_LOT_WRITER) private readonly lots: PosLotWriter,
     @Inject(POS_CLOCK) private readonly clock: PosClock,
