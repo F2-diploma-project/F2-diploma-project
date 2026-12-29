@@ -1,3 +1,4 @@
+import type { OrderReceiptView } from '../common/sale-receipts.port';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { DATE_PATTERN } from './analytics-dates';
@@ -53,7 +54,7 @@ export const JOURNAL_MAX_DAYS = 31;
 export const JOURNAL_PAGE_DEFAULT = 50;
 export const JOURNAL_PAGE_MAX = 100;
 
-export const SALE_STATES = ['awaiting', 'not_picked_up', 'redeemed'] as const;
+export const SALE_STATES = ['awaiting', 'not_picked_up', 'redeemed', 'refunded'] as const;
 export type SaleState = (typeof SALE_STATES)[number];
 
 export class SalesQuery extends PeriodQuery {
@@ -88,6 +89,8 @@ export interface SaleRecord {
   pickup_to: string;
   state: SaleState;
   redeemed_at: string | null;
+  /** The fiscal receipt of the sale (PRD 6); null without one or without the fiscal module. */
+  fiscal_receipt: OrderReceiptView | null;
 }
 
 export interface SalesJournal {

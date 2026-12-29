@@ -6,7 +6,7 @@ import type { PosMenuWriter } from '../pos/pos-menu-writer.port';
 import type { PosProvider } from '../pos/pos-provider.port';
 import { posRepository } from '../pos/pos.repository';
 import { POS_MENU_WRITER, POS_PROVIDER, TOKEN_CIPHER } from '../pos/pos.tokens';
-import { TokenCipher } from '../pos/token-cipher';
+import { SecretCipher } from '../common/secret-cipher';
 
 /**
  * One menu import (UC-4): reads the POS menu with the venue's decrypted token and writes it to the catalog,
@@ -19,7 +19,7 @@ export class ImportMenuUseCase {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(POS_PROVIDER) private readonly provider: PosProvider,
-    @Inject(TOKEN_CIPHER) private readonly cipher: TokenCipher,
+    @Inject(TOKEN_CIPHER) private readonly cipher: SecretCipher,
     @Inject(POS_MENU_WRITER) private readonly menu: PosMenuWriter,
   ) {}
 

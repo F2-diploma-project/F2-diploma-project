@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../common/api-error';
+import type { StaffRole } from '../auth/access-policy';
+import { SALE_RECEIPTS_READER, SALE_RECEIPTS_WRITER, type SaleReceiptsReader, type SaleReceiptsWriter } from '../common/sale-receipts.port';
 import { Env } from '../config/env';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { toLotResponse } from '../lots/lots.dto';
 import { LotsService } from '../lots/lots.service';
 import { deriveOrderSecrets, hashQrToken, randomConfirmationCode } from './order-secrets';
-import { OrderConfirmation, OrderConfirmationRequest, OrderQr, toVenueOrder, VenueOrder, VenueOrderList } from './orders.dto';
+import { OrderConfirmation, OrderConfirmationRequest, OrderQr, toBuyerReceipt, toVenueOrder, VenueOrder, VenueOrderList } from './orders.dto';
 import { OrderRecord, ordersRepository } from './orders.repository';
 import { renderQrPng } from './qr-image';
 
@@ -62,21 +64,51 @@ export class OrdersService {
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly lots: LotsService,
     config: ConfigService<Env, true>,
+    /** Absent when the fiscal module is not loaded: orders work the same, with no receipts (FR-FIS-18). */
+    @Optional() @Inject(SALE_RECEIPTS_WRITER) private readonly receipts?: SaleReceiptsWriter,
+    @Optional() @Inject(SALE_RECEIPTS_READER) private readonly reader?: SaleReceiptsReader,
   ) {
     this.qrSecret = config.get('QR_TOKEN_SECRET', { infer: true });
   }
 
   /** The venue's orders awaiting pickup (list "Очікують видачі" and new-order polling), without any redemption secret. */
-  async listForVenue(venueId: string): Promise<VenueOrderList> {
+  async listForVenue(venueId: string, role: StaffRole): Promise<VenueOrderList> {
     const orders = await ordersRepository.listAwaitingForVenue(this.pool, venueId, VENUE_ORDERS_LIMIT);
-    return { orders: orders.map(toVenueOrder) };
+    return { orders: await this.withReceipts(venueId, role, orders.map(toVenueOrder)) };
+  }
+
+  /** The admin also sees each order's fiscal receipt (null without one); the cashier never does (UC-5). */
+  private async withReceipts(venueId: string, role: StaffRole, orders: VenueOrder[]): Promise<VenueOrder[]> {
+    if (role !== 'admin') return orders;
+    const receipts = this.reader ? await this.reader.findForOrders(venueId, orders.map((order) => order.order_id)) : null;
+    return orders.map((order) => ({ ...order, fiscal_receipt: receipts?.get(order.order_id) ?? null }));
   }
 
   /** One order of the venue; another venue's order is the same 404 as a missing one. */
-  async getForVenue(venueId: string, orderId: string): Promise<VenueOrder> {
+  async getForVenue(venueId: string, orderId: string, role: StaffRole): Promise<VenueOrder> {
     const order = await ordersRepository.findForVenue(this.pool, venueId, orderId);
     if (!order) throw ApiError.orderNotFound(orderId);
-    return toVenueOrder(order);
+    const [view] = await this.withReceipts(venueId, role, [toVenueOrder(order)]);
+    if (!view) throw ApiError.orderNotFound(orderId);
+    return view;
+  }
+
+  /**
+   * «Оформити повернення» (UC-7, PRD 6.13): any order of the venue, given out or not, with no time limit. The lot's
+   * stock does not change; the money goes back through the buyer's app. The order row is locked first, so a
+   * concurrent give-out or a second refund waits and then sees `refunded`.
+   */
+  async refund(venueId: string, orderId: string, userId: string): Promise<VenueOrder> {
+    await withTransaction(this.pool, async (client) => {
+      const order = await ordersRepository.lockForRefund(client, venueId, orderId);
+      if (!order) throw ApiError.orderNotFound(orderId);
+      if (order.status === 'refunded') throw ApiError.orderAlreadyRefunded(orderId);
+      await ordersRepository.markRefunded(client, orderId, userId);
+      await this.receipts?.onRefunded(client, { orderId, venueId });
+    });
+    this.logger.log(JSON.stringify({ event: 'order.refunded', order_id: orderId, user_id: userId }));
+    void this.receipts?.afterCommit(orderId);
+    return this.getForVenue(venueId, orderId, 'admin');
   }
 
   /** Idempotent by order_id: a repeat with the same data returns the first result and takes nothing more. */
@@ -98,10 +130,12 @@ export class OrdersService {
     if (!order) throw ApiError.orderNotFound(orderId);
     const lot = toLotResponse(await this.lots.getPublished(order.lotId));
     const { token } = deriveOrderSecrets(this.qrSecret, order.orderId);
+    const receipts = this.reader ? await this.reader.findForOrders(order.venueId, [order.orderId]) : null;
     return {
       order_id: order.orderId,
       confirmation_code: order.confirmationCode,
-      status: order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+      status: order.status === 'refunded' ? 'refunded' : order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+      fiscal_receipt: toBuyerReceipt(receipts?.get(order.orderId)),
       qr_image: { mime_type: 'image/png', data_base64: await renderQrPng(token) },
       pickup_from: lot.pickup_from,
       pickup_to: lot.pickup_to,
@@ -156,10 +190,19 @@ export class OrdersService {
         purchasedAt: new Date(body.purchased_at),
         tokenHash: hashQrToken(secrets.token),
       });
+      await this.receipts?.onConfirmed(client, {
+        orderId,
+        venueId: lot.venueId,
+        lotId: lot.id,
+        lotName: lot.name,
+        quantity: body.quantity,
+        unitPriceMinor: body.unit_price_minor,
+      });
       return { created: true, confirmation: toConfirmation(order) };
     });
     if (result.created) {
       this.logger.log(JSON.stringify({ event: 'order.confirmed', order_id: orderId, lot_id: body.lot_id }));
+      void this.receipts?.afterCommit(orderId);
     }
     return result;
   }

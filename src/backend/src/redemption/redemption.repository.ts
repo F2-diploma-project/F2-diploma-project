@@ -19,6 +19,7 @@ export interface PickupOrder {
   photoKey: string | null;
   isSurprise: boolean;
   surpriseHint: string | null;
+  refunded: boolean;
 }
 
 interface PickupRow {
@@ -36,11 +37,12 @@ interface PickupRow {
   photo_key: string | null;
   is_surprise: boolean;
   surprise_hint: string | null;
+  refunded: boolean;
 }
 
 const PICKUP_SELECT = `SELECT o.order_id, o.confirmation_code, l.name AS lot_name, o.quantity, o.unit_price_minor,
          o.currency, l.pickup_from, l.pickup_to, l.pickup_to <= now() AS expired, q.used_at,
-         l.id AS lot_id, l.photo_key, l.is_surprise, l.surprise_hint
+         l.id AS lot_id, l.photo_key, l.is_surprise, l.surprise_hint, o.status = 'refunded' AS refunded
   FROM qr_tokens q
   JOIN orders o ON o.order_id = q.order_id
   JOIN lots l ON l.venue_id = o.venue_id AND l.id = o.lot_id`;
@@ -67,6 +69,7 @@ function toPickupOrder(row: PickupRow): PickupOrder {
     photoKey: row.photo_key,
     isSurprise: row.is_surprise,
     surpriseHint: row.surprise_hint,
+    refunded: row.refunded,
   };
 }
 
@@ -87,6 +90,15 @@ export const redemptionRepository = {
    * `used_at IS NULL` and changes nothing (design doc, section 2.3.3.2). Null when the token is used or expired.
    * The deadline is the lot's current pickup_to, so a window the venue moved after the sale applies.
    */
+  /** The first lock of a give-out: the order row, so a refund in progress finishes first (PRD 6.13). */
+  async lockOrder(client: PoolClient, orderId: string): Promise<{ refunded: boolean } | null> {
+    const result = await client.query<{ refunded: boolean }>(
+      `SELECT status = 'refunded' AS refunded FROM orders WHERE order_id = $1 FOR UPDATE`,
+      [orderId],
+    );
+    return result.rows[0] ?? null;
+  },
+
   async markUsed(client: PoolClient, orderId: string, allowLate: boolean): Promise<{ usedAt: Date; late: boolean } | null> {
     const result = await client.query<{ used_at: Date; late: boolean }>(
       `UPDATE qr_tokens q SET used_at = now()
@@ -101,7 +113,7 @@ export const redemptionRepository = {
   },
 
   async logRedemption(client: PoolClient, orderId: string, cashierId: string, redeemedAt: Date, late: boolean): Promise<void> {
-    await client.query(`UPDATE orders SET status = 'redeemed', updated_at = now() WHERE order_id = $1`, [orderId]);
+    await client.query(`UPDATE orders SET status = 'redeemed', updated_at = now() WHERE order_id = $1 AND status = 'confirmed'`, [orderId]);
     await client.query(
       'INSERT INTO redemption_log (order_id, cashier_id, redeemed_at, late) VALUES ($1, $2, $3, $4)',
       [orderId, cashierId, redeemedAt, late],

@@ -1,6 +1,6 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useAuth } from '../../../data/auth';
-import { posService, profileService, staffService } from '../../../data/services';
+import { fiscalService, posService, profileService, staffService } from '../../../data/services';
 import { ProfileScreen } from '../../../features/profile/ProfileScreen';
 
 /** «Ще» адміністратора — «Налаштування». */
@@ -16,9 +16,11 @@ export default function AdminSettings() {
       login={session.login}
       service={profileService}
       posService={posService}
+      fiscalService={fiscalService}
       staffService={staffService}
       onStaff={() => router.push('/settings/staff')}
       onPos={() => router.push('/pos')}
+      onFiscal={() => router.push('/settings/fiscal')}
       onPricing={() => router.push('/settings/pricing')}
       onClosingDiscount={() => router.push('/settings/closing-discount')}
       onNotifications={() => router.push('/settings/notifications')}

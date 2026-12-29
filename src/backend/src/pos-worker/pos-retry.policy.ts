@@ -1,6 +1,6 @@
 import { PosTokenRejectedError, PosUnavailableError } from '../pos/pos-provider.port';
 import type { PosImportErrorCode } from '../pos/pos.repository';
-import { TokenKeyMismatchError } from '../pos/token-cipher';
+import { TokenKeyMismatchError } from '../common/secret-cipher';
 
 export { posRetryJobOptions } from '../pos/pos.queue';
 
