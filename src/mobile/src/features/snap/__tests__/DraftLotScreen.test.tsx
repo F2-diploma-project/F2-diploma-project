@@ -93,6 +93,28 @@ describe('Чернетка лота', () => {
 describe('Нижче собівартості (TC-12.12, TC-12.13)', () => {
   const BELOW = { below_cost: true, price_floor_minor: 7000 };
 
+  it('опублікований лот: заголовок «Лот», «Залишок», «Ціна, ₴», лише «Зберегти»', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    await backend.lots.publish('lot-syrnyk');
+    const onSaved = jest.fn();
+    const user = userEvent.setup();
+    await render(<ThemeProvider><DraftLotScreen lotId="lot-syrnyk" service={backend.lots} onBack={jest.fn()} onSaved={onSaved} onPublished={jest.fn()} /></ThemeProvider>);
+    await screen.findByDisplayValue('Сирник із родзинками');
+    expect(screen.getByText('Лот')).toBeOnTheScreen();
+    expect(screen.queryByText('Чернетка лота')).toBeNull();
+    expect(screen.getByText('Опубліковано')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Залишок')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Забрати до')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Ціна, ₴')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Опублікувати' })).toBeNull();
+    const update = jest.spyOn(backend.lots, 'update');
+    await user.clear(screen.getByLabelText('Залишок'));
+    await user.type(screen.getByLabelText('Залишок'), '1');
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('lot-syrnyk', expect.objectContaining({ quantity: 1 })));
+    expect(onSaved).toHaveBeenCalledWith('active');
+  });
+
   it('адміністратор: ціна нижче порога — підказка із сумою «70,00 ₴»', async () => {
     const { user } = await setup('lot-syrnyk', { admin: true, lot: BELOW });
     await user.clear(screen.getByLabelText('Нова ціна, ₴'));

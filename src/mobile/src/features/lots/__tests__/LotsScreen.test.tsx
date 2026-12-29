@@ -92,6 +92,16 @@ describe('Екран «Лоти» касира', () => {
       expect(onOpenLot).not.toHaveBeenCalled();
     });
 
+    it('активний звичайний лот відкривається в редакторі лота', async () => {
+      const user = userEvent.setup();
+      const service = createMockLotsService({ delayMs: 0 });
+      const [active] = await service.list('active');
+      const onOpenLot = jest.fn();
+      await render(<ThemeProvider><LotsScreen service={service} onOpenLot={onOpenLot} /></ThemeProvider>);
+      await user.press(await screen.findByLabelText(new RegExp(`^${active.name}`)));
+      expect(onOpenLot).toHaveBeenCalledWith(active.id);
+    });
+
     it('без обробника кнопки немає', async () => {
       await show();
       await screen.findByText('Круасан з мигдалем');
