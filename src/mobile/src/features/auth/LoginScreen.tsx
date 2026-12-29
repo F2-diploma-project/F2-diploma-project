@@ -22,7 +22,7 @@ const errorText = (e: unknown): string => {
     if (e.code === 'ACCOUNT_LOCKED') return `Забагато невдалих спроб. Спробуйте після ${e.lockedUntil ? formatTime(e.lockedUntil) : 'кількох хвилин'}.`;
     if (e.code === 'TOO_MANY_REQUESTS') return 'Забагато спроб. Зачекайте хвилину й спробуйте ще раз.';
   }
-  return 'Немає зв’язку. Перевірте інтернет і спробуйте ще раз.';
+  return 'Немає звʼязку. Перевірте інтернет і спробуйте ще раз.';
 };
 
 export function LoginScreen({ service, onSignedIn }: { service: AuthService; onSignedIn: (session: StaffSession) => void }) {
@@ -35,8 +35,8 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
 
-  const loginError = touched && !LOGIN_PATTERN.test(login.trim()) ? 'Лише латинські літери, цифри, крапка, дефіс або підкреслення' : null;
-  const passwordError = touched && password.length < PASSWORD_MIN ? `Щонайменше ${PASSWORD_MIN} символів` : null;
+  const loginError = !touched ? null : !login.trim() ? 'Вкажіть логін' : !LOGIN_PATTERN.test(login.trim()) ? 'Лише латинські літери, цифри, крапка, дефіс або підкреслення' : null;
+  const passwordError = !touched ? null : !password ? 'Вкажіть пароль' : password.length < PASSWORD_MIN ? `Щонайменше ${PASSWORD_MIN} символів` : null;
 
   const submit = async () => {
     setTouched(true);
@@ -112,9 +112,9 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
               <View style={styles.forgot}>
                 <AppButton variant="text" size="medium" label="Забули пароль?" onPress={() => setMessage({ kind: 'info', text: 'Пароль змінює адміністратор закладу. Зверніться до нього — він задасть новий.' })} />
               </View>
-              <AppButton label="Увійти" onPress={submit} loading={busy} disabled={busy || !login || !password} />
+              <AppButton label="Увійти" onPress={submit} loading={busy} disabled={busy} />
             </View>
-            <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>Роль — касир чи адміністратор — визначиться автоматично.</Text>
+            <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>Роль визначиться автоматично.</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -138,7 +138,7 @@ describe('Навігація оператора платформи', () => {
 
     await user.press(screen.getByRole('button', { name: 'Додати адміністратора' }));
     expect(await header('Новий адміністратор')).toBeOnTheScreen();
-    await user.type(screen.getByLabelText("Ім'я"), 'Ганна Шевчук');
+    await user.type(screen.getByLabelText("Імʼя"), 'Ганна Шевчук');
     await user.type(screen.getByLabelText('Логін'), 'admin.maria');
     await user.type(screen.getByLabelText('Тимчасовий пароль'), 'hanna-secret-pass');
     await user.press(screen.getByRole('button', { name: 'Додати адміністратора' }));
