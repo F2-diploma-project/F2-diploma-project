@@ -55,7 +55,7 @@ export function PricingSettingsScreen({ service, onBack, onSaved }: { service: P
           ) : (
             <EmptyState
               icon={forbidden ? 'error' : 'cloud_off'}
-              title={forbidden ? 'Немає доступу' : 'Немає зв’язку'}
+              title={forbidden ? 'Немає доступу' : 'Немає звʼязку'}
               text={forbidden ? FORBIDDEN_TEXT : 'Не вдалося відкрити ціни лотів. Перевірте інтернет і спробуйте ще раз.'}
               actionLabel={forbidden ? undefined : 'Спробувати ще раз'}
               onAction={forbidden ? undefined : () => {

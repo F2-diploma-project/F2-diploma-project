@@ -21,7 +21,7 @@ export const MARKUP_MAX = 100;
 export const DISCOUNT_RANGE_TEXT = `Від ${LOT_DISCOUNT_MIN} до ${LOT_DISCOUNT_MAX}`;
 export const MARKUP_RANGE_TEXT = `Від ${MARKUP_MIN} до ${MARKUP_MAX}`;
 
-/** `VALIDATION` — 400, сервер не прийняв значення; `FORBIDDEN` — 403, не адміністратор; `NETWORK` — немає зв'язку чи збій сервера. */
+/** `VALIDATION` — 400, сервер не прийняв значення; `FORBIDDEN` — 403, не адміністратор; `NETWORK` — немає звʼязку чи збій сервера. */
 export type PricingErrorCode = 'VALIDATION' | 'FORBIDDEN' | 'NETWORK';
 
 export class PricingError extends Error {

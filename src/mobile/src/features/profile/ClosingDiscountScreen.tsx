@@ -66,7 +66,7 @@ export function ClosingDiscountScreen({ service, onBack, onSaved }: { service: C
           ) : (
             <EmptyState
               icon={forbidden ? 'error' : 'cloud_off'}
-              title={forbidden ? 'Немає доступу' : 'Немає зв’язку'}
+              title={forbidden ? 'Немає доступу' : 'Немає звʼязку'}
               text={forbidden ? FORBIDDEN_TEXT : 'Не вдалося відкрити розклад знижки. Перевірте інтернет і спробуйте ще раз.'}
               actionLabel={forbidden ? undefined : 'Спробувати ще раз'}
               onAction={forbidden ? undefined : () => {

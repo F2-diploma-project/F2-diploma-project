@@ -53,7 +53,7 @@ describe('Журнал продажів', () => {
     expect(await screen.findByRole('header', { name: 'Продажів ще немає' })).toBeOnTheScreen();
   });
 
-  it('немає зв’язку — повтор', async () => {
+  it('немає звʼязку — повтор', async () => {
     await open(service({ fail: true }));
     expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });
