@@ -10,14 +10,17 @@ const wrap = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
 // Понеділок, 21 грудня 2026 року, 20:05.
 const now = () => new Date('2026-12-21T20:05:00');
 const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMockBackend({ delayMs: 0, now, ...opts }).analytics;
-const open = (opts: Parameters<typeof createMockBackend>[0] = {}) => wrap(<ShiftReportScreen service={service(opts)} now={now} onBack={jest.fn()} onClose={jest.fn()} />);
+const open = (opts: Parameters<typeof createMockBackend>[0] = {}) => wrap(<ShiftReportScreen service={service(opts)} now={now} onBack={jest.fn()} />);
 
 describe('Звіт за зміну', () => {
   it('підсумок дня і пʼять рядків чисел кожної позиції — зі штуками й грошима', async () => {
     await open();
-    expect(await screen.findByLabelText('Продано, 340,00 ₴, 7 шт · видано 4 · не забрали 2')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Списано, 200,00 ₴, 4 шт · ще в продажу 2')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Продано, 340,00 ₴, 7 шт · видано 4 · чекає 1 · не забрали 2')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Не продано, 200,00 ₴, 4 шт · ще в продажу 2')).toBeOnTheScreen();
     expect(screen.getByText('Позиції · понеділок, 21 грудня · виставлено 13 шт')).toBeOnTheScreen();
+    // П25: лише стрілка «Назад», без хрестика
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Закрити' })).toBeNull();
     const [croissant, bread] = screen.getAllByTestId('shift-item');
     expect(within(croissant).getByLabelText('Виставлено: 10 шт')).toBeOnTheScreen();
     expect(within(croissant).getByLabelText('Продано: 6 шт · 300,00 ₴')).toBeOnTheScreen();
@@ -39,7 +42,7 @@ describe('Звіт за зміну', () => {
   it('сюрприз — звичайна позиція з міткою «Сюрприз», окремого підсумку сюрпризів немає (TC-12.2, PRD 4.15)', async () => {
     const base = service();
     const svc = { ...base, shiftReport: async (date?: string) => { const r = await base.shiftReport(date); return { ...r, items: r.items.map((item, i) => (i === 0 ? { ...item, lot_name: 'Сюрприз · Випічка', is_surprise: true } : item)) }; } };
-    await wrap(<ShiftReportScreen service={svc} now={now} onBack={jest.fn()} onClose={jest.fn()} />);
+    await wrap(<ShiftReportScreen service={svc} now={now} onBack={jest.fn()} />);
     const [surprise, plain] = await screen.findAllByTestId('shift-item');
     expect(within(surprise as never).getByText('Випічка')).toBeOnTheScreen();
     expect(within(surprise as never).getByTestId('surprise-tag')).toBeOnTheScreen();
