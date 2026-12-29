@@ -31,7 +31,7 @@ export function AdminPasswordScreen({ service, venueId, adminId, adminName, onCl
   const [problem, setProblem] = useState<string | null>(null);
 
   const passwordError = password.length < PASSWORD_MIN ? `Щонайменше ${PASSWORD_MIN} символів · зараз ${password.length}` : password.length > PASSWORD_MAX ? `Не довше ${PASSWORD_MAX} символів` : null;
-  const repeatError = repeat !== password ? 'Паролі не збігаються' : null;
+  const repeatError = repeat !== password ? 'Паролі не збігаються. Введіть той самий пароль ще раз.' : null;
 
   const save = async () => {
     setTouched(true);

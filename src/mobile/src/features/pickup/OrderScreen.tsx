@@ -108,11 +108,11 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
         <EmptyState
           icon={limited ? 'timer' : 'cloud_off'}
           title={limited ? 'Забагато спроб' : 'Немає звʼязку'}
-          text={limited ? 'Код вводили надто часто. Зачекайте хвилину й спробуйте ще раз.' : 'Не вдалося перевірити замовлення. Перевірте інтернет і спробуйте ще раз.'}
+          text={limited ? 'Зачекайте хвилину й спробуйте ще раз.' : 'Не вдалося перевірити замовлення. Перевірте звʼязок і спробуйте ще раз.'}
           actions={
             <>
               <ActionButton label="Спробувати ще раз" onPress={reload} mode="filled" busy={busy} />
-              <ActionButton label="Сканувати інше" onPress={onScan} mode="outlined" icon="qr_code_scanner" busy={busy} />
+              <ActionButton label="Сканувати ще раз" onPress={onScan} mode="outlined" icon="qr_code_scanner" busy={busy} />
             </>
           }
         />
@@ -127,14 +127,14 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     if (order.status === 'refunded') {
       banner = <Banner kind="warn" icon="cached" text="Замовлення повернено. Видавати його не потрібно." />;
       actions = [
-        <ActionButton key="Сканувати інше" label="Сканувати інше" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />,
+        <ActionButton key="Сканувати наступне" label="Сканувати наступне" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />,
       ];
     } else if (order.status === 'picked_up') {
       const at = order.redeemed_at ?? order.pickup_to;
       const when = sameDay(new Date(at), now) ? `сьогодні о ${formatTime(at)}` : `о ${formatTime(at)}`;
       banner = <Banner kind="warn" icon="warning" text={`Це замовлення вже видано ${when}. Повторно видати не можна.`} />;
       actions = [
-        <ActionButton key="Сканувати інше" label="Сканувати інше" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />,
+        <ActionButton key="Сканувати наступне" label="Сканувати наступне" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />,
       ];
     } else if (late) {
       banner = <Banner kind="warn" icon="warning" text={`Час видачі минув о ${until}. Перевірте, чи замовлення ще є і чи воно придатне.`} />;

@@ -12,7 +12,7 @@ const codeOf = (e: unknown): PricingErrorCode => (e instanceof PricingError ? e.
 
 function saveErrorText(code: PricingErrorCode): string {
   if (code === 'FORBIDDEN') return FORBIDDEN_TEXT;
-  if (code === 'VALIDATION') return 'Сервер не прийняв значення. Перевірте знижку й націнку.';
+  if (code === 'VALIDATION') return 'Не вдалося зберегти значення. Перевірте знижку й націнку.';
   return 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.';
 }
 
@@ -56,7 +56,7 @@ export function PricingSettingsScreen({ service, onBack, onSaved }: { service: P
             <EmptyState
               icon={forbidden ? 'error' : 'cloud_off'}
               title={forbidden ? 'Немає доступу' : 'Немає звʼязку'}
-              text={forbidden ? FORBIDDEN_TEXT : 'Не вдалося відкрити ціни лотів. Перевірте інтернет і спробуйте ще раз.'}
+              text={forbidden ? FORBIDDEN_TEXT : 'Не вдалося відкрити ціни лотів. Перевірте звʼязок і спробуйте ще раз.'}
               actionLabel={forbidden ? undefined : 'Спробувати ще раз'}
               onAction={forbidden ? undefined : () => {
                 setLoad({ state: 'loading' });

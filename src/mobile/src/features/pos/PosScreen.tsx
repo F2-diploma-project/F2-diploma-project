@@ -63,7 +63,7 @@ function connectErrorText(code: PosErrorCode): string {
   if (code === 'FORBIDDEN') return FORBIDDEN_TEXT;
   if (code === 'TOKEN_REJECTED' || code === 'ACCOUNT_MISMATCH') return CREDENTIALS_TEXT;
   if (code === 'UNAVAILABLE') return 'Не вдалося перевірити ключ: Poster зараз недоступний. Спробуйте ще раз за кілька хвилин.';
-  if (code === 'VALIDATION') return 'Сервер не прийняв дані. Перевірте акаунт і ключ.';
+  if (code === 'VALIDATION') return 'Не вдалося підключити касу. Перевірте акаунт і ключ.';
   return `Не вдалося підключити касу. ${NETWORK_TEXT}`;
 }
 
@@ -308,7 +308,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
       <>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={[pad, { paddingTop: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }]} keyboardShouldPersistTaps="handled">
-            {connectProblem ? <Banner kind="error" icon="error" text={connectProblem} /> : <Banner kind="info" icon="info" text="Меню й залишки підтягуватимуться з Poster, а лоти створюватимуться автоматично." />}
+            {connectProblem ? <Banner kind="error" icon="error" text={connectProblem} /> : <Banner kind="info" icon="info" text="Меню й залишки імпортуватимуться з Poster, а лоти створюватимуться автоматично." />}
             <View style={{ gap: t.space.sm }}>
               <TextField
                 label="Акаунт Poster"
@@ -327,7 +327,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
                 background="surface"
                 value={token}
                 onChangeText={setToken}
-                hint="Адмінка Poster → Доступ → Інтеграції"
+                hint="Кабінет Poster → Доступ → Інтеграції"
                 error={tokenError}
                 secureTextEntry={!showToken}
                 autoCapitalize="none"

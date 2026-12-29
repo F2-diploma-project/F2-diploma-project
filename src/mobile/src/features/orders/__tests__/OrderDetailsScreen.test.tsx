@@ -32,7 +32,7 @@ describe('Деталі замовлення', () => {
     const user = userEvent.setup();
     await wrap(<OrderDetailsScreen service={service} orderId={order.order_id} onClose={noop} onScan={onScan} onManual={onManual} />);
     await user.press(await screen.findByRole('button', { name: 'Сканувати QR-код' }));
-    await user.press(screen.getByRole('button', { name: 'Ввести код' }));
+    await user.press(screen.getByRole('button', { name: 'Ввести код вручну' }));
     expect(onScan).toHaveBeenCalled();
     expect(onManual).toHaveBeenCalled();
   });

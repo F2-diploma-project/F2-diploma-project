@@ -93,7 +93,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
           {load.state === 'loading' ? (
             <ActivityIndicator color={c.primary} size="large" />
           ) : (
-            <EmptyState {...menuLoadError(load.code, 'Не вдалося відкрити позицію. Перевірте інтернет і спробуйте ще раз.')} actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
+            <EmptyState {...menuLoadError(load.code, 'Не вдалося відкрити позицію. Перевірте звʼязок і спробуйте ще раз.')} actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
           )}
         </View>
       </SafeAreaView>

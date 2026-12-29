@@ -23,5 +23,5 @@ export async function shareCsv(filename: string, csv: string): Promise<void> {
   if (file.exists) file.delete();
   file.create();
   await file.write(csv);
-  await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Продажі й списання' });
+  await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Продажі й непродане' });
 }

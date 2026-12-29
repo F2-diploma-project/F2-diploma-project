@@ -69,7 +69,7 @@ export function NetworkScreen({ service, onOpenPoint, onOpen }: { service: Netwo
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити мережу. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити мережу. Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
             setLoad({ state: 'loading' });
             setAttempt((n) => n + 1);
           }} />

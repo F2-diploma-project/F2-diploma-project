@@ -17,7 +17,7 @@ export function NewCashierScreen<T = Staff>({
   onCreated,
   title = 'Новий касир',
   intro = 'Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно.',
-  submitLabel = 'Створити обліковий запис',
+  submitLabel = 'Додати касира',
 }: {
   /** Касир, адміністратор чи власник мережі — той самий запит, своя відповідь. */
   service: { create: (input: Parameters<StaffService['create']>[0]) => Promise<T> };
@@ -38,7 +38,7 @@ export function NewCashierScreen<T = Staff>({
 
   const errors = validateCashier(form);
   const loginTaken = taken !== null && taken.toLowerCase() === form.login.trim().toLowerCase();
-  const show = (k: keyof CreateCashierRequest) => (k === 'login' && loginTaken ? 'Цей логін уже зайнятий' : touched ? errors[k] : null);
+  const show = (k: keyof CreateCashierRequest) => (k === 'login' && loginTaken ? 'Цей логін уже зайнятий. Вигадайте інший.' : touched ? errors[k] : null);
   const set = (patch: Partial<CreateCashierRequest>) => setForm((f) => ({ ...f, ...patch }));
 
   const submit = async () => {
@@ -70,7 +70,7 @@ export function NewCashierScreen<T = Staff>({
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
           <View testID="cashier-fields" style={{ gap: t.space.sm }}>
             <TextField {...field("Імʼя", 'display_name')} value={form.display_name} onChangeText={(display_name) => set({ display_name })} autoCapitalize="words" autoComplete="off" textContentType="none" />
-            <TextField {...field('Логін', 'login', 'Латиниця, цифри, крапка, дефіс або _')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
+            <TextField {...field('Логін', 'login', 'Латинські літери, цифри, крапка, дефіс або підкреслення')} value={form.login} onChangeText={(login) => set({ login })} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
             <View>
               <TextField
                 {...field('Тимчасовий пароль', 'password', `Щонайменше ${PASSWORD_MIN} символів`)}

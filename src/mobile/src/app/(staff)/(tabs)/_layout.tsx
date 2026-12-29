@@ -18,7 +18,7 @@ function StaffTabBar({ role }: { role: StaffRole }) {
   const router = useRouter();
   const { pendingCount } = useOrders();
   // Цифра на «Видачі» — скільки замовлень на сьогодні чекає видачі (рішення Марії, 2026-12-15).
-  const items = ITEMS[role].map((i) => (i.key === PICKUP.key ? { ...i, badge: pendingCount, badgeLabel: 'чекають видачі' } : i));
+  const items = ITEMS[role].map((i) => (i.key === PICKUP.key ? { ...i, badge: pendingCount, badgeLabel: 'очікують видачі' } : i));
   const active = items.find((i) => pathname.startsWith(`/${i.key}`))?.key ?? 'lots';
   return (
     <BottomNav

@@ -37,7 +37,7 @@ function ItemCard({ item }: { item: ShiftReportItem }) {
   const t = useTheme();
   const c = t.colors;
   const rows: [string, string][] = [
-    ['Виставлено', pcs(item.offered)],
+    ['Опубліковано', pcs(item.offered)],
     ['Продано', withMoney(item.sold, item.sold_minor)],
     ['Видано', pcs(item.redeemed)],
     ['Не забрали', pcs(item.not_picked_up)],
@@ -105,7 +105,7 @@ export function ShiftReportScreen({ service, onBack, now = systemNow }: { servic
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити звіт. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити звіт. Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
             setLoad({ state: 'loading' });
             setAttempt((n) => n + 1);
           }} />
@@ -114,7 +114,7 @@ export function ShiftReportScreen({ service, onBack, now = systemNow }: { servic
   } else if (load.report.items.length === 0) {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="inventory_2" title="Цього дня нічого не виставляли" text="У звіті зʼявляться лоти, вікно видачі яких закінчується цього дня." />
+        <EmptyState icon="inventory_2" title="Цього дня нічого не публікували" text="У звіті зʼявляться лоти, вікно видачі яких закінчується цього дня." />
       </View>
     );
   } else {
@@ -122,14 +122,14 @@ export function ShiftReportScreen({ service, onBack, now = systemNow }: { servic
     const s = report.totals;
     // Продане = видано + чекає видачі + не забрали; «чекає» показуємо, щоб числа сходились (П5 експертної оцінки).
     const awaiting = Math.max(0, s.sold - s.redeemed - s.not_picked_up);
-    const soldParts = [`${s.sold} шт`, `видано ${s.redeemed}`, ...(awaiting > 0 ? [`чекає ${awaiting}`] : []), `не забрали ${s.not_picked_up}`];
+    const soldParts = [`${s.sold} шт`, `видано ${s.redeemed}`, ...(awaiting > 0 ? [`очікує ${awaiting}`] : []), `не забрали ${s.not_picked_up}`];
     body = (
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl, gap: t.space.sm }}>
         <View style={[styles.row, styles.stretch, { gap: t.space.md, marginBottom: t.space.sm }]}>
           <MetricCard icon="paid" label="Продано" value={formatMoney(s.sold_minor)} delta={soldParts.join(' · ')} tone="muted" />
           <MetricCard icon="inventory_2" label="Не продано" value={formatMoney(s.unsold_minor)} delta={`${s.unsold} шт · ще в продажу ${s.on_sale}`} tone="muted" />
         </View>
-        <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>{`Позиції · ${weekdayName(report.date)}, ${dayMonth(report.date)} · виставлено ${s.offered} шт`}</Text>
+        <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>{`Позиції · ${weekdayName(report.date)}, ${dayMonth(report.date)} · опубліковано ${s.offered} шт`}</Text>
         {report.items.map((item) => (
           <ItemCard key={item.lot_id} item={item} />
         ))}

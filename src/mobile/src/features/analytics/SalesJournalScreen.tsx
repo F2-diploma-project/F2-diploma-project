@@ -165,7 +165,7 @@ export function SalesJournalScreen({
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         {header}
         <View style={styles.center}>
-          <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити журнал. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => change(() => setAttempt((n) => n + 1))} />
+          <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити журнал. Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => change(() => setAttempt((n) => n + 1))} />
         </View>
       </SafeAreaView>
     );

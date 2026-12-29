@@ -81,7 +81,7 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
         ) : null}
         <View style={{ padding: t.space.lg, gap: t.space.sm }}>
           <AppButton variant="outlined" icon="content_copy" label="Скопіювати ключ" onPress={copy} />
-          <AppButton label="Завершити" onPress={onDone} />
+          <AppButton label="Готово" onPress={onDone} />
         </View>
       </SafeAreaView>
     );
