@@ -5,7 +5,7 @@ import { ApiRequestError, type ApiClient } from './client';
 
 const jobPath = (id: string) => `/v1/venue/recognition-jobs/${encodeURIComponent(id)}`;
 
-/** Код помилки для екрана: 400 і 413 — із фото щось не так, 429 — забагато спроб, решта (503, немає зв'язку) — `NETWORK`. */
+/** Код помилки для екрана: 400 і 413 — із фото щось не так, 429 — забагато спроб, решта (503, немає звʼязку) — `NETWORK`. */
 function toUploadError(e: unknown): ApiRequestError {
   if (e instanceof ApiRequestError) {
     if (e.status === 400) return new ApiRequestError('INVALID_IMAGE', 400);
@@ -25,7 +25,7 @@ export function createApiRecognitionService(
   client: ApiClient,
   { readFile = readWithFetch, web = Platform.OS === 'web' }: { readFile?: ReadFile; web?: boolean } = {},
 ): RecognitionService {
-  /** Фото, з якого запущено завдання, — лише в пам'яті (сервер віддає їх лише для показу на екранах). */
+  /** Фото, з якого запущено завдання, — лише в памʼяті (сервер віддає їх лише для показу на екранах). */
   const photos = new Map<string, string | number>();
 
   return {

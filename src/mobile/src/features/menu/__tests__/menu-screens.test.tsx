@@ -84,7 +84,7 @@ describe('Меню', () => {
     expect(h.onAddManual).toHaveBeenCalled();
   });
 
-  it('немає зв’язку — повтор', async () => {
+  it('немає звʼязку — повтор', async () => {
     await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0, fail: true }))} {...handlers()} />);
     expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });
@@ -130,12 +130,12 @@ describe('Позиція меню', () => {
     await user.clear(name);
     await user.press(screen.getByRole('button', { name: 'Зберегти' }));
     expect(await screen.findByText('Вкажіть назву')).toBeOnTheScreen();
-    await user.type(name, 'Лимонад м’ятний');
+    await user.type(name, 'Лимонад мʼятний');
     await user.clear(screen.getByLabelText('Ціна, ₴'));
     await user.type(screen.getByLabelText('Ціна, ₴'), '70');
     await user.press(screen.getByRole('button', { name: 'Зберегти' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(await backend.menu.get('menu-lemonade')).toEqual(expect.objectContaining({ name: 'Лимонад м’ятний', base_price_minor: 7000 }));
+    expect(await backend.menu.get('menu-lemonade')).toEqual(expect.objectContaining({ name: 'Лимонад мʼятний', base_price_minor: 7000 }));
   });
 
   it('нова позиція вручну створюється', async () => {
@@ -262,7 +262,7 @@ describe('Собівартість і знижка позиції (TC-4.13, TC-1
 });
 
 describe('помилки сервера (режим api)', () => {
-  it('позицію щойно змінив хтось інший — пояснення, а не «немає зв’язку»', async () => {
+  it('позицію щойно змінив хтось інший — пояснення, а не «немає звʼязку»', async () => {
     const backend = createMockBackend({ delayMs: 0 });
     const service: MenuService = { ...backend.menu, update: () => Promise.reject(new MenuError('VERSION_CONFLICT')) };
     const user = userEvent.setup();
@@ -284,12 +284,12 @@ describe('помилки сервера (режим api)', () => {
     expect(await screen.findByText('Сервер не прийняв дані позиції. Перевірте назву, ціну й категорію.')).toBeOnTheScreen();
   });
 
-  it('немає доступу до меню — «Немає доступу», а не «Немає зв’язку»', async () => {
+  it('немає доступу до меню — «Немає доступу», а не «Немає звʼязку»', async () => {
     const backend = createMockBackend({ delayMs: 0 });
     const service: MenuService = { ...backend.menu, list: () => Promise.reject(new MenuError('FORBIDDEN')) };
     await wrap(<MenuScreen service={service} posService={backend.pos} {...handlers()} />);
     expect(await screen.findByText('Немає доступу')).toBeOnTheScreen();
-    expect(screen.queryByText('Немає зв’язку')).toBeNull();
+    expect(screen.queryByText('Немає звʼязку')).toBeNull();
   });
 
   it('позиції вже немає — «Не знайдено»', async () => {

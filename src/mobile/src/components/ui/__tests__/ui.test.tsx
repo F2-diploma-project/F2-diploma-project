@@ -156,7 +156,7 @@ describe('Banner, EmptyState, Toast', () => {
   it('порожній стан з дією', async () => {
     const onAction = jest.fn();
     const user = userEvent.setup();
-    await wrap(<EmptyState icon="cloud_off" title="Немає зв’язку" text="Спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={onAction} />);
+    await wrap(<EmptyState icon="cloud_off" title="Немає звʼязку" text="Спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={onAction} />);
     await user.press(screen.getByRole('button', { name: 'Спробувати ще раз' }));
     expect(onAction).toHaveBeenCalled();
   });

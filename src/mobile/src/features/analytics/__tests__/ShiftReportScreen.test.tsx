@@ -13,7 +13,7 @@ const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMo
 const open = (opts: Parameters<typeof createMockBackend>[0] = {}) => wrap(<ShiftReportScreen service={service(opts)} now={now} onBack={jest.fn()} onClose={jest.fn()} />);
 
 describe('Звіт за зміну', () => {
-  it('підсумок дня і п’ять рядків чисел кожної позиції — зі штуками й грошима', async () => {
+  it('підсумок дня і пʼять рядків чисел кожної позиції — зі штуками й грошима', async () => {
     await open();
     expect(await screen.findByLabelText('Продано, 340,00 ₴, 7 шт · видано 4 · не забрали 2')).toBeOnTheScreen();
     expect(screen.getByLabelText('Списано, 200,00 ₴, 4 шт · ще в продажу 2')).toBeOnTheScreen();
@@ -52,7 +52,7 @@ describe('Звіт за зміну', () => {
     expect(await screen.findByRole('header', { name: 'Цього дня нічого не виставляли' })).toBeOnTheScreen();
   });
 
-  it('немає зв’язку — повтор', async () => {
+  it('немає звʼязку — повтор', async () => {
     await open({ fail: true });
     expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });

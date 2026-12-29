@@ -33,7 +33,7 @@ describe('Аналітика', () => {
     expect(await screen.findByText('Продажі за тиждень, ₴')).toBeOnTheScreen();
     for (const day of ['Сб', 'Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт']) expect(screen.getByText(day)).toBeOnTheScreen();
     expect(screen.getByText('2,6')).toBeOnTheScreen();
-    expect(screen.getByText('Значення в тисячах гривень. Найкращий день — п’ятниця.')).toBeOnTheScreen();
+    expect(screen.getByText('Значення в тисячах гривень. Найкращий день — пʼятниця.')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Продажі за тиждень: .*Пт 2,6 тис\. ₴/)).toBeOnTheScreen();
   });
 
@@ -55,7 +55,7 @@ describe('Аналітика', () => {
   it('ще немає продажів — порожній стан без перемикача', async () => {
     await wrap(<AnalyticsScreen service={service({ sales: 'none' })} now={now} />);
     expect(await screen.findByRole('header', { name: 'Ще немає продажів' })).toBeOnTheScreen();
-    expect(screen.getByText('Показники з’являться після першого виданого замовлення.')).toBeOnTheScreen();
+    expect(screen.getByText('Показники зʼявляться після першого виданого замовлення.')).toBeOnTheScreen();
     expect(screen.queryByRole('tab', { name: '7 днів' })).toBeNull();
   });
 
@@ -97,7 +97,7 @@ describe('Аналітика', () => {
     expect(screen.getByRole('button', { name: 'Звіт за зміну, Виставлено, продано, списано за день' })).toBeOnTheScreen();
   });
 
-  it('немає зв’язку з першого разу — повтор', async () => {
+  it('немає звʼязку з першого разу — повтор', async () => {
     await wrap(<AnalyticsScreen service={service({ fail: true })} now={now} />);
     expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });

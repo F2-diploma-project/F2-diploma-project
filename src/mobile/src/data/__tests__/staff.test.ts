@@ -64,7 +64,7 @@ describe('перевірка форми «Новий касир»', () => {
     expect(validateCashier({ ...ok, login: 'касир' }).login).toBe('Лише латиниця, цифри, крапка, дефіс або _');
     expect(validateCashier({ ...ok, login: 'ab' }).login).toBe('Щонайменше 3 символи');
   });
-  it("порожнє ім'я", () => {
-    expect(validateCashier({ ...ok, display_name: '  ' }).display_name).toBe("Вкажіть ім'я");
+  it("порожнє імʼя", () => {
+    expect(validateCashier({ ...ok, display_name: '  ' }).display_name).toBe("Вкажіть імʼя");
   });
 });
