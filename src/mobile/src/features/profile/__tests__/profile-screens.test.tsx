@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FiscalError } from '../../../data/fiscal';
+import { createMockFiscalService } from '../../../data/mockFiscal';
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockBackend } from '../../../data/mockStore';
@@ -159,6 +161,36 @@ describe('Налаштування адміністратора', () => {
   it('каса не підключена', async () => {
     await wrap(admin({}, 'none'));
     expect(await screen.findByRole('button', { name: 'Каса, Не підключено' })).toBeOnTheScreen();
+  });
+
+  it('«Фіскальні чеки»: стан каси Checkbox і перехід на екран', async () => {
+    const onFiscal = jest.fn();
+    const user = userEvent.setup();
+    const fiscalService = createMockFiscalService({ delayMs: 0 });
+    await wrap(admin({ fiscalService, onFiscal }));
+    await user.press(await screen.findByRole('button', { name: 'Фіскальні чеки, Не підключено' }));
+    expect(onFiscal).toHaveBeenCalled();
+  });
+
+  it('«Фіскальні чеки» після підключення каси', async () => {
+    const fiscalService = createMockFiscalService({ delayMs: 0 });
+    await fiscalService.connect({ license_key: 'lic-key-123456', pin_code: '1234' });
+    await wrap(admin({ fiscalService, onFiscal: jest.fn() }));
+    expect(await screen.findByRole('button', { name: 'Фіскальні чеки, Каса Checkbox підключена' })).toBeOnTheScreen();
+  });
+
+  it('модуль чеків вимкнено (404) — рядка «Фіскальні чеки» немає, інші рядки є', async () => {
+    const fiscalService = { ...createMockFiscalService({ delayMs: 0 }), get: () => Promise.reject(new FiscalError('MODULE_OFF')) };
+    await wrap(admin({ fiscalService, onFiscal: jest.fn() }));
+    expect(await screen.findByRole('button', { name: 'Каса, Poster · підключено' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Ціни лотів, Знижка й мінімальна націнка' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Фіскальні чеки/ })).toBeNull();
+  });
+
+  it('у касира рядка «Фіскальні чеки» немає', async () => {
+    await wrap(<ProfileScreen login="cashier.olena" service={createMockBackend({ delayMs: 0 }).profile} fiscalService={createMockFiscalService({ delayMs: 0 })} {...handlers()} />);
+    await screen.findByText('Олена Коваль');
+    expect(screen.queryByRole('button', { name: /^Фіскальні чеки/ })).toBeNull();
   });
 });
 

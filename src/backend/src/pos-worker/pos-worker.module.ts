@@ -10,7 +10,7 @@ import { PosterClient } from '../pos/poster/poster.client';
 import type { PosProvider } from '../pos/pos-provider.port';
 import { PosImportQueue } from '../pos/pos.queue';
 import { POS_CLOCK, POS_IMPORT_QUEUE, POS_LOT_WRITER, POS_MENU_WRITER, POS_PROVIDER, TOKEN_CIPHER } from '../pos/pos.tokens';
-import { TokenCipher } from '../pos/token-cipher';
+import { SecretCipher } from '../common/secret-cipher';
 import { ApplyStockWebhookUseCase } from './apply-stock-webhook.use-case';
 import { ImportMenuUseCase } from './import-menu.use-case';
 import { ImportStockUseCase } from './import-stock.use-case';
@@ -47,8 +47,8 @@ import { PosMaintenanceScheduler, PosMaintenanceUseCase } from './pos-maintenanc
     {
       provide: TOKEN_CIPHER,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<WorkerEnv, true>): TokenCipher =>
-        TokenCipher.fromBase64(config.get('POS_TOKEN_ENCRYPTION_KEY', { infer: true })),
+      useFactory: (config: ConfigService<WorkerEnv, true>): SecretCipher =>
+        SecretCipher.fromBase64(config.get('POS_TOKEN_ENCRYPTION_KEY', { infer: true })),
     },
   ],
 })

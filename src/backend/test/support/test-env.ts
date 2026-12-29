@@ -68,4 +68,10 @@ export function loadTestEnv(): void {
   process.env.POSTER_API_BASE_URL = `http://127.0.0.1:${String(FAKE_POSTER_PORT)}/api`;
   // Unset by default (webhooks answer 404); the webhook tests set their own secret. A value in .env never leaks in.
   delete process.env.POSTER_APPLICATION_SECRET;
+
+  // Fiscal receipts: the module is on with the fake provider, so no test ever calls a real ПРРО (Checkbox).
+  process.env.FISCAL_RECEIPTS_ENABLED = 'true';
+  process.env.FISCAL_PROVIDER = 'fake';
+  process.env.FISCAL_KEY_ENCRYPTION_KEY = randomBytes(32).toString('base64');
+  process.env.CHECKBOX_API_URL = 'https://checkbox.test.invalid';
 }

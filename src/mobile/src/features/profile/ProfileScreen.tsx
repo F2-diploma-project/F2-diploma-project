@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, ConfirmDialog, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
+import { fiscalStatus, type FiscalService } from '../../data/fiscal';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
 import { initials, type Me, type ProfileService, type TodaySummary } from '../../data/profile';
 import { isAnonymized, type StaffService } from '../../data/staff';
@@ -15,7 +16,7 @@ import { SettingsDivider, SettingsRow } from './SettingsRow';
 const ROLE_LABEL: Record<Me['staff']['role'], string> = { cashier: 'Касир', admin: 'Адміністратор' };
 const VERSION = appConfig.expo.version.split('.').slice(0, 2).join('.');
 
-type Load = { state: 'loading' } | { state: 'ready'; me: Me; today: TodaySummary | null; pos: PosStatus | null; staff: string | null } | { state: 'error' };
+type Load = { state: 'loading' } | { state: 'ready'; me: Me; today: TodaySummary | null; pos: PosStatus | null; fiscal: { connected: boolean } | null; staff: string | null } | { state: 'error' };
 
 /** Підпис рядка «Персонал»: «3 касири · 1 вимкнений» (знеособлених не рахуємо). */
 const staffSummary = (list: Awaited<ReturnType<StaffService['list']>>) => {
@@ -32,6 +33,9 @@ interface Props {
   login: string;
   service: ProfileService;
   posService?: PosService;
+  /** Рядок «Фіскальні чеки» (лише адміністратор); прихований, коли модуль чеків вимкнено на сервері. */
+  fiscalService?: FiscalService;
+  onFiscal?: () => void;
   staffService?: Pick<StaffService, 'list'>;
   onStaff?: () => void;
   onPos?: () => void;
@@ -59,7 +63,7 @@ function Metric({ icon, value, label }: { icon: IconName; value: number; label: 
 }
 
 /** Профіль касира (хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід) або «Налаштування» адміністратора. */
-export function ProfileScreen({ variant = 'cashier', login, service, posService, staffService, onStaff, onPos, onPricing, onClosingDiscount, onNotifications, onHelp, onSignOut }: Props) {
+export function ProfileScreen({ variant = 'cashier', login, service, posService, fiscalService, staffService, onStaff, onPos, onFiscal, onPricing, onClosingDiscount, onNotifications, onHelp, onSignOut }: Props) {
   const [signOutAsk, setSignOutAsk] = useState(false);
   const isAdmin = variant === 'admin';
   const t = useTheme();
@@ -75,14 +79,15 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
       isAdmin ? null : service.today(),
       isAdmin && posService ? posStatus(posService) : null,
       isAdmin && staffService ? staffService.list().then(staffSummary) : null,
+      isAdmin && fiscalService ? fiscalStatus(fiscalService) : null,
     ]).then(
-      ([me, today, pos, staff]) => alive && setLoad({ state: 'ready', me, today, pos, staff }),
+      ([me, today, pos, staff, fiscal]) => alive && setLoad({ state: 'ready', me, today, pos, fiscal, staff }),
       () => alive && setLoad({ state: 'error' }),
     );
     return () => {
       alive = false;
     };
-  }, [service, posService, staffService, isAdmin, login, reloadKey]);
+  }, [service, posService, fiscalService, staffService, isAdmin, login, reloadKey]);
 
   const card = { backgroundColor: c.card, borderRadius: t.radius.card };
   const themes: { value: ThemePreference; label: string }[] = [
@@ -117,7 +122,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
       </View>
     );
   } else {
-    const { me, today, pos, staff } = load;
+    const { me, today, pos, fiscal, staff } = load;
     top = (
       <>
         <View style={[card, styles.row, { padding: t.space.md, gap: t.space.lg }]}>
@@ -156,6 +161,12 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
             {pos ? (
               <>
                 <SettingsRow icon="calculate" title="Каса" subtitle={pos.connected ? `${pos.provider} · підключено` : 'Не підключено'} onPress={onPos} />
+                <SettingsDivider />
+              </>
+            ) : null}
+            {fiscal ? (
+              <>
+                <SettingsRow icon="receipt_long" title="Фіскальні чеки" subtitle={fiscal.connected ? 'Каса Checkbox підключена' : 'Не підключено'} onPress={onFiscal} />
                 <SettingsDivider />
               </>
             ) : null}
