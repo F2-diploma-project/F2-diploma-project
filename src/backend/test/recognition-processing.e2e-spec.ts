@@ -216,15 +216,35 @@ describe('Recognition processing: Vision reply -> items and draft lots', () => {
     expect(await lotCount()).toBe(0);
   });
 
-  it('two identical dishes stay two items (positions 1 and 2) and make 2 lots', async () => {
-    script(reply([dish('Борщ', 1, 0.9), dish('Борщ', 1, 0.9)]));
+  it('one menu dish listed several times becomes one item and one lot with the total quantity (TC-1.23, Maria 2026-12-28)', async () => {
+    script(reply([dish('Борщ', 1, 0.9), dish('Плов', 1, 0.8), dish('борщ ', 2, 0.95)]));
     const id = await seedJob();
 
     await useCase.run(id);
 
-    expect((await items(id)).map((r) => r.position)).toEqual([1, 2]);
+    const rows = await items(id);
+    expect(rows.map((r) => [r.position, r.name, r.quantity])).toEqual([
+      [1, 'Борщ', 3],
+      [2, 'Плов', 1],
+    ]);
     expect(await lotCount()).toBe(2);
+    const lot = await t.pool.query<{ quantity: number }>('SELECT quantity FROM lots WHERE menu_item_id = $1', [menu['Борщ']]);
+    expect(lot.rows.map((r) => r.quantity)).toEqual([3]);
     expect((await job(id)).status).toBe('completed');
+  });
+
+  it('a confident and an uncertain line of one dish stay apart: one lot and one item to review', async () => {
+    script(reply([dish('Борщ', 2, 0.9), dish('Борщ', 1, 0.4)]));
+    const id = await seedJob();
+
+    await useCase.run(id);
+
+    expect((await items(id)).map((r) => [r.quantity, r.review_status])).toEqual([
+      [2, 'auto_accepted'],
+      [1, 'pending_review'],
+    ]);
+    expect(await lotCount()).toBe(1);
+    expect((await job(id)).status).toBe('needs_review');
   });
 
   it('a 1-kopeck menu price gives a 1-kopeck draft', async () => {

@@ -1,4 +1,4 @@
-import { Image, Platform } from 'react-native';
+import { Image } from 'react-native';
 import { ApiRequestError, createApiClient, type FetchFn } from '../api/client';
 import { createApiRecognitionService } from '../api/recognition';
 import { createMemoryStorage } from '../api/storage';
@@ -23,7 +23,7 @@ function setup(routes: Record<string, { status: number; body?: unknown }[]>, rea
     return { ok: reply.status < 300, status: reply.status, json: async () => reply.body } as Response;
   };
   const client = createApiClient({ baseUrl: BASE, storage: createMemoryStorage(), fetchFn, timeoutMs: 50 });
-  return { seen, readFile, service: createApiRecognitionService(client, { readFile }), login: () => client.login('a', 'b') };
+  return { seen, readFile, client, service: createApiRecognitionService(client, { readFile }), login: () => client.login('a', 'b') };
 }
 
 /** Файл у формі — частина з `name`, `type` і `bytes()`: її приймає `fetch` з Expo (а `{ uri }` — ні). */
@@ -43,6 +43,21 @@ const photo = { uri: 'file:///shot.jpg', mimeType: 'image/jpeg', fileSize: 10 };
 const uploadError = async (p: Promise<unknown>) => (await p.then(() => null, (e: unknown) => e)) as ApiRequestError;
 
 describe('сервіс розпізнавання поверх API', () => {
+  it('у браузері (веб) кладе у форму справжній файл Blob з назвою, а не обʼєкт з bytes()', async () => {
+    const t = setup({ [`POST ${JOBS}`]: [{ status: 202, body: { job_id: 'job-w', status: 'queued' } }] });
+    const calls: unknown[][] = [];
+    (FormData.prototype.append as jest.Mock).mockImplementation((...args: unknown[]) => void calls.push(args));
+    await t.login();
+    const web = createApiRecognitionService(t.client, { readFile: t.readFile, web: true });
+    await expect(web.createJob({ uri: 'blob:shot', mimeType: 'image/png', fileSize: 3 })).resolves.toEqual({ job_id: 'job-w' });
+    const [field, file, name] = calls[0] as [string, Blob, string];
+    expect(field).toBe('image');
+    expect(file).toBeInstanceOf(Blob);
+    expect(file.type).toBe('image/png');
+    expect(name).toBe('photo.png');
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+  });
+
   it('POST multipart з полем image, без JSON content-type, із ключем', async () => {
     const t = setup({ [`POST ${JOBS}`]: [{ status: 202, body: { job_id: 'job-1', status: 'queued' } }] });
     await t.login();
@@ -57,26 +72,6 @@ describe('сервіс розпізнавання поверх API', () => {
     expect(t.readFile).toHaveBeenCalledWith('file:///shot.jpg');
     expect(call.headers['Content-Type']).toBeUndefined();
     expect(call.headers.Authorization).toBe('Bearer access-1');
-  });
-
-  it('веб-перегляд: файл — справжній Blob з іменем (браузер не знає частини з bytes() і шле «[object Object]»)', async () => {
-    const os = Platform.OS;
-    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
-    const args: unknown[][] = [];
-    (FormData.prototype.append as jest.Mock).mockImplementation((...a: unknown[]) => void args.push(a));
-    try {
-      const t = setup({ [`POST ${JOBS}`]: [{ status: 202, body: { job_id: 'job-1', status: 'queued' } }] });
-      await t.login();
-      await t.service.createJob({ uri: 'blob:http://localhost/shot', mimeType: 'image/png', fileSize: 3 });
-      expect(args).toHaveLength(1);
-      const [field, file, name] = args[0] as [string, Blob, string];
-      expect([field, name]).toEqual(['image', 'photo.png']);
-      expect(file).toBeInstanceOf(Blob);
-      expect([file.type, file.size]).toEqual(['image/png', 3]);
-      expect(t.readFile).toHaveBeenCalledWith('blob:http://localhost/shot');
-    } finally {
-      Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
-    }
   });
 
   it('число (вбудоване тестове фото) → адреса від Image.resolveAssetSource', async () => {

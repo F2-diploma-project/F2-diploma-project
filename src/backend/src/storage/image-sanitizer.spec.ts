@@ -20,6 +20,15 @@ describe('ImageSanitizer', () => {
     expect([meta.width, meta.height]).toEqual([800, 600]);
   });
 
+  it('keeps a tiny 48x48 photo readable and does not enlarge it', async () => {
+    const meta = await sharp((await sanitizer.sanitize(await jpegWithExif(48, 48))) as Buffer).metadata();
+    expect([meta.width, meta.height, meta.format]).toEqual([48, 48, 'jpeg']);
+  });
+
+  it('returns null for an empty file', async () => {
+    expect(await sanitizer.sanitize(Buffer.alloc(0))).toBeNull();
+  });
+
   it('turns a PNG into jpeg', async () => {
     const meta = await sharp((await sanitizer.sanitize(await plainPng())) as Buffer).metadata();
     expect(meta.format).toBe('jpeg');

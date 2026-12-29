@@ -61,6 +61,9 @@ describe('GeminiVisionAdapter request', () => {
     expect(prompt).toContain('Круасан');
     expect(prompt).toContain('Кава латте');
     expect(prompt).toContain('1000');
+    // Рішення Марії 2026-12-28: однакові вироби — один рядок із кількістю; назви поза меню — українською.
+    expect(prompt).toMatch(/one entry per product with the total count/i);
+    expect(prompt).toMatch(/in Ukrainian/i);
 
     const config = (params.config ?? {}) as Record<string, unknown>;
     expect(config.responseMimeType).toBe('application/json');
@@ -192,6 +195,17 @@ describe('GeminiVisionAdapter errors', () => {
 
   it('maps 400 to a rejected error', async () => {
     const { client } = clientFailing(apiError(400, { error: { code: 400, message: 'bad' } }));
+    await expect(new GeminiVisionAdapter(client).recognize(input)).rejects.toBeInstanceOf(VisionRejectedError);
+  });
+
+  it('maps a wrong API key (400 INVALID_ARGUMENT) to a rejected error, so it is not retried', async () => {
+    const body = { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } };
+    const { client } = clientFailing(apiError(400, body));
+    await expect(new GeminiVisionAdapter(client).recognize(input)).rejects.toBeInstanceOf(VisionRejectedError);
+  });
+
+  it('maps a revoked key or a disabled API (403 PERMISSION_DENIED) to a rejected error', async () => {
+    const { client } = clientFailing(apiError(403, { error: { code: 403, message: 'Permission denied', status: 'PERMISSION_DENIED' } }));
     await expect(new GeminiVisionAdapter(client).recognize(input)).rejects.toBeInstanceOf(VisionRejectedError);
   });
 
