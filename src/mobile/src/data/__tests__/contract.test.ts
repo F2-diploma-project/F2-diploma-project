@@ -10,6 +10,7 @@ import { ME_ADMIN, tokenPair } from '../__fixtures__/fakeApi';
 import type { AuthErrorCode } from '../auth';
 import type { MenuErrorCode, MenuItemInput, MenuItemPatch } from '../menu';
 import { FIXTURE_CATEGORIES, FIXTURE_LOTS, FIXTURE_MENU, FIXTURE_ORDERS, FIXTURE_STAFF, createMockBackend } from '../mockStore';
+import { createMockFiscalService } from '../mockFiscal';
 import { createMockPlatformService } from '../mockPlatform';
 import type { PickupErrorCode } from '../pickup';
 import type { PlatformErrorCode } from '../platform';
@@ -233,6 +234,17 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(mismatches({ ...detail, photo_url: apiPhoto(detail.photo_url) }, schemaOf('PlatformVenueDetail'))).toEqual([]);
     for (const k of await platform.listApiKeys()) expect(mismatches(k, schemaOf('ApiKey'))).toEqual([]);
     expect(mismatches(await platform.createApiKey('Новий'), schemaOf('CreatedApiKey'))).toEqual([]);
+  });
+
+  it('фіскальні чеки: стан каси заглушки має форму FiscalConnection, запит підключення — FiscalConnectionInput', async () => {
+    const fiscal = createMockFiscalService({ delayMs: 0 });
+    const off = await fiscal.get();
+    const on = await fiscal.connect({ license_key: 'lic-key-123456', pin_code: '1234' });
+    for (const conn of [off, on, await fiscal.setEnabled(false)]) {
+      expect(mismatches(conn, schemaOf('FiscalConnection'))).toEqual([]);
+      expect(extraKeys(conn, 'FiscalConnection')).toEqual([]);
+    }
+    expect(extraKeys({ license_key: 'x', pin_code: '1', enabled: true }, 'FiscalConnectionInput')).toEqual([]);
   });
 
   it('коди помилок застосунку, що приходять із сервера, є в переліку Error.code', () => {

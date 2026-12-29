@@ -19,6 +19,8 @@ export interface VenueOrder {
   purchased_at: string;
   status: OrderStatus;
   redeemed_at: string | null;
+  /** Коли адміністратор оформив повернення; `null` — не повертали. */
+  refunded_at: string | null;
   /** Вікно видачі перетинає сьогоднішній день закладу. */
   today: boolean;
   /** Вікно видачі вже закінчилося. */

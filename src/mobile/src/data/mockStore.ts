@@ -392,6 +392,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     purchased_at: o.pickup_from,
     status: o.status,
     redeemed_at: o.redeemed_at,
+    refunded_at: null,
     today: true,
     expired: new Date(o.pickup_to).getTime() <= Date.now(),
   });
