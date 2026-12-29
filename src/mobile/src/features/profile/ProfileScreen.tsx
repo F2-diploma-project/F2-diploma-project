@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import appConfig from '../../../app.json';
 import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { AppButton, ScreenHeader, SegmentTabs } from '../../components/ui';
+import { AppButton, ConfirmDialog, ScreenHeader, SegmentTabs } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
 import { fiscalStatus, type FiscalService } from '../../data/fiscal';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
@@ -49,6 +49,7 @@ interface Props {
 
 /** Профіль касира (хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід) або «Налаштування» адміністратора. */
 export function ProfileScreen({ variant = 'cashier', login, service, posService, fiscalService, staffService, onStaff, onPos, onFiscal, onPricing, onClosingDiscount, onNotifications, onHelp, onSignOut }: Props) {
+  const [signOutAsk, setSignOutAsk] = useState(false);
   const isAdmin = variant === 'admin';
   const t = useTheme();
   const c = t.colors;
@@ -122,7 +123,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
                 <Text style={[t.type.labelMedium, { color: c.onPrimaryContainer }]}>{ROLE_LABEL[me.staff.role]}</Text>
               </View>
               {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
-              <Text style={[t.type.bodySmall, styles.flex, { color: c.onSurfaceVariant }]} numberOfLines={1}>{me.venue.name}</Text>
+              <Text style={[t.type.bodySmall, styles.flex, { color: c.onSurfaceVariant }]} numberOfLines={2}>{me.venue.name}</Text>
             </View>
           </View>
         </View>
@@ -181,10 +182,24 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
           <SettingsRow icon="help" title="Допомога" subtitle={isAdmin ? undefined : 'Як публікувати лоти й видавати замовлення'} onPress={onHelp} />
         </View>
         <View style={[card, { paddingVertical: t.space.xs }]}>
-          <SettingsRow icon="logout" title="Вийти" tone="error" onPress={onSignOut} />
+          <SettingsRow icon="logout" title="Вийти" tone="error" onPress={() => setSignOutAsk(true)} />
         </View>
         <Text style={[t.type.bodySmall, styles.version, { color: c.onSurfaceVariant }]}>Версія {VERSION} · F2</Text>
       </ScrollView>
+      {/* П21: за спільним прилавком випадковий вихід коштує повторного введення пароля — спершу питаємо. */}
+      <ConfirmDialog
+        testID="sign-out-dialog"
+        visible={signOutAsk}
+        icon="logout"
+        title="Вийти з облікового запису?"
+        text="Щоб увійти знову, знадобляться логін і пароль."
+        confirmLabel="Вийти"
+        onConfirm={() => {
+          setSignOutAsk(false);
+          onSignOut();
+        }}
+        onCancel={() => setSignOutAsk(false)}
+      />
     </SafeAreaView>
   );
 }
