@@ -103,29 +103,24 @@ describe('Каса · не підключено (TC-1.18)', () => {
     expect(svc.connect).toHaveBeenCalledWith({ account: 'pekarnia-zhyto', token: TOKEN });
   });
 
-  it('TC-1.18 / екран 10: ключ не прийнято → повне речення під полем ключа, поля лишаються', async () => {
-    const svc = notConnected();
-    svc.connect.mockRejectedValue(new PosError('TOKEN_REJECTED'));
-    const { user } = await open(svc);
-    await user.type(await screen.findByLabelText('Акаунт Poster'), 'pekarnia-zhyto');
-    await user.type(screen.getByLabelText('Ключ інтеграції'), TOKEN);
-    await user.press(screen.getByRole('button', { name: 'Підключити' }));
-    expect(await screen.findByText('Poster не прийняв ключ. Перевірте його в адмінці Poster і вставте ще раз.')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Акаунт Poster')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Підключити' })).toBeEnabled();
-  });
-
-  it('Gate 3: ключ іншого акаунта Poster → речення під полем акаунта', async () => {
-    const svc = notConnected();
-    svc.connect.mockRejectedValue(new PosError('ACCOUNT_MISMATCH'));
-    const { user } = await open(svc);
-    await user.type(await screen.findByLabelText('Акаунт Poster'), 'pekarnia-zhyto');
-    await user.type(screen.getByLabelText('Ключ інтеграції'), TOKEN);
-    await user.press(screen.getByRole('button', { name: 'Підключити' }));
-    expect(await screen.findByText('Ключ належить іншому акаунту Poster. Перевірте назву закладу.')).toBeOnTheScreen();
-    expect(screen.queryByText(/Сервер не прийняв дані/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Підключити' })).toBeEnabled();
-  });
+  it.each(['TOKEN_REJECTED', 'ACCOUNT_MISMATCH'] as const)(
+    'TC-1.18 / екран 10: %s → один загальний текст над формою, без підказки, яке поле хибне (рішення Марії 2026-12-28)',
+    async (code) => {
+      const svc = notConnected();
+      svc.connect.mockRejectedValue(new PosError(code));
+      const { user } = await open(svc);
+      await user.type(await screen.findByLabelText('Акаунт Poster'), 'pekarnia-zhyto');
+      await user.type(screen.getByLabelText('Ключ інтеграції'), TOKEN);
+      await user.press(screen.getByRole('button', { name: 'Підключити' }));
+      expect(await screen.findByText('Акаунт або ключ інтеграції неправильні. Перевірте обидва поля й спробуйте ще раз.')).toBeOnTheScreen();
+      expect(screen.getAllByText(/неправильні/)).toHaveLength(1);
+      expect(screen.queryByText(/не прийняв ключ/)).toBeNull();
+      expect(screen.queryByText(/іншому акаунт/)).toBeNull();
+      expect(screen.queryByText(/Сервер не прийняв дані/)).toBeNull();
+      expect(screen.getByLabelText('Акаунт Poster')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Підключити' })).toBeEnabled();
+    },
+  );
 
   it('мережева помилка → повне речення з діями, не «NETWORK»', async () => {
     const svc = notConnected();
