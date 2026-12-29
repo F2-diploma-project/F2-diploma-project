@@ -2346,6 +2346,42 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/network/closing-discount:
+    get:
+      tags: [Network]
+      operationId: listNetworkClosingDiscounts
+      summary: «Знижка до закриття» кожної точки мережі
+      description: 'Роль: `owner`. Щоб вибрати точку-джерело для копіювання; точки — за назвою.'
+      x-required-roles: [owner]
+      responses:
+        '200':
+          description: Правила точок.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [venue_id, rule]
+                      properties:
+                        venue_id:
+                          type: string
+                          format: uuid
+                        rule:
+                          $ref: '#/components/schemas/ClosingDiscount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/network/closing-discount/copy:
     post:
       tags: [Network]
