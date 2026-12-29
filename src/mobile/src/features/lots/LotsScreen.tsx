@@ -32,6 +32,11 @@ const EMPTY_TEXT: Record<Tab, [string, string]> = {
   sold_out: ['Розпроданих лотів немає', 'Тут будуть лоти, які вже купили повністю.'],
 };
 
+const nameKey = (name: string) => name.trim().toLocaleLowerCase('uk');
+
+/** Скільки тримається повідомлення з «Скасувати»: 10 с — касир із зайнятими руками встигне (П12, WCAG 2.2.1). */
+export const UNDO_MS = 10_000;
+
 export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onNewSurprise, onOpenSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
   const navInset = useBottomNavInset();
   const bottomInset = bottomInsetProp ?? navInset;
@@ -83,7 +88,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
       setToastFor(undefined);
       setBulkToast(false);
       setUndoProblem(null);
-    }, 5000);
+    }, UNDO_MS);
     return () => clearTimeout(timer);
   }, [toastFor, bulkToast, undoProblem]);
 
@@ -119,6 +124,10 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
     { value: 'sold_out' as const, label: label('Розпродані', counts?.sold_out) },
   ];
 
+  // П9: дві чернетки з однаковою назвою (стара й нова з фото) — позначаємо обидві, щоб касир помітив дубль.
+  const draftNames = load.state === 'ready' ? load.lots.filter((l) => l.status === 'draft').map((l) => nameKey(l.name)) : [];
+  const duplicateNames = new Set(draftNames.filter((n, i) => draftNames.indexOf(n) !== i));
+
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
       <ScreenHeader
@@ -143,7 +152,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         <FlatList
           data={shown}
           keyExtractor={(l) => l.id}
-          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} onPress={openHandler(item)} />}
+          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} duplicate={item.status === 'draft' && duplicateNames.has(nameKey(item.name))} onPress={openHandler(item)} />}
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
             tab === 'draft' && load.lots.length > 0 && !searching ? (

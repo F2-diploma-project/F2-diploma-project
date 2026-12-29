@@ -34,7 +34,7 @@ export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string)
           {
             backgroundColor: c.card,
             borderRadius: t.radius.md,
-            borderColor: focused ? c.primary : c.outlineVariant,
+            borderColor: focused ? c.primary : c.outline,
             borderWidth: focused ? 2 : 1,
           },
         ]}

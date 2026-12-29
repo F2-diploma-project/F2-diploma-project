@@ -15,7 +15,7 @@ const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMo
 describe('Аналітика', () => {
   it('7 днів: відновлений дохід, врятовані товари й порівняння з минулим тижнем', async () => {
     await wrap(<AnalyticsScreen service={service()} now={now} />);
-    expect(await screen.findByText('12 300 ₴')).toBeOnTheScreen();
+    expect(await screen.findByText('12 300,00 ₴')).toBeOnTheScreen();
     expect(screen.getByText('182 шт')).toBeOnTheScreen();
     expect(screen.getByText('+18 % до минулого тижня')).toBeOnTheScreen();
     expect(screen.getByText(/^\+\d+ шт до минулого тижня$/)).toBeOnTheScreen();
@@ -24,7 +24,7 @@ describe('Аналітика', () => {
 
   it('плашка іконки в картці показника — по центру висоти підпису (рішення Марії, 2026-12-07)', async () => {
     await wrap(<AnalyticsScreen service={service()} now={now} />);
-    await screen.findByText('12 300 ₴');
+    await screen.findByText('12 300,00 ₴');
     for (const head of screen.getAllByTestId('metric-head')) expect(head).toHaveStyle({ alignItems: 'center' });
   });
 
@@ -72,11 +72,11 @@ describe('Аналітика', () => {
     };
     const user = userEvent.setup();
     await wrap(<AnalyticsScreen service={flaky} now={now} />);
-    await screen.findByText('12 300 ₴');
+    await screen.findByText('12 300,00 ₴');
     broken = true;
     await user.press(screen.getByRole('button', { name: 'Оновити' }));
     expect(await screen.findByText('Не вдалося оновити дані. Показуємо збережені о 20:05.')).toBeOnTheScreen();
-    expect(screen.getByText('12 300 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('12 300,00 ₴')).toBeOnTheScreen();
     expect(screen.queryByText(/^Оновлено/)).toBeNull();
   });
 
