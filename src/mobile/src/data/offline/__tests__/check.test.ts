@@ -104,6 +104,15 @@ describe('перевірка коду без звʼязку (FR-8.7–8.9, FR-8.
     now = new Date(now.getTime() + 61_000);
     await expect(lookup({ confirmation_code: vector.confirmation_code })).resolves.toMatchObject({ order_id: vector.order_id });
   });
+
+  it('незнайомі QR без звʼязку теж рахуються в ліміт: 10 промахів — і скан, і код чекають хвилину', async () => {
+    const lookup = await setup([order(vector.order_id, vector.expected)]);
+    for (let i = 0; i < OFFLINE_MISSES_LIMIT; i += 1) {
+      await expect(lookup({ token: `forged-token-${i}` })).rejects.toEqual(new PickupError('TOKEN_NOT_FOUND'));
+    }
+    await expect(lookup({ token: vector.qr_token })).rejects.toEqual(new PickupError('RATE_LIMITED'));
+    await expect(lookup({ confirmation_code: vector.confirmation_code })).rejects.toEqual(new PickupError('RATE_LIMITED'));
+  });
 });
 
 describe('сервіс видачі без звʼязку (FR-8.7)', () => {

@@ -170,6 +170,20 @@ describe('Venue staff accounts', () => {
       expect((login.body as ErrorBody).code).toBe('INVALID_CREDENTIALS');
     });
 
+    it('stops a deactivated account at once: its unexpired access token gets 401', async () => {
+      await t.http().get('/v1/venue/lots').set(...asAdmin(cashierToken)).expect(200);
+
+      await t.http().patch(`/v1/venue/staff/${cashierId}`).set(...asAdmin(adminToken)).send({ is_active: false }).expect(200);
+
+      await t.http().get('/v1/venue/lots').set(...asAdmin(cashierToken)).expect(401);
+    });
+
+    it('stops an anonymized account at once: its unexpired access token gets 401', async () => {
+      await t.http().post(`/v1/venue/staff/${cashierId}/anonymize`).set(...asAdmin(adminToken)).expect(204);
+
+      await t.http().get('/v1/venue/lots').set(...asAdmin(cashierToken)).expect(401);
+    });
+
     it('reactivates an account', async () => {
       await t.pool.query('UPDATE users SET is_active = false WHERE id = $1', [cashierId]);
 

@@ -9,8 +9,9 @@ import { TokenService } from './token.service';
 
 /**
  * Requires a valid `Authorization: Bearer <access token>` on every route not marked @Public() or @ApiKeyAuth().
- * A venue's employee also needs the venue to be working: once the platform operator suspends it,
- * tokens issued before stop working at once, not when they expire (up to 15 min later).
+ * An employee or operator is checked against the database on every request: the account must still be active
+ * and not anonymized, and an employee's venue must be working. So a deactivated account or a suspended venue
+ * stops at once, not when its access token expires (up to 15 min later).
  * A network owner is checked against the database on every request (PRD 7, FR-NET-06): active account,
  * the same network, and the point they work in still in it and working. In a point they act as its admin.
  */
@@ -44,13 +45,20 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
     const user = verified.principal;
-    if (user.venueId !== null && !(await this.venueIsWorking(user.venueId))) throw ApiError.unauthorized();
+    if (!(await this.accountMayAct(user.userId, user.venueId))) throw ApiError.unauthorized();
     request.user = user;
     return true;
   }
 
-  private async venueIsWorking(venueId: string): Promise<boolean> {
-    const result = await this.pool.query('SELECT 1 FROM venues WHERE id = $1 AND suspended_at IS NULL', [venueId]);
+  /** One query: the account is active and not anonymized and, for an employee, its venue is not suspended. */
+  private async accountMayAct(userId: string, venueId: string | null): Promise<boolean> {
+    const result = await this.pool.query(
+      `SELECT 1
+       FROM users u
+       WHERE u.id = $1 AND u.is_active AND u.anonymized_at IS NULL
+         AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM venues v WHERE v.id = $2::uuid AND v.suspended_at IS NULL))`,
+      [userId, venueId],
+    );
     return result.rowCount === 1;
   }
 
