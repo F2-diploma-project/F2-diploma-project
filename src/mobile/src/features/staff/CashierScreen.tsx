@@ -11,7 +11,7 @@ const since = (iso: string) => new Date(iso).toLocaleDateString('uk-UA', { day: 
 
 /**
  * Касир (відкривається з «Персоналу»): дані облікового запису й знеособлення на прохання працівника
- * (`POST /v1/venue/staff/{staffId}/anonymize`). Рішення Марії: ім'я стає «Знеособлений працівник».
+ * (`POST /v1/venue/staff/{staffId}/anonymize`). Рішення Марії: імʼя стає «Знеособлений працівник».
  */
 export function CashierScreen({ service, staffId, onBack, onAnonymized }: { service: StaffService; staffId: string; onBack: () => void; onAnonymized: () => void }) {
   const t = useTheme();
@@ -84,7 +84,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
                   <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>Знеособити дані</Text>
                 </View>
                 <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>
-                  Ім’я й логін буде стерто назавжди, а обліковий запис — вимкнено. Записи про видачі залишаться, але без імені. Робіть це лише на прохання працівника.
+                  Імʼя й логін буде стерто назавжди, а обліковий запис — вимкнено. Записи про видачі залишаться, але без імені. Робіть це лише на прохання працівника.
                 </Text>
                 <AppButton variant="outlined" size="medium" color={c.error} label="Знеособити" onPress={() => setConfirm(true)} loading={busy} disabled={busy} />
               </View>

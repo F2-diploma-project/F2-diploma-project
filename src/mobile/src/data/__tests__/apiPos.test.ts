@@ -39,7 +39,7 @@ describe('сервіс каси через бекенд (/v1/venue/pos-connectio
     ['400 інша помилка поля account → VALIDATION', json(400, { code: 'VALIDATION_ERROR', message: 'x', details: { fields: [{ field: 'account', issue: 'must contain only lowercase latin letters' }] } }), 'VALIDATION'],
     ['409 → ACCOUNT_TAKEN', json(409, { code: 'POS_ACCOUNT_TAKEN', message: 'x' }), 'ACCOUNT_TAKEN'],
     ['503 → UNAVAILABLE', json(503, { code: 'SERVICE_UNAVAILABLE', message: 'x' }), 'UNAVAILABLE'],
-    ['немає зв’язку → NETWORK', 'offline' as const, 'NETWORK'],
+    ['немає звʼязку → NETWORK', 'offline' as const, 'NETWORK'],
   ])('connect: %s', async (_n, reply, code) => {
     const t = setup({ 'PUT /v1/venue/pos-connection': [reply] });
     await t.login();

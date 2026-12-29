@@ -89,7 +89,7 @@ describe('клієнт API: вхід і ключі', () => {
     expect(await t.client.hasSession()).toBe(false);
   });
 
-  it('немає зв’язку під час оновлення → сесію не втрачено', async () => {
+  it('немає звʼязку під час оновлення → сесію не втрачено', async () => {
     const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'POST /v1/auth/refresh': ['offline'] });
     await t.client.login('admin.maria', 'correct-horse-battery');
     t.advance(900_000);
@@ -108,7 +108,7 @@ describe('клієнт API: вхід і ключі', () => {
   });
 
   it.each([
-    ['немає зв’язку', 'offline' as const],
+    ['немає звʼязку', 'offline' as const],
     ['сервер мовчить', 'hang' as const],
     ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' })],
   ])('вихід: %s → ключі однаково стерто, без помилки', async (_name, reply) => {

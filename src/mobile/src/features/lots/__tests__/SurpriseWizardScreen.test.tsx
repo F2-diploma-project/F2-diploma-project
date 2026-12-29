@@ -24,12 +24,16 @@ async function fillStepOne(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Майстер «Новий сюрприз»', () => {
-  it('1/2: категорія дає назву, галочки — «Може містити»; без позицій «Далі» неактивна (TC-1.1 – TC-1.4)', async () => {
+  it('1/2: категорія дає назву, галочки — «Може містити»; без позицій «Далі» пояснює чому (TC-1.1 – TC-1.4, П10, П14)', async () => {
     const t = setup();
     await t.show();
     expect(screen.getByText('Новий сюрприз · 1/2')).toBeOnTheScreen();
+    expect(screen.getByText('Покупець бачить категорію, фото й орієнтовну вартість, але не знає точного складу пакунка.')).toBeOnTheScreen();
     expect(await screen.findByRole('checkbox', { name: /Круасан з мигдалем/ })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Далі' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Далі' })).toBeEnabled();
+    await t.user.press(screen.getByRole('button', { name: 'Далі' }));
+    expect(screen.getByText('Позначте хоча б одну позицію меню.')).toBeOnTheScreen();
+    expect(screen.getByText('Новий сюрприз · 1/2')).toBeOnTheScreen();
     await fillStepOne(t.user);
     expect(screen.getByText('Назва лота: «Сюрприз · Випічка»')).toBeOnTheScreen();
     expect(await screen.findByText('Глютен, Горіхи, Молоко')).toBeOnTheScreen();
@@ -53,7 +57,8 @@ describe('Майстер «Новий сюрприз»', () => {
     expect(screen.getByText('Новий сюрприз · 2/2')).toBeOnTheScreen();
     await waitFor(() => expect(screen.getByLabelText('Орієнтовна вартість')).toHaveDisplayValue('143,00'));
     expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('71,00');
-    expect(screen.getByText('Вартість мінус знижка закладу 50 %')).toBeOnTheScreen();
+    expect(screen.getByText('Сума цін позначених позицій. Можна змінити.')).toBeOnTheScreen();
+    expect(screen.getByText('Вартість мінус знижка закладу 50 %, округлено до гривні.')).toBeOnTheScreen();
     expect(screen.getByText('Підсумок')).toBeOnTheScreen();
     expect(screen.getByTestId('surprise-tag')).toBeOnTheScreen();
 
@@ -71,7 +76,7 @@ describe('Майстер «Новий сюрприз»', () => {
     await fillStepOne(t.user);
     await t.user.press(screen.getByRole('button', { name: 'Далі' }));
     await waitFor(() => expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('100,00'));
-    expect(screen.getByText('Вартість мінус знижка закладу 30 %')).toBeOnTheScreen();
+    expect(screen.getByText('Вартість мінус знижка закладу 30 %, округлено до гривні.')).toBeOnTheScreen();
   });
 
   it('2/2: адміністратор бачить «Нижче собівартості» з порогом, коли ціна нижча за поріг пакунка (PRD 4.12)', async () => {
@@ -86,7 +91,7 @@ describe('Майстер «Новий сюрприз»', () => {
     await user.clear(screen.getByLabelText('Ціна пакунка'));
     await user.type(screen.getByLabelText('Ціна пакунка'), '95');
     expect(screen.queryByText(`Нижче собівартості (${formatMoney(9000)}).`)).toBeNull();
-    expect(screen.getByText('Вартість мінус знижка закладу 50 %')).toBeOnTheScreen();
+    expect(screen.getByText('Вартість мінус знижка закладу 50 %, округлено до гривні.')).toBeOnTheScreen();
   });
 
   it('2/2: касир бачить «Нижче собівартості» без суми лише за збереженою ціною (PRD 4.12)', async () => {

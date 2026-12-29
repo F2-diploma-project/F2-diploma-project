@@ -34,7 +34,7 @@ describe('«Ціни лотів» через бекенд (/v1/venue/pricing-set
   it.each([
     ['400 → VALIDATION', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
     ['403 → FORBIDDEN', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
-    ['немає зв’язку → NETWORK', 'offline' as const, 'NETWORK'],
+    ['немає звʼязку → NETWORK', 'offline' as const, 'NETWORK'],
   ])('update: %s', async (_n, reply, code) => {
     const t = setup({ 'PATCH /v1/venue/pricing-settings': [reply] });
     await t.login();

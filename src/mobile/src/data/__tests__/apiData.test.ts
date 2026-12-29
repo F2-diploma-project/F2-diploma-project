@@ -223,7 +223,7 @@ describe('лоти через бекенд', () => {
     ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
     ['400 — сервер не прийняв дані', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
     ['403 — немає доступу', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
-    ['немає зв’язку', 'offline' as const, 'NETWORK'],
+    ['немає звʼязку', 'offline' as const, 'NETWORK'],
     ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' }), 'NETWORK'],
   ])('помилка зміни: %s', async (_name, reply, code) => {
     const t = await setup({ [`PATCH /v1/venue/lots/${LOT_ID}`]: [reply] });
@@ -257,7 +257,7 @@ describe('видача через бекенд', () => {
     ['410', json(410, { code: 'TOKEN_EXPIRED', message: 'x' }), { code: 'TOKEN_EXPIRED' }],
     ['429', json(429, { code: 'RATE_LIMITED', message: 'x' }), { code: 'RATE_LIMITED' }],
     ['429 без коду', json(429), { code: 'RATE_LIMITED' }],
-    ['немає зв’язку', 'offline' as const, { code: 'NETWORK' }],
+    ['немає звʼязку', 'offline' as const, { code: 'NETWORK' }],
     ['503', json(503, { code: 'SERVICE_UNAVAILABLE', message: 'x' }), { code: 'NETWORK' }],
   ])('помилка видачі: %s', async (_name, reply, expected) => {
     const t = await setup({ 'POST /v1/venue/redemptions': [reply] });
@@ -291,7 +291,7 @@ describe('персонал через бекенд', () => {
     ['400', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
     ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
     ['403 — немає доступу', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
-    ['немає зв’язку', 'offline' as const, 'NETWORK'],
+    ['немає звʼязку', 'offline' as const, 'NETWORK'],
   ])('помилка створення: %s', async (_name, reply, code) => {
     const t = await setup({ 'POST /v1/venue/staff': [reply] });
     const err = await t.staff.create({ display_name: 'Іван', login: 'cashier.ivan', password: 'correct-horse-battery' }).catch((e: unknown) => e);
@@ -335,7 +335,7 @@ describe('меню через бекенд', () => {
     ['404', json(404, { code: 'NOT_FOUND', message: 'x' }), 'NOT_FOUND'],
     ['400 — сервер не прийняв дані', json(400, { code: 'VALIDATION_ERROR', message: 'x' }), 'VALIDATION'],
     ['403 — немає доступу', json(403, { code: 'FORBIDDEN', message: 'x' }), 'FORBIDDEN'],
-    ['немає зв’язку', 'offline' as const, 'NETWORK'],
+    ['немає звʼязку', 'offline' as const, 'NETWORK'],
     ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' }), 'NETWORK'],
   ])('помилка зміни позиції: %s', async (_name, reply, code) => {
     const t = await setup({ [`PATCH /v1/venue/menu-items/${ITEM_ID}`]: [reply] });
