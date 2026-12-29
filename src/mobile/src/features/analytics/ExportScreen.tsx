@@ -12,6 +12,8 @@ import { shareCsv } from './shareCsv';
 /** Ширини колонок таблиці — у порядку колонок файла: Дата, Час, Тип, Позиція, Кількість, Ціна, Сума, Видано. */
 const WIDTHS = [76, 40, 72, 112, 64, 60, 64, 52];
 const RIGHT = new Set([4, 5, 6]);
+/** Колонка «Точка» спільного експорту мережі. */
+const VENUE_WIDTH = 140;
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; csv: string; rows: string[][]; from: string; to: string };
 
@@ -27,8 +29,14 @@ export function ExportScreen({
   onClose,
   now = systemNow,
   share = shareCsv,
+  filePrefix = 'sales',
+  venueColumn = false,
 }: {
-  service: AnalyticsService;
+  service: Pick<AnalyticsService, 'exportCsv'>;
+  /** Початок назви файлу: `sales` у точці, `network-sales` — спільний експорт мережі (PRD 7). */
+  filePrefix?: string;
+  /** Перша колонка — «Точка» (спільний експорт мережі). */
+  venueColumn?: boolean;
   onBack: () => void;
   onClose: () => void;
   now?: () => Date;
@@ -69,7 +77,7 @@ export function ExportScreen({
     setSharing(true);
     setShareFailed(false);
     try {
-      await share(`sales-${ready.from}-${ready.to}.csv`, ready.csv);
+      await share(`${filePrefix}-${ready.from}-${ready.to}.csv`, ready.csv);
     } catch {
       setShareFailed(true);
     } finally {
@@ -98,11 +106,15 @@ export function ExportScreen({
     );
   } else {
     const [head, ...rows] = load.rows;
+    const shift = venueColumn ? 1 : 0;
     const cell = (text: string, i: number, header: boolean) => (
       <Text
         key={i}
         numberOfLines={1}
-        style={[header ? t.type.labelMedium : t.type.bodySmall, { width: WIDTHS[i] ?? 64, textAlign: RIGHT.has(i) ? 'right' : 'left', color: header ? c.onSurfaceVariant : c.onSurface }]}
+        style={[
+          header ? t.type.labelMedium : t.type.bodySmall,
+          { width: venueColumn && i === 0 ? VENUE_WIDTH : (WIDTHS[i - shift] ?? 64), textAlign: RIGHT.has(i - shift) ? 'right' : 'left', color: header ? c.onSurfaceVariant : c.onSurface },
+        ]}
       >
         {text}
       </Text>

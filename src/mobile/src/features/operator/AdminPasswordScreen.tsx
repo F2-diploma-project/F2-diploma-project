@@ -13,7 +13,8 @@ import { useTheme } from '../../theme';
  * блокування входу знімається. Старий пароль ніде не показується.
  */
 export function AdminPasswordScreen({ service, venueId, adminId, adminName, onClose, onDone }: {
-  service: PlatformService;
+  service: Pick<PlatformService, 'resetAdminPassword'>;
+  /** Заклад адміністратора або мережа власника (та сама форма). */
   venueId: string;
   adminId: string;
   adminName: string;

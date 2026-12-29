@@ -1,5 +1,5 @@
 /** Сервіси входу й профілю поверх клієнта API — ті самі інтерфейси, що й у заглушок. */
-import { AuthError, type AuthService, type StaffRole, type StaffSession } from '../auth';
+import { AuthError, ownerSession, type AuthService, type StaffRole, type StaffSession } from '../auth';
 import type { Me, ProfileService, TodaySummary } from '../profile';
 import { ApiRequestError, type ApiClient } from './client';
 import type { KeyValueStorage } from './storage';
@@ -8,7 +8,7 @@ import type { KeyValueStorage } from './storage';
 const SESSION_KEY = 'f2.session';
 
 interface MeResponse {
-  staff: { id: string; login: string; display_name: string; role: StaffRole };
+  staff: { id: string; login: string; display_name: string; role: StaffRole | 'owner' };
   venue: { name: string; photo_url: string | null };
 }
 
@@ -29,8 +29,15 @@ function parseSession(raw: string | null): StaffSession | null {
   try {
     const v: unknown = JSON.parse(raw);
     if (typeof v !== 'object' || v === null) return null;
-    const { role, login } = v as Record<string, unknown>;
-    if ((role === 'admin' || role === 'cashier' || role === 'operator') && typeof login === 'string') return { role, login };
+    const { role, login, owner } = v as Record<string, unknown>;
+    if (typeof login !== 'string') return null;
+    if (typeof owner === 'object' && owner !== null) {
+      const { venueId, venueName } = owner as Record<string, unknown>;
+      if (role === 'owner' && venueId === null) return ownerSession(login, null);
+      if (role === 'admin' && typeof venueId === 'string' && typeof venueName === 'string') return ownerSession(login, { id: venueId, name: venueName });
+      return null;
+    }
+    if (role === 'admin' || role === 'cashier' || role === 'operator') return { role, login };
   } catch {
     // Пошкоджений запис — як гість.
   }
@@ -53,10 +60,14 @@ export function createApiAuthService(client: ApiClient, storage: KeyValueStorage
       try {
         await client.login(login, password);
         // Оператор платформи не має закладу, тож `/v1/venue/me` для нього закритий.
+        const role = await client.role();
+        // Оператор платформи й власник мережі («Усі точки») не мають закладу, тож `/v1/venue/me` для них закритий.
         const session: StaffSession =
-          (await client.role()) === 'operator'
+          role === 'operator'
             ? { role: 'operator', login: login.trim() }
-            : await client.get<MeResponse>('/v1/venue/me').then((me) => ({ role: me.staff.role, login: me.staff.login }));
+            : role === 'owner'
+              ? ownerSession(login.trim(), null)
+              : await client.get<MeResponse>('/v1/venue/me').then((me) => ({ role: me.staff.role, login: me.staff.login }));
         await storage.setItem(SESSION_KEY, JSON.stringify(session));
         return session;
       } catch (e) {
@@ -67,9 +78,27 @@ export function createApiAuthService(client: ApiClient, storage: KeyValueStorage
 
     async restore() {
       const session = parseSession(await storage.getItem(SESSION_KEY));
-      if (session && (await client.hasSession())) return session;
-      await logout();
-      return null;
+      if (!session || !(await client.hasSession())) {
+        await logout();
+        return null;
+      }
+      if (!session.owner?.venueId) return session;
+      // Точку могли вивести з мережі: після оновлення ключів сервер повертає власника в «Усі точки».
+      try {
+        if ((await client.actingVenue()) === session.owner.venueId) return session;
+      } catch {
+        return session;
+      }
+      const all = ownerSession(session.login, null);
+      await storage.setItem(SESSION_KEY, JSON.stringify(all));
+      return all;
+    },
+
+    async switchVenue(login, venue) {
+      await client.switchVenue(venue?.id ?? null);
+      const session = ownerSession(login, venue);
+      await storage.setItem(SESSION_KEY, JSON.stringify(session));
+      return session;
     },
 
     logout,

@@ -143,6 +143,7 @@ describe('Access policy (deny by default)', () => {
       'GET /v1/network/analytics/export',
       'GET /v1/network/analytics/sales',
       'GET /v1/network/analytics/summary',
+      'GET /v1/network/closing-discount',
       'POST /v1/auth/switch-venue',
       'POST /v1/network/closing-discount/copy',
     ]);

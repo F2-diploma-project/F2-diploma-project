@@ -35,7 +35,14 @@ function useMapVenues(service: PlatformService, list: PlatformVenue[]): MapVenue
  * «Заклади» оператора (Figma «01 Заклади», «01 Заклади · мапа», «02 Заклади · порожньо»): перемикач «Мапа / Список»,
  * точка на мапі відкриває картку внизу з «Відкрити»; головна дія «Додати заклад» закріплена над навігацією.
  */
-export function VenuesScreen({ service, onAdd, onOpen }: { service: PlatformService; onAdd: () => void; onOpen: (id: string) => void }) {
+/** Вкладки «Заклади / Мережі» під шапкою (PRD 7). */
+export type OperatorSection = 'venues' | 'networks';
+export const OPERATOR_SECTIONS: { value: OperatorSection; label: string }[] = [
+  { value: 'venues', label: 'Заклади' },
+  { value: 'networks', label: 'Мережі' },
+];
+
+export function VenuesScreen({ service, onAdd, onOpen, onSection }: { service: PlatformService; onAdd: () => void; onOpen: (id: string) => void; onSection?: (section: OperatorSection) => void }) {
   const t = useTheme();
   const c = t.colors;
   const inset = useBottomNavInset();
@@ -124,6 +131,11 @@ export function VenuesScreen({ service, onAdd, onOpen }: { service: PlatformServ
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
       <ScreenHeader title="Заклади" />
+      {onSection ? (
+        <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
+          <SegmentTabs items={OPERATOR_SECTIONS} value="venues" onChange={onSection} />
+        </View>
+      ) : null}
       {showTabs ? (
         <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
           <SegmentTabs

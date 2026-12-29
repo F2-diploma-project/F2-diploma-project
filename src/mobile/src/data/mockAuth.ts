@@ -1,4 +1,4 @@
-import { AuthError, type AuthService, type StaffSession } from './auth';
+import { AuthError, ownerSession, type AuthService, type StaffSession } from './auth';
 
 /** Тестові облікові записи для заглушки (до появи бекенду входу). Не справжні дані. */
 export const MOCK_ACCOUNTS = {
@@ -6,6 +6,7 @@ export const MOCK_ACCOUNTS = {
   admin: { login: 'admin.maria', password: 'correct-horse-battery', role: 'admin' as const },
   locked: { login: 'cashier.locked', password: 'correct-horse-battery', role: 'cashier' as const },
   operator: { login: 'operator.ira', password: 'correct-horse-battery', role: 'operator' as const },
+  owner: { login: 'owner.khlib', password: 'correct-horse-battery', role: 'owner' as const },
 };
 
 export function createMockAuthService({ delayMs = 600, offline = false }: { delayMs?: number; offline?: boolean } = {}): AuthService {
@@ -19,7 +20,12 @@ export function createMockAuthService({ delayMs = 600, offline = false }: { dela
       }
       const account = Object.values(MOCK_ACCOUNTS).find((a) => a.login === login && a.password === password);
       if (!account) throw new AuthError('INVALID_CREDENTIALS');
-      return { role: account.role, login: account.login };
+      return account.role === 'owner' ? ownerSession(account.login, null) : { role: account.role, login: account.login };
+    },
+    async switchVenue(login, venue) {
+      await new Promise((r) => setTimeout(r, delayMs / 2));
+      if (offline) throw new AuthError('NETWORK');
+      return ownerSession(login, venue);
     },
   };
 }

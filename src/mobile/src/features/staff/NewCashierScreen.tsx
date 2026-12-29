@@ -11,7 +11,7 @@ import { useTheme } from '../../theme';
  * «Новий касир» (Figma «17–18»): ім'я, логін і тимчасовий пароль (`POST /v1/venue/staff`).
  * Та сама форма — «Новий адміністратор» оператора платформи (інші заголовок, пояснення й кнопка).
  */
-export function NewCashierScreen({
+export function NewCashierScreen<T = Staff>({
   service,
   onClose,
   onCreated,
@@ -19,9 +19,10 @@ export function NewCashierScreen({
   intro = 'Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно.',
   submitLabel = 'Створити обліковий запис',
 }: {
-  service: Pick<StaffService, 'create'>;
+  /** Касир, адміністратор чи власник мережі — той самий запит, своя відповідь. */
+  service: { create: (input: Parameters<StaffService['create']>[0]) => Promise<T> };
   onClose: () => void;
-  onCreated: (staff: Staff) => void;
+  onCreated: (created: T) => void;
   title?: string;
   intro?: string;
   submitLabel?: string;

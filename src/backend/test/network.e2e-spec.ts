@@ -229,6 +229,12 @@ describe('Venue networks', () => {
         .send({ enabled: true, steps: [{ starts_at: '20:00', percent: 30 }, { starts_at: '21:00', percent: 50 }] })
         .expect(200);
 
+      const rules = await t.http().get('/v1/network/closing-discount').set(...bearer(owner.access_token)).expect(200);
+      expect((rules.body as { items: { venue_id: string; rule: { enabled: boolean } }[] }).items).toEqual(
+        expect.arrayContaining([expect.objectContaining({ venue_id: podil, rule: expect.objectContaining({ enabled: true }) })]),
+      );
+      expect((rules.body as { items: unknown[] }).items).toHaveLength(2);
+
       // The network routes work in either mode.
       const copied = await t.http().post('/v1/network/closing-discount/copy').set(...bearer(inPodil.access_token)).send({ from_venue_id: podil }).expect(200);
       expect(copied.body).toMatchObject({ updated_venues_count: 1, rule: { enabled: true, steps: [{ starts_at: '20:00', percent: 30 }, { starts_at: '21:00', percent: 50 }] } });

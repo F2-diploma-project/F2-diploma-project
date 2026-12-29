@@ -139,6 +139,12 @@ export class NetworkController {
     return file.csv;
   }
 
+  @Get('closing-discount')
+  async closingDiscounts(@CurrentOwner() owner: OwnerContext): Promise<{ items: { venue_id: string; rule: ClosingDiscountResponse }[] }> {
+    const items = await this.networks.closingDiscounts(owner);
+    return { items: items.map((item) => ({ venue_id: item.venueId, rule: toClosingDiscountResponse(item.rule) })) };
+  }
+
   @Post('closing-discount/copy')
   @HttpCode(HttpStatus.OK)
   async copyClosingDiscount(

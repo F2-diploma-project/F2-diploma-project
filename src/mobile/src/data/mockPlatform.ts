@@ -21,7 +21,7 @@ const PHOTOS: Record<string, ImageSourcePropType> = {
 const admin = (id: string, login: string, display_name: string): Staff => ({ id, login, display_name, role: 'admin', is_active: true, created_at: '2026-10-01T09:00:00.000Z' });
 
 function seedVenues(): PlatformVenueDetail[] {
-  const base = { timezone: DEFAULT_TIMEZONE, version: 1, created_at: '2026-10-01T09:00:00.000Z' };
+  const base = { timezone: DEFAULT_TIMEZONE, version: 1, network_id: null, created_at: '2026-10-01T09:00:00.000Z' };
   return [
     { ...base, id: 'venue-zhyto', name: 'Пекарня «Жито»', address: 'вул. Хрещатик, 1, Київ', latitude: 50.4501, longitude: 30.5234, status: 'active', active_staff_count: 3, active_lot_count: 5, photo_url: 'mock:bakery', admins: [admin('adm-maria', 'admin.maria', 'Марія Гнатюк'), admin('adm-taras', 'admin.taras', 'Тарас Бойко')] },
     { ...base, id: 'venue-zerno', name: 'Кав’ярня «Зерно»', address: 'вул. Січових Стрільців, 5, Львів', latitude: 49.8419, longitude: 24.0315, status: 'active', active_staff_count: 2, active_lot_count: 2, photo_url: null, admins: [admin('adm-ivan', 'admin.ivan', 'Іван Дорош')] },
@@ -64,6 +64,7 @@ export function createMockPlatformService({ delayMs = 300, fail = false, empty =
       seq += 1;
       const venue: PlatformVenueDetail = {
         id: `venue-new-${seq}`,
+        network_id: null,
         name: input.name,
         address: input.address,
         latitude: input.latitude,

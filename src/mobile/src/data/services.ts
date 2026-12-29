@@ -12,6 +12,9 @@ import { createMockClosingDiscountService, type ClosingDiscountService } from '.
 import { createApiPosService } from './api/pos';
 import { createApiRecognitionService } from './api/recognition';
 import { createApiPlatformService } from './api/platform';
+import { createApiNetworkService, createApiOperatorNetworkService } from './api/network';
+import { createMockNetworkService, createMockOperatorNetworkService } from './mockNetwork';
+import type { NetworkService, OperatorNetworkService } from './network';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
@@ -54,10 +57,12 @@ interface Services {
   recognition: RecognitionService;
   platform: PlatformService;
   analytics: AnalyticsService;
+  network: NetworkService;
+  operatorNetworks: OperatorNetworkService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -73,6 +78,8 @@ function build(): Services {
     recognition: createApiRecognitionService(client),
     platform: createApiPlatformService(client),
     analytics: createApiAnalyticsService(client),
+    network: createApiNetworkService(client),
+    operatorNetworks: createApiOperatorNetworkService(client),
   };
 }
 
@@ -90,3 +97,5 @@ export const analyticsService = services.analytics;
 export const posService = services.pos;
 export const pricingService = services.pricing;
 export const closingDiscountService = services.closingDiscount;
+export const networkService = services.network;
+export const operatorNetworkService = services.operatorNetworks;

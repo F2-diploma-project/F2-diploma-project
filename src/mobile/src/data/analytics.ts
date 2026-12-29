@@ -46,6 +46,9 @@ export interface SaleRecord {
   pickup_to: string;
   state: SaleState;
   redeemed_at: string | null;
+  /** Лише зведений журнал мережі (PRD 7): точка продажу. */
+  venue_id?: string;
+  venue_name?: string;
 }
 
 export interface JournalDay {
@@ -69,6 +72,8 @@ export interface SalesJournal {
 export interface SalesQuery {
   from: string;
   to: string;
+  /** Лише зведений журнал мережі: одна точка. */
+  venue_id?: string;
   state?: SaleState;
   cursor?: string;
   limit?: number;

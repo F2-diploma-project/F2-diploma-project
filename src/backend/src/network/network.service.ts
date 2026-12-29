@@ -247,6 +247,16 @@ export class NetworkService {
     return { filename: `network-sales-${from}-${to}.csv`, csv: toCsv(lines) };
   }
 
+  /** Each venue's «Знижка до закриття», to choose the source of a copy (FR-NET-11). */
+  async closingDiscounts(owner: OwnerContext): Promise<{ venueId: string; rule: ClosingDiscountSettings }[]> {
+    const venues = await networkRepository.venues(this.pool, owner.networkId);
+    const rules = await Promise.all(venues.map((venue) => closingDiscountRepository.find(this.pool, venue.id)));
+    return venues.flatMap((venue, index) => {
+      const rule = rules[index];
+      return rule ? [{ venueId: venue.id, rule }] : [];
+    });
+  }
+
   /**
    * FR-NET-11: the source venue's «Знижка до закриття» replaces the rule of every other venue of the network,
    * suspended ones included (Maria, 2026-12-29), in one transaction. Lot prices are left to the closing-discount

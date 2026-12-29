@@ -24,6 +24,7 @@ export default function AdminSettings() {
       onNotifications={() => router.push('/settings/notifications')}
       onHelp={() => router.push('/settings/help')}
       onSignOut={signOut}
+      networkPoint={session.owner ? { name: session.owner.venueName ?? '', onSwitch: () => router.push('/switch-venue') } : undefined}
     />
   );
 }
