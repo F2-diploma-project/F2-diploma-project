@@ -7,7 +7,7 @@
 import type { AnalyticsService } from './analytics';
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
-import { createApiAnalyticsService, createApiLotsService, createApiMenuService, createApiOrdersService, createApiPickupService, createApiClosingDiscountService, createApiPricingService, createApiStaffService } from './api/data';
+import { createApiAnalyticsService, createApiLotsService, createApiMenuService, createApiOfflineSender, createApiOrdersService, createApiPickupService, createApiClosingDiscountService, createApiPricingService, createApiStaffService } from './api/data';
 import { createMockClosingDiscountService, type ClosingDiscountService } from './closingDiscount';
 import { createApiFiscalService } from './api/fiscal';
 import { createApiPosService } from './api/pos';
@@ -36,7 +36,9 @@ import type { LotsService } from './types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createOfflineLookup, withOfflineLookup } from './offline/check';
 import { connection } from './offline/connection';
-import { createOfflineQueue, withOfflineRedeem } from './offline/queue';
+import { createAttentionLog } from './offline/attention';
+import { createOfflineQueue, withOfflineRedeem, type QueuedRedeem } from './offline/queue';
+import { createSync, type SendResult } from './offline/sync';
 import { createSnapshotStore, withOffline } from './offline/snapshot';
 
 /** Копія даних для роботи без інтернету (PRD 8); стирається під час виходу. */
@@ -57,6 +59,8 @@ export function resolveDataSource(source: string | undefined, apiUrl: string | u
 export const dataSource = resolveDataSource(process.env.EXPO_PUBLIC_DATA_SOURCE, process.env.EXPO_PUBLIC_API_URL);
 
 interface Services {
+  /** Відправка видачі з черги без звʼязку (PRD 8). */
+  offlineSend: (action: QueuedRedeem) => Promise<SendResult>;
   auth: AuthService;
   profile: ProfileService;
   lots: LotsService;
@@ -76,13 +80,15 @@ interface Services {
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, fiscal: createMockFiscalService(), network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
+  // Заглушка: «сервер» завжди приймає видачу з черги.
+  if (dataSource.kind === 'mock') return { offlineSend: async () => ({ kind: 'ok' }), auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, fiscal: createMockFiscalService(), network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   // Робота без інтернету (PRD 8): стан звʼязку — з кожного запиту; читання лотів, замовлень і меню мають копію.
   client.onNetworkState((state) => connection.report(state));
   const offline = { connection, snapshots: offlineSnapshots };
   const profile = createApiProfileService(client);
   return {
+    offlineSend: createApiOfflineSender(client),
     auth: createApiAuthService(client, secureStorage),
     profile: {
       ...profile,
@@ -111,6 +117,9 @@ function build(): Services {
 }
 
 const services = build();
+/** Журнал «Потребують уваги» й відправка черги без звʼязку (PRD 8). */
+export const offlineAttention = createAttentionLog(AsyncStorage, () => offlineSnapshots.scope());
+export const offlineSync = createSync({ queue: offlineQueue, attention: offlineAttention, send: services.offlineSend, connection });
 export const authService = services.auth;
 export const profileService = services.profile;
 export const lotsService = services.lots;

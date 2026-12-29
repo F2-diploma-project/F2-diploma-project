@@ -11,6 +11,8 @@ import { OrdersError, type OrderReceipt, type OrdersErrorCode, type OrdersServic
 import { StaffError, type Staff, type StaffService } from '../staff';
 import { LotError, type AllergenCode, type LotsService, type PhotoSource, type StaffLot, type SurpriseQuote, type VenueLotStatus } from '../types';
 import { ApiRequestError, type ApiClient } from './client';
+import type { QueuedRedeem } from '../offline/queue';
+import type { SendResult } from '../offline/sync';
 
 /** `VenueLot` з API (лише поля, які потрібні застосунку). */
 interface VenueLot {
@@ -221,6 +223,39 @@ async function pickupCall<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 const refBody = (ref: PickupRef) => ('token' in ref ? { token: ref.token } : { confirmation_code: ref.confirmation_code });
+
+/**
+ * Відправка видачі з черги без звʼязку (PRD 8, FR-8.14): той самий ключ дії, `offline: true` і час видачі.
+ * Відповідь сервера → що робити з дією (лишити, відкласти чи перенести в «Потребують уваги»).
+ */
+export function createApiOfflineSender(client: ApiClient): (action: QueuedRedeem) => Promise<SendResult> {
+  return async (action) => {
+    try {
+      await client.request<Redemption>('POST', '/v1/venue/redemptions', {
+        ...refBody(action.ref),
+        client_action_id: action.id,
+        order_id: action.order_id,
+        offline: true,
+        handed_over_at: action.handed_over_at,
+        ...(action.allow_late ? { allow_late: true } : {}),
+      });
+      return { kind: 'ok' };
+    } catch (e) {
+      if (!(e instanceof ApiRequestError) || e.status === null || e.status >= 500) return { kind: 'retry' };
+      const detail = (name: string) => (typeof e.details?.[name] === 'string' ? (e.details[name] as string) : null);
+      if (e.code === 'SESSION_EXPIRED') return { kind: 'session' };
+      if (e.status === 429) {
+        const seconds = e.details?.retry_after_seconds;
+        return { kind: 'wait', seconds: typeof seconds === 'number' && seconds > 0 ? seconds : 60 };
+      }
+      if (e.code === 'TOKEN_ALREADY_USED') return { kind: 'conflict', reason: 'used', at: detail('redeemed_at') };
+      if (e.code === 'ORDER_REFUNDED') return { kind: 'conflict', reason: 'refunded', at: null };
+      if (e.code === 'TOKEN_EXPIRED') return { kind: 'conflict', reason: 'window', at: detail('expired_at') };
+      if (e.status === 400) return { kind: 'conflict', reason: 'stale', at: null };
+      return { kind: 'conflict', reason: 'other', at: null };
+    }
+  };
+}
 
 export function createApiPickupService(client: ApiClient): PickupService {
   return {
