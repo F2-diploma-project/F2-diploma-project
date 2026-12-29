@@ -1,0 +1,38 @@
+# Власник мережі: «Мережа» (зведені цифри) → «Журнал продажів» усіх точок → «Точки»
+# → «Пекарня «Хліб» — Поділ» (працює як адміністратор точки) → «Ще» → «Змінити точку» → «Усі точки».
+appId: host.exp.Exponent
+name: Власник мережі дивиться зведений журнал і перемикає точки
+---
+- runFlow:
+    file: subflows/open-and-login.yaml
+    env:
+      LOGIN: owner.khlib
+- extendedWaitUntil:
+    visible: "Відновлений дохід.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Журнал продажів.*"
+    centerElement: true
+- tapOn: "Журнал продажів.*"
+- extendedWaitUntil:
+    visible: "Журнал продажів"
+    timeout: 10000
+# Зведений журнал: записи різних точок мережі.
+- assertVisible: ".*Поділ.*"
+- assertVisible: ".*Печерськ.*"
+- tapOn: "Назад"
+- tapOn: "Точки"
+- tapOn: "Пекарня «Хліб» — Поділ.*"
+- extendedWaitUntil:
+    visible: "Лоти"
+    timeout: 10000
+- tapOn: "Ще"
+- assertVisible: "Точка мережі.*Поділ.*"
+- tapOn: "Змінити точку"
+- extendedWaitUntil:
+    visible: "Усі точки.*"
+    timeout: 10000
+- tapOn: "Усі точки.*"
+- extendedWaitUntil:
+    visible: "Відновлений дохід.*"
+    timeout: 10000
