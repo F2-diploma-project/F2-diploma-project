@@ -4388,14 +4388,21 @@ components:
               description: '`owner` — власник мережі, що працює в цій точці з правами адміністратора.'
         venue:
           type: object
-          required: [name, photo_url]
+          required: [id, name, photo_url, timezone]
           properties:
+            id:
+              type: string
+              format: uuid
+              description: Заклад, у якому працює співробітник (для власника мережі — поточна точка).
             name:
               type: string
               maxLength: 200
             photo_url:
               type: [string, 'null']
               format: uri
+            timezone:
+              type: string
+              description: Часовий пояс закладу (IANA); за ним застосунок без звʼязку визначає «сьогодні».
       example:
         staff:
           id: 2f1c6a0e-8b1d-4d7e-9a43-5c1f0b7e2d11
@@ -4403,8 +4410,10 @@ components:
           display_name: Олена Коваль
           role: cashier
         venue:
+          id: 8a3f2c1d-4b5e-4f60-9a71-0c2d3e4f5a6b
           name: Пекарня «Жито»
           photo_url: null
+          timezone: Europe/Kyiv
 
     VenueOrderList:
       type: object
@@ -4420,8 +4429,8 @@ components:
     VenueOrder:
       type: object
       additionalProperties: false
-      description: Замовлення для персоналу (список «Очікують видачі», деталі). Без коду підтвердження й QR-токена.
-      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, purchased_at, status, redeemed_at, refunded_at, today, expired]
+      description: Замовлення для персоналу (список «Очікують видачі», деталі). Без коду підтвердження й QR-токена — лише їхні відбитки (`offline_check`).
+      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, purchased_at, status, redeemed_at, refunded_at, today, expired, offline_check]
       properties:
         order_id:
           type: string
@@ -4471,6 +4480,24 @@ components:
         expired:
           type: boolean
           description: Вікно видачі вже закінчилося.
+        offline_check:
+          description: |
+            Відбитки для видачі без звʼязку (PRD 8): перші 5 hex-символів SHA-256 від `<order_id>:<код без дефіса>`
+            (`code`) і від `<order_id>:<hex SHA-256 QR-токена>` (`qr`). Під один відбиток підходить близько тисячі кодів,
+            тож код із нього не відновити; остаточно код перевіряє сервер під час видачі. Лише в списку для
+            сьогоднішніх замовлень, що очікують видачі; інакше `null`.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [code, qr]
+              properties:
+                code:
+                  type: string
+                  pattern: '^[0-9a-f]{5}$'
+                qr:
+                  type: string
+                  pattern: '^[0-9a-f]{5}$'
+            - type: 'null'
         fiscal_receipt:
           description: 'Лише для `admin` (для касира ключа немає). `null` — чека немає (заклад не видає чеки, модуль вимкнено або чек скасовано).'
           oneOf:

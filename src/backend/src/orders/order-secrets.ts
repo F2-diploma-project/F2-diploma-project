@@ -42,3 +42,26 @@ function formatCode(code: string): string {
 export function hashQrToken(token: string): Buffer {
   return createHash('sha256').update(token, 'utf8').digest();
 }
+
+/** Fingerprints of the stored code and token for the staff app without a connection (PRD 8). */
+export interface OfflineCheck {
+  code: string;
+  qr: string;
+}
+
+/** First 5 hex characters (20 bits) of SHA-256: enough to check a typed code, too few to recover it. */
+function fingerprint(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 5);
+}
+
+/**
+ * NFR-8.1: `code` = SHA-256(`<order_id>:<code without the dash>`), `qr` = SHA-256(`<order_id>:<hex of the stored
+ * token hash>`), so the raw token is not needed. About a thousand codes share one fingerprint: the code stays secret,
+ * and the server still checks the real code when the give-out is sent.
+ */
+export function offlineCheck(orderId: string, confirmationCode: string, tokenHash: Buffer): OfflineCheck {
+  return {
+    code: fingerprint(`${orderId}:${confirmationCode.replace(/-/g, '')}`),
+    qr: fingerprint(`${orderId}:${tokenHash.toString('hex')}`),
+  };
+}

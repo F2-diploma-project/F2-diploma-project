@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createApiKey } from '../src/cli/api-key-setup';
-import { deriveOrderSecrets } from '../src/orders/order-secrets';
+import { deriveOrderSecrets, hashQrToken, offlineCheck } from '../src/orders/order-secrets';
 import { createTestApp, TestApp } from './support/test-app';
 
 interface VenueOrderBody {
@@ -164,6 +164,26 @@ describe('Venue orders (staff): GET /v1/venue/orders', () => {
     expect(orders.find((o) => o.order_id === expiredToday.orderId)).toMatchObject({ today: true, expired: true });
     expect(ids[ids.length - 1]).toBe(expiredToday.orderId);
     expect(ids.indexOf(current.orderId)).toBeLessThan(ids.indexOf(tomorrow.orderId));
+  });
+
+  it('carries offline check fingerprints only for today\'s orders awaiting pickup (PRD 8, TC-1.2, TC-1.3)', async () => {
+    const current = await placeOrder(cashierToken, 'Поточний');
+    const tomorrow = await placeOrder(cashierToken, 'Завтрашній');
+    await setWindow(
+      tomorrow.orderId,
+      `date_trunc('day', now() AT TIME ZONE 'Europe/Kyiv') AT TIME ZONE 'Europe/Kyiv' + interval '1 day 2 hours'`,
+      `date_trunc('day', now() AT TIME ZONE 'Europe/Kyiv') AT TIME ZONE 'Europe/Kyiv' + interval '1 day 4 hours'`,
+    );
+
+    const orders = (await list()) as (VenueOrderBody & { offline_check: { code: string; qr: string } | null })[];
+
+    expect(orders.find((o) => o.order_id === tomorrow.orderId)?.offline_check).toBeNull();
+    const check = orders.find((o) => o.order_id === current.orderId)?.offline_check;
+    expect(check).toEqual({
+      code: offlineCheck(current.orderId, current.code, hashQrToken(current.token)).code,
+      qr: offlineCheck(current.orderId, current.code, hashQrToken(current.token)).qr,
+    });
+    expect(check?.code).toMatch(/^[0-9a-f]{5}$/);
   });
 
   it('rejects a request without a staff token, and a B2C API key in place of one', async () => {

@@ -10,6 +10,9 @@ import { isValidDiscount, PRICING_DEFAULTS, PricingError, validatePricing, type 
 import { addDays, isoDate, JOURNAL_MAX_DAYS, PERIOD_DAYS, TREND_MAX_DAYS, type AnalyticsService, type SaleRecord, type SaleState, type ShiftReportItem, type TrendPoint } from './analytics';
 import { ANONYMIZED_LOGIN_PREFIX, ANONYMIZED_NAME, StaffError, validateCashier, type Staff, type StaffService } from './staff';
 
+/** Заклад заглушки: копія даних без звʼязку зберігається окремо для кожного закладу (PRD 8). */
+const MOCK_VENUE_ID = '8a3f2c1d-4b5e-4f60-9a71-0c2d3e4f5a6b';
+
 /** Спільне сховище заглушки: лоти, завдання розпізнавання. Замінюється на клієнт API. */
 const at = (h: number, m = 0) => {
   const d = new Date();
@@ -402,6 +405,8 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     refunded_at: null,
     today: true,
     expired: new Date(o.pickup_to).getTime() <= Date.now(),
+    // Відбитки для видачі без звʼязку заглушка рахує в зрізі перевірки коду (PRD 8); поки — як для минулих замовлень.
+    offline_check: null,
   });
   const ordersWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new OrdersError('NETWORK')) : resolve()), delayMs));
   const refundedAt: Record<string, string> = {};
@@ -459,7 +464,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async me(login) {
       await wait();
       const p = people[login] ?? { name: login, role: 'cashier' };
-      return { staff: { id: `staff-${login}`, login, display_name: p.name, role: p.role }, venue: { name: 'Пекарня «Жито»', photo: P.bread } };
+      return { staff: { id: `staff-${login}`, login, display_name: p.name, role: p.role }, venue: { id: MOCK_VENUE_ID, name: 'Пекарня «Жито»', photo: P.bread, timezone: 'Europe/Kyiv' } };
     },
     async today() {
       await wait();

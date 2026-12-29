@@ -21,7 +21,7 @@ export function tokenPair(n: number, expiresIn = 900) {
 
 export const ME_ADMIN = {
   staff: { id: '0b8f0a9e-1111-4000-8000-000000000001', login: 'admin.maria', display_name: 'Марія Гнатюк', role: 'admin' },
-  venue: { name: 'Пекарня «Жито»', photo_url: null },
+  venue: { id: '8a3f2c1d-4b5e-4f60-9a71-0c2d3e4f5a6b', name: 'Пекарня «Жито»', photo_url: null, timezone: 'Europe/Kyiv' },
 };
 
 /** Відповідає за маршрутом: `routes['POST /v1/auth/login']` — черга відповідей (остання повторюється). */

@@ -101,7 +101,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
   it('профіль заглушки (Me) і підсумок дня (TodaySummary)', async () => {
     const b = backend();
     const me = await b.profile.me('cashier.olena');
-    const apiMe = { staff: me.staff, venue: { name: me.venue.name, photo_url: photoToUrl(me.venue.photo) } };
+    const apiMe = { staff: me.staff, venue: { id: me.venue.id, name: me.venue.name, photo_url: photoToUrl(me.venue.photo), timezone: me.venue.timezone } };
     expect(mismatches(apiMe, schemaOf('Me'))).toEqual([]);
     expect(mismatches(await b.profile.today(), schemaOf('TodaySummary'))).toEqual([]);
   });
