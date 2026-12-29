@@ -85,6 +85,7 @@ export function createMockNetworkService({ delayMs = 300, fail = false, empty = 
           pickup_to: new Date(at.getTime() + 2 * 3_600_000).toISOString(),
           state: s.state,
           redeemed_at: s.state === 'redeemed' ? new Date(at.getTime() + 600_000).toISOString() : null,
+          fiscal_receipt: null,
         };
       });
       const revenue = records.reduce((sum, r) => sum + r.total_minor, 0);

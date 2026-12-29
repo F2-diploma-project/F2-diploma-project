@@ -1,3 +1,4 @@
+import type { OrderReceiptView, SaleReceiptView } from '../common/sale-receipts.port';
 import { IsInt, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { IsDateTimeWithZone, PRICE_MAX, QUANTITY_MAX } from '../lots/lots.dto';
@@ -42,10 +43,32 @@ export interface OrderConfirmation {
   qr_path: string;
 }
 
+/** A receipt as the buyer sees it (b2c-contract `FiscalReceipt`): no error codes, a failed one is still being made. */
+export interface BuyerReceiptState {
+  status: 'pending' | 'issued';
+  fiscal_number: string | null;
+  receipt_url: string | null;
+  issued_at: string | null;
+}
+
+export interface BuyerReceipt extends BuyerReceiptState {
+  refund: BuyerReceiptState | null;
+}
+
+function toBuyerState(view: SaleReceiptView): BuyerReceiptState {
+  return { status: view.status === 'issued' ? 'issued' : 'pending', fiscal_number: view.fiscal_number, receipt_url: view.receipt_url, issued_at: view.issued_at };
+}
+
+export function toBuyerReceipt(view: OrderReceiptView | null | undefined): BuyerReceipt | null {
+  return view ? { ...toBuyerState(view), refund: view.refund ? toBuyerState(view.refund) : null } : null;
+}
+
 export interface OrderQr {
   order_id: string;
   confirmation_code: string;
-  status: 'awaiting_pickup' | 'picked_up';
+  status: 'awaiting_pickup' | 'picked_up' | 'refunded';
+  /** Null when the venue issues no receipts (or the fiscal module is off). */
+  fiscal_receipt: BuyerReceipt | null;
   qr_image: { mime_type: 'image/png'; data_base64: string };
   pickup_from: string;
   pickup_to: string;
@@ -64,10 +87,13 @@ export interface VenueOrder {
   pickup_from: string;
   pickup_to: string;
   purchased_at: string;
-  status: 'awaiting_pickup' | 'picked_up';
+  status: 'awaiting_pickup' | 'picked_up' | 'refunded';
   redeemed_at: string | null;
+  refunded_at: string | null;
   today: boolean;
   expired: boolean;
+  /** Admin only: the fiscal receipt (PRD 6, UC-5); the key is absent for the cashier. */
+  fiscal_receipt?: OrderReceiptView | null;
 }
 
 export interface VenueOrderList {
@@ -87,8 +113,9 @@ export function toVenueOrder(order: VenueOrderRecord): VenueOrder {
     pickup_from: order.pickupFrom.toISOString(),
     pickup_to: order.pickupTo.toISOString(),
     purchased_at: order.purchasedAt.toISOString(),
-    status: order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+    status: order.status === 'refunded' ? 'refunded' : order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
     redeemed_at: order.redeemedAt?.toISOString() ?? null,
+    refunded_at: order.refundedAt?.toISOString() ?? null,
     today: order.today,
     expired: order.expired,
   };

@@ -18,6 +18,9 @@ export type ErrorCode =
   | 'LOT_HAS_ORDERS'
   | 'LOT_NOT_FOUND'
   | 'ORDER_NOT_FOUND'
+  | 'FISCAL_RECEIPT_NOT_RETRYABLE'
+  | 'ORDER_ALREADY_REFUNDED'
+  | 'ORDER_REFUNDED'
   | 'INSUFFICIENT_QUANTITY'
   | 'LOT_NOT_AVAILABLE'
   | 'ORDER_ID_CONFLICT'
@@ -213,6 +216,30 @@ export class ApiError extends HttpException {
     return new ApiError(HttpStatus.NOT_FOUND, {
       code: 'ORDER_NOT_FOUND',
       message: 'Order not found.',
+      details: { order_id: orderId },
+    });
+  }
+
+  static orderAlreadyRefunded(orderId: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'ORDER_ALREADY_REFUNDED',
+      message: 'The order is already refunded.',
+      details: { order_id: orderId },
+    });
+  }
+
+  static orderRefunded(orderId: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'ORDER_REFUNDED',
+      message: 'The order was refunded and must not be given out.',
+      details: { order_id: orderId },
+    });
+  }
+
+  static fiscalReceiptNotRetryable(orderId: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'FISCAL_RECEIPT_NOT_RETRYABLE',
+      message: 'Only a receipt that was not issued can be sent again.',
       details: { order_id: orderId },
     });
   }

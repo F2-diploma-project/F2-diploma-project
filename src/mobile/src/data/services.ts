@@ -2,13 +2,14 @@
  * Звідки беруться вхід і профіль: тестові дані (за замовчуванням) чи справжній бекенд.
  * Перемикач — `EXPO_PUBLIC_DATA_SOURCE=api` і `EXPO_PUBLIC_API_URL` у `src/mobile/.env` (див. `.env.example`).
  * У режимі `api` через сервер ходять вхід, профіль, лоти, видача й замовлення, персонал і меню (категорії й позиції).
- * Snap & Sell (розпізнавання фото вітрини), аналітика й каса Poster (підключення, налаштування імпорту, журнал) і «Ціни лотів» теж ідуть через сервер.
+ * Snap & Sell (розпізнавання фото вітрини), аналітика, каса Poster (підключення, налаштування імпорту, журнал), фіскальні чеки Checkbox і «Ціни лотів» теж ідуть через сервер.
  */
 import type { AnalyticsService } from './analytics';
 import type { AuthService } from './auth';
 import { createApiClient } from './api/client';
 import { createApiAnalyticsService, createApiLotsService, createApiMenuService, createApiOrdersService, createApiPickupService, createApiClosingDiscountService, createApiPricingService, createApiStaffService } from './api/data';
 import { createMockClosingDiscountService, type ClosingDiscountService } from './closingDiscount';
+import { createApiFiscalService } from './api/fiscal';
 import { createApiPosService } from './api/pos';
 import { createApiRecognitionService } from './api/recognition';
 import { createApiPlatformService } from './api/platform';
@@ -18,12 +19,14 @@ import type { NetworkService, OperatorNetworkService } from './network';
 import { createApiAuthService, createApiProfileService } from './api/services';
 import { secureStorage } from './api/storage';
 import { authService as mockAuthService } from './mockAuth';
+import { createMockFiscalService } from './mockFiscal';
 import { createMockPlatformService } from './mockPlatform';
 import type { PlatformService } from './platform';
 import type { MenuService } from './menu';
 import { backend } from './mockStore';
 import type { OrdersService } from './orders';
 import type { PickupService } from './pickup';
+import type { FiscalService } from './fiscal';
 import type { PosService } from './pos';
 import type { PricingService } from './pricing';
 import type { ProfileService } from './profile';
@@ -57,12 +60,13 @@ interface Services {
   recognition: RecognitionService;
   platform: PlatformService;
   analytics: AnalyticsService;
+  fiscal: FiscalService;
   network: NetworkService;
   operatorNetworks: OperatorNetworkService;
 }
 
 function build(): Services {
-  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
+  if (dataSource.kind === 'mock') return { auth: mockAuthService, profile: backend.profile, lots: backend.lots, pickup: backend.pickup, orders: backend.orders, staff: backend.staff, menu: backend.menu, pos: backend.pos, pricing: backend.pricing, closingDiscount: createMockClosingDiscountService(), recognition: backend.recognition, platform: createMockPlatformService(), analytics: backend.analytics, fiscal: createMockFiscalService(), network: createMockNetworkService(), operatorNetworks: createMockOperatorNetworkService() };
   const client = createApiClient({ baseUrl: dataSource.baseUrl, storage: secureStorage });
   return {
     auth: createApiAuthService(client, secureStorage),
@@ -78,6 +82,7 @@ function build(): Services {
     recognition: createApiRecognitionService(client),
     platform: createApiPlatformService(client),
     analytics: createApiAnalyticsService(client),
+    fiscal: createApiFiscalService(client),
     network: createApiNetworkService(client),
     operatorNetworks: createApiOperatorNetworkService(client),
   };
@@ -96,6 +101,7 @@ export const platformService = services.platform;
 export const analyticsService = services.analytics;
 export const posService = services.pos;
 export const pricingService = services.pricing;
+export const fiscalService = services.fiscal;
 export const closingDiscountService = services.closingDiscount;
 export const networkService = services.network;
 export const operatorNetworkService = services.operatorNetworks;

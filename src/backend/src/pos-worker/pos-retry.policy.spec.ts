@@ -1,5 +1,5 @@
 import { PosTokenRejectedError, PosUnavailableError } from '../pos/pos-provider.port';
-import { TokenKeyMismatchError } from '../pos/token-cipher';
+import { TokenKeyMismatchError } from '../common/secret-cipher';
 import { POS_IMPORT_ATTEMPTS, POS_IMPORT_BACKOFF_MS } from '../pos/pos.queue';
 import { classifyPosFailure, posRetryJobOptions } from './pos-retry.policy';
 

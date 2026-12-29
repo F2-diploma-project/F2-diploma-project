@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Pool } from 'pg';
 import { AnalyticsCache } from '../analytics/analytics-cache';
 import { checkPeriod } from '../analytics/analytics-dates';
@@ -8,6 +8,7 @@ import type { OperatorUser, OwnerContext } from '../auth/access-policy';
 import { PasswordHasher } from '../auth/password-hasher';
 import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
 import { ApiError } from '../common/api-error';
+import { SALE_RECEIPTS_READER, type OrderReceiptView, type SaleReceiptsReader } from '../common/sale-receipts.port';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
 import { decodeVenueCursor, encodeVenueCursor } from '../lots/lot-cursor';
@@ -20,6 +21,7 @@ export type NetworkSaleRecord = SaleRecord & { venue_id: string; venue_name: str
 export type NetworkSalesJournal = Omit<SalesJournal, 'items'> & { items: NetworkSaleRecord[] };
 
 function saleState(row: NetworkSaleRow): SaleState {
+  if (row.refunded) return 'refunded';
   if (row.redeemedAt !== null) return 'redeemed';
   return row.pickupEnded ? 'not_picked_up' : 'awaiting';
 }
@@ -37,6 +39,7 @@ export class NetworkService {
     private readonly hasher: PasswordHasher,
     private readonly analytics: NetworkAnalyticsRepository,
     private readonly cache: AnalyticsCache,
+    @Optional() @Inject(SALE_RECEIPTS_READER) private readonly receipts?: SaleReceiptsReader,
   ) {}
 
   // --- Platform operator ---
@@ -194,6 +197,7 @@ export class NetworkService {
     ]);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
+    const receipts = await this.receiptsOf(page);
     return {
       from,
       to,
@@ -220,9 +224,22 @@ export class NetworkService {
         pickup_to: row.pickupTo.toISOString(),
         state: saleState(row),
         redeemed_at: row.redeemedAt?.toISOString() ?? null,
+        fiscal_receipt: receipts.get(row.orderId) ?? null,
       })),
       next_cursor: rows.length > limit && last ? encodeVenueCursor(last.position) : null,
     };
+  }
+
+  /** Receipt states of a journal page, read per venue (the reader is venue-scoped); empty without the fiscal module. */
+  private async receiptsOf(page: NetworkSaleRow[]): Promise<Map<string, OrderReceiptView | null>> {
+    const all = new Map<string, OrderReceiptView | null>();
+    if (!this.receipts || page.length === 0) return all;
+    const byVenue = new Map<string, string[]>();
+    for (const row of page) byVenue.set(row.venueId, [...(byVenue.get(row.venueId) ?? []), row.orderId]);
+    for (const [venueId, orderIds] of byVenue) {
+      for (const [orderId, receipt] of await this.receipts.findForOrders(venueId, orderIds)) all.set(orderId, receipt);
+    }
+    return all;
   }
 
   /** FR-NET-09: a venue's export with every venue of the network and a first column «Точка». */
@@ -235,12 +252,12 @@ export class NetworkService {
         row.venueName,
         row.date,
         row.time,
-        row.kind === 'sale' ? 'Продаж' : 'Списання',
+        row.kind === 'sale' ? 'Продаж' : row.kind === 'refunded' ? 'Повернено' : 'Списання',
         row.name,
         String(row.quantity),
         formatMoney(row.priceMinor),
         formatMoney(row.quantity * row.priceMinor),
-        row.kind === 'sale' ? (row.redeemed ? 'так' : 'ні') : '',
+        row.kind === 'write_off' ? '' : row.redeemed ? 'так' : 'ні',
         row.isSurprise ? 'так' : 'ні',
       ]),
     ];

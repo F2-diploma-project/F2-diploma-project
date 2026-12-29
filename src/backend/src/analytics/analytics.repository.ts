@@ -44,6 +44,7 @@ export interface SaleRow {
   pickupTo: Date;
   redeemedAt: Date | null;
   pickupEnded: boolean;
+  refunded: boolean;
   position: LotPosition;
 }
 
@@ -66,7 +67,7 @@ export interface ShiftLotRow {
 }
 
 export interface ExportRow {
-  kind: 'sale' | 'write_off';
+  kind: 'sale' | 'refunded' | 'write_off';
   date: string;
   time: string;
   name: string;
@@ -89,7 +90,7 @@ export const JOURNAL_FROM = `orders o
        LEFT JOIN redemption_log r ON r.order_id = o.order_id`;
 
 /** Pickup state of a journal row, as the service names it (redeemed / not picked up / awaiting). */
-export const STATE_OF_ROW = `CASE WHEN r.order_id IS NOT NULL THEN 'redeemed' WHEN l.pickup_to <= now() THEN 'not_picked_up' ELSE 'awaiting' END`;
+export const STATE_OF_ROW = `CASE WHEN o.status = 'refunded' THEN 'refunded' WHEN r.order_id IS NOT NULL THEN 'redeemed' WHEN l.pickup_to <= now() THEN 'not_picked_up' ELSE 'awaiting' END`;
 
 /** Read-only SQL over orders and lots; days are the venue's own (venues.timezone). */
 @Injectable()
@@ -107,7 +108,7 @@ export class AnalyticsRepository {
               COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS revenue,
               COALESCE(sum(o.quantity), 0)::text AS items
        FROM bounds b
-       LEFT JOIN orders o ON o.venue_id = $1 AND o.purchased_at >= b.from_at AND o.purchased_at <= b.to_at
+       LEFT JOIN orders o ON o.venue_id = $1 AND o.purchased_at >= b.from_at AND o.purchased_at <= b.to_at AND o.refunded_at IS NULL
        GROUP BY b.from_at, b.to_at`,
       [venueId, days - 1],
     );
@@ -124,7 +125,7 @@ export class AnalyticsRepository {
               COALESCE(sum(o.quantity), 0)::text AS items
        FROM venues v
        CROSS JOIN generate_series($2::date, $3::date, interval '1 day') AS d(day)
-       LEFT JOIN orders o ON o.venue_id = v.id
+       LEFT JOIN orders o ON o.venue_id = v.id AND o.refunded_at IS NULL
          AND o.purchased_at >= (d.day::date::timestamp AT TIME ZONE v.timezone)
          AND o.purchased_at < ((d.day::date + 1)::timestamp AT TIME ZONE v.timezone)
        WHERE v.id = $1
@@ -143,7 +144,7 @@ export class AnalyticsRepository {
               COALESCE(sum(o.quantity) FILTER (WHERE r.order_id IS NOT NULL), 0)::text AS redeemed_items,
               count(*) FILTER (WHERE ${STATE_OF_ROW} = 'not_picked_up')::text AS not_picked_up
        FROM ${JOURNAL_FROM}
-       WHERE ${IN_PERIOD}`,
+       WHERE ${IN_PERIOD} AND o.refunded_at IS NULL`,
       [venueId, from, to],
     );
     const row = result.rows[0];
@@ -162,7 +163,7 @@ export class AnalyticsRepository {
       `SELECT to_char(o.purchased_at AT TIME ZONE v.timezone, 'YYYY-MM-DD') AS d, count(*)::text AS orders,
               sum(o.quantity)::text AS items, sum(o.quantity::bigint * o.unit_price_minor)::text AS revenue
        FROM orders o JOIN venues v ON v.id = o.venue_id
-       WHERE ${IN_PERIOD}
+       WHERE ${IN_PERIOD} AND o.refunded_at IS NULL
        GROUP BY 1
        ORDER BY 1 DESC`,
       [venueId, from, to],
@@ -183,11 +184,12 @@ export class AnalyticsRepository {
       pickup_to: Date;
       redeemed_at: Date | null;
       pickup_ended: boolean;
+      refunded: boolean;
       position_at: string;
     }>(
       `SELECT o.order_id, l.name AS lot_name, o.quantity, o.unit_price_minor, o.purchased_at, l.pickup_to,
               to_char(o.purchased_at AT TIME ZONE v.timezone, 'YYYY-MM-DD') AS purchased_date, m.photo_url,
-              r.redeemed_at, l.pickup_to <= now() AS pickup_ended,
+              r.redeemed_at, l.pickup_to <= now() AS pickup_ended, o.status = 'refunded' AS refunded,
               to_char(o.purchased_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at
        FROM ${JOURNAL_FROM}
        WHERE ${IN_PERIOD}
@@ -208,6 +210,7 @@ export class AnalyticsRepository {
       pickupTo: row.pickup_to,
       redeemedAt: row.redeemed_at,
       pickupEnded: row.pickup_ended,
+      refunded: row.refunded,
       position: { at: row.position_at, id: row.order_id },
     }));
   }
@@ -252,7 +255,7 @@ export class AnalyticsRepository {
        FROM lots l
        JOIN venues v ON v.id = l.venue_id
        LEFT JOIN menu_items m ON m.venue_id = l.venue_id AND m.id = l.menu_item_id
-       LEFT JOIN orders o ON o.venue_id = l.venue_id AND o.lot_id = l.id
+       LEFT JOIN orders o ON o.venue_id = l.venue_id AND o.lot_id = l.id AND o.refunded_at IS NULL
        LEFT JOIN redemption_log r ON r.order_id = o.order_id
        WHERE l.venue_id = $1 AND l.status <> 'draft'
          AND l.pickup_to > ($2::date::timestamp AT TIME ZONE v.timezone)
@@ -285,11 +288,11 @@ export class AnalyticsRepository {
    * (what is left of a lot whose window ended or which was withdrawn) by the end of its pickup window.
    */
   async exportRows(venueId: string, from: string, to: string): Promise<ExportRow[]> {
-    const result = await this.pool.query<{ kind: 'sale' | 'write_off'; d: string; tm: string; name: string; qty: number; price: number; redeemed: boolean; is_surprise: boolean }>(
+    const result = await this.pool.query<{ kind: 'sale' | 'refunded' | 'write_off'; d: string; tm: string; name: string; qty: number; price: number; redeemed: boolean; is_surprise: boolean }>(
       `SELECT kind, to_char(at AT TIME ZONE tz, 'YYYY-MM-DD') AS d, to_char(at AT TIME ZONE tz, 'HH24:MI') AS tm, name, qty, price, redeemed,
               is_surprise
        FROM (
-         SELECT o.purchased_at AS at, 'sale' AS kind, l.name, o.quantity AS qty, o.unit_price_minor AS price,
+         SELECT o.purchased_at AS at, CASE WHEN o.refunded_at IS NULL THEN 'sale' ELSE 'refunded' END AS kind, l.name, o.quantity AS qty, o.unit_price_minor AS price,
                 r.order_id IS NOT NULL AS redeemed, v.timezone AS tz, l.is_surprise
          FROM orders o
          JOIN venues v ON v.id = o.venue_id

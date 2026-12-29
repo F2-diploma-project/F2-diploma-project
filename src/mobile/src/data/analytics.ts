@@ -1,3 +1,4 @@
+import type { OrderReceipt } from './orders';
 import type { PhotoSource as ImageSource } from './types';
 /** Аналітика — `GET /v1/venue/analytics/summary` і `/v1/venue/analytics/sales-trend` (`docs/api/openapi.yaml`). */
 
@@ -28,7 +29,7 @@ export interface SalesTrend {
 }
 
 /** Стан продажу в журналі: видано, чекає видачі, не забрали після вікна. */
-export type SaleState = 'awaiting' | 'not_picked_up' | 'redeemed';
+export type SaleState = 'awaiting' | 'not_picked_up' | 'redeemed' | 'refunded';
 
 /** Фото з API — адреса; у заглушці ще й вбудоване фото (як `MenuItem.photo`). */
 /** Фото позиції: адреса, локальне фото або (для сюрпризу) службова адреса з токеном; `null` — фото немає. */
@@ -46,6 +47,8 @@ export interface SaleRecord {
   pickup_to: string;
   state: SaleState;
   redeemed_at: string | null;
+  /** Фіскальний чек продажу; `null` — чека немає. */
+  fiscal_receipt: OrderReceipt | null;
   /** Лише зведений журнал мережі (PRD 7): точка продажу. */
   venue_id?: string;
   venue_name?: string;

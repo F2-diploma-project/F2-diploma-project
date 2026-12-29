@@ -42,7 +42,7 @@ export class NetworkAnalyticsRepository {
               COALESCE(sum(o.quantity::bigint * o.unit_price_minor), 0)::text AS revenue,
               COALESCE(sum(o.quantity), 0)::text AS items
        FROM venues v
-       LEFT JOIN orders o ON o.venue_id = v.id
+       LEFT JOIN orders o ON o.venue_id = v.id AND o.refunded_at IS NULL
          AND o.purchased_at >= (((now() AT TIME ZONE v.timezone)::date - $2::int)::timestamp AT TIME ZONE v.timezone)
          AND o.purchased_at <= now()
        WHERE v.network_id = $1
@@ -66,7 +66,7 @@ export class NetworkAnalyticsRepository {
               COALESCE(sum(o.quantity) FILTER (WHERE r.order_id IS NOT NULL), 0)::text AS redeemed_items,
               count(*) FILTER (WHERE ${STATE_OF_ROW} = 'not_picked_up')::text AS not_picked_up
        FROM ${JOURNAL_FROM}
-       WHERE ${IN_NETWORK_PERIOD}`,
+       WHERE ${IN_NETWORK_PERIOD} AND o.refunded_at IS NULL`,
       [networkId, from, to, venueId],
     );
     const row = result.rows[0];
@@ -85,7 +85,7 @@ export class NetworkAnalyticsRepository {
       `SELECT to_char(o.purchased_at AT TIME ZONE v.timezone, 'YYYY-MM-DD') AS d, count(*)::text AS orders,
               sum(o.quantity)::text AS items, sum(o.quantity::bigint * o.unit_price_minor)::text AS revenue
        FROM orders o JOIN venues v ON v.id = o.venue_id
-       WHERE ${IN_NETWORK_PERIOD}
+       WHERE ${IN_NETWORK_PERIOD} AND o.refunded_at IS NULL
        GROUP BY 1
        ORDER BY 1 DESC`,
       [networkId, from, to, venueId],
@@ -116,12 +116,13 @@ export class NetworkAnalyticsRepository {
       pickup_to: Date;
       redeemed_at: Date | null;
       pickup_ended: boolean;
+      refunded: boolean;
       position_at: string;
     }>(
       `SELECT o.order_id, v.id AS venue_id, v.name AS venue_name, l.name AS lot_name, o.quantity, o.unit_price_minor,
               o.purchased_at, l.pickup_to,
               to_char(o.purchased_at AT TIME ZONE v.timezone, 'YYYY-MM-DD') AS purchased_date, m.photo_url,
-              r.redeemed_at, l.pickup_to <= now() AS pickup_ended,
+              r.redeemed_at, l.pickup_to <= now() AS pickup_ended, o.status = 'refunded' AS refunded,
               to_char(o.purchased_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS position_at
        FROM ${JOURNAL_FROM}
        WHERE ${IN_NETWORK_PERIOD}
@@ -144,6 +145,7 @@ export class NetworkAnalyticsRepository {
       pickupTo: row.pickup_to,
       redeemedAt: row.redeemed_at,
       pickupEnded: row.pickup_ended,
+      refunded: row.refunded,
       position: { at: row.position_at, id: row.order_id },
     }));
   }
@@ -151,7 +153,7 @@ export class NetworkAnalyticsRepository {
   /** The accountant export of every venue of the network (same rules as a venue's export), oldest first. */
   async exportRows(networkId: string, from: string, to: string): Promise<NetworkExportRow[]> {
     const result = await this.pool.query<{
-      kind: 'sale' | 'write_off';
+      kind: 'sale' | 'refunded' | 'write_off';
       venue: string;
       d: string;
       tm: string;
@@ -164,7 +166,7 @@ export class NetworkAnalyticsRepository {
       `SELECT kind, venue, to_char(at AT TIME ZONE tz, 'YYYY-MM-DD') AS d, to_char(at AT TIME ZONE tz, 'HH24:MI') AS tm,
               name, qty, price, redeemed, is_surprise
        FROM (
-         SELECT o.purchased_at AS at, 'sale' AS kind, v.name AS venue, l.name, o.quantity AS qty, o.unit_price_minor AS price,
+         SELECT o.purchased_at AS at, CASE WHEN o.refunded_at IS NULL THEN 'sale' ELSE 'refunded' END AS kind, v.name AS venue, l.name, o.quantity AS qty, o.unit_price_minor AS price,
                 r.order_id IS NOT NULL AS redeemed, v.timezone AS tz, l.is_surprise
          FROM orders o
          JOIN venues v ON v.id = o.venue_id
