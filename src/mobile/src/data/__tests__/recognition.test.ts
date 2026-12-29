@@ -1,5 +1,5 @@
 import { createMockBackend } from '../mockStore';
-import { checkImage, cropLayout, MAX_IMAGE_BYTES } from '../recognition';
+import { checkImage, cropLayout, MAX_IMAGE_BYTES, reviewReason } from '../recognition';
 
 describe('перевірка фото перед завантаженням', () => {
   it('приймає JPEG і PNG до 10 МБ', () => {
@@ -64,5 +64,19 @@ describe('заглушка розпізнавання: меню, набір, ц�
     const accepted = await b.recognition.review(job.id, item.id, 'accept');
     const lot = (await b.lots.list('draft')).find((l) => l.id === accepted.lot_id);
     expect(lot?.base_price_minor).toBe(3500);
+  });
+});
+
+describe('причина перевірки позиції (рішення Марії 2026-12-29)', () => {
+  const item = (confidence: number, menu_item_id: string | null) => ({ confidence, menu_item_id });
+  it('впевнено, але немає в меню → «Немає в меню», просимо ціну', () => {
+    expect(reviewReason(item(0.85, null))).toEqual({ icon: 'menu_book', label: 'Немає в меню', hint: 'Перевірте назву й вкажіть ціну' });
+    expect(reviewReason(item(0.7, null)).label).toBe('Немає в меню');
+  });
+  it('невпевнено, є в меню → «Не впевнені · N %», без ціни', () => {
+    expect(reviewReason(item(0.58, 'm1'))).toEqual({ icon: 'help', label: 'Не впевнені · 58 %', hint: 'Перевірте назву й кількість' });
+  });
+  it('невпевнено й немає в меню → «Не впевнені», просимо й ціну', () => {
+    expect(reviewReason(item(0.58, null))).toEqual({ icon: 'help', label: 'Не впевнені · 58 %', hint: 'Перевірте назву, кількість і вкажіть ціну' });
   });
 });
