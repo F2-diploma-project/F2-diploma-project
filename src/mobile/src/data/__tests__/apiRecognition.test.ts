@@ -84,7 +84,7 @@ describe('сервіс розпізнавання поверх API', () => {
     expect(t.readFile).toHaveBeenCalledWith('http://localhost/croissant.jpg');
   });
 
-  it('photoOf бере фото з пам’яті; невідоме завдання — null', async () => {
+  it('photoOf бере фото з памʼяті; невідоме завдання — null', async () => {
     const t = setup({ [`POST ${JOBS}`]: [{ status: 202, body: { job_id: 'job-1', status: 'queued' } }] });
     await t.login();
     await t.service.createJob(photo);
@@ -106,7 +106,7 @@ describe('сервіс розпізнавання поверх API', () => {
     expect(t.seen.filter((c) => c.method === 'GET')).toHaveLength(0);
   });
 
-  it('немає зв’язку → NETWORK', async () => {
+  it('немає звʼязку → NETWORK', async () => {
     const t = setup({});
     await t.login();
     expect((await uploadError(t.service.createJob(photo))).code).toBe('NETWORK');
