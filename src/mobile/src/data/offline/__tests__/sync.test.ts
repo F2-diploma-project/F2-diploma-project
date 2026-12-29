@@ -119,3 +119,34 @@ describe('відправка черги (PRD 8, FR-8.14–8.17, FR-8.24)', () =>
     off();
   });
 });
+
+describe('відправка не змішує людей і заклади (рецензія, FR-8.16)', () => {
+  it('заклад змінився під час відправки — дію не прибрано й не перенесено в журнал', async () => {
+    await AsyncStorage.clear();
+    let scope: { login: string; venueId: string } | null = { login: 'cashier.olena', venueId: 'venue-1' };
+    const queue = createOfflineQueue(createMemoryStorage(), () => scope);
+    const attention = createAttentionLog(AsyncStorage, () => scope);
+    await queue.add(action(1));
+    const sync = createSync({
+      queue,
+      attention,
+      connection: createConnectionStore(),
+      scope: () => scope,
+      send: async () => {
+        scope = { login: 'cashier.olena', venueId: 'venue-2' };
+        return { kind: 'conflict', reason: 'other', at: null };
+      },
+    });
+    await sync.run();
+    scope = { login: 'cashier.olena', venueId: 'venue-1' };
+    expect(await queue.count()).toBe(1);
+    expect(await attention.list()).toEqual([]);
+  });
+
+  it('збій сховища не лишає «відправляємо» назавжди', async () => {
+    const queue = { list: async () => Promise.reject(new Error('storage')) } as unknown as Parameters<typeof createSync>[0]['queue'];
+    const sync = createSync({ queue, attention: createAttentionLog(AsyncStorage, () => null), connection: createConnectionStore(), send: async () => ({ kind: 'ok' }) });
+    await expect(sync.run()).resolves.toBeUndefined();
+    expect(sync.status().phase).toBe('idle');
+  });
+});

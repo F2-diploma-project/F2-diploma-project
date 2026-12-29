@@ -3,7 +3,7 @@
  * лише що, коли й чому; лежить у звичайному сховищі пари (людина, заклад), поки касир не натисне «Зрозуміло».
  */
 import { formatTime } from '../format';
-import { scopeKey, type SnapshotScope, type SnapshotStorage } from './snapshot';
+import { parseOr, scopeKey, type SnapshotScope, type SnapshotStorage } from './snapshot';
 
 export type AttentionReason = 'used' | 'refunded' | 'window' | 'stale' | 'other';
 
@@ -51,7 +51,7 @@ export function createAttentionLog(storage: SnapshotStorage, scope: () => Snapsh
   async function list(): Promise<AttentionEntry[]> {
     const k = key();
     const raw = k === null ? null : await storage.getItem(k);
-    return raw === null ? [] : (JSON.parse(raw) as AttentionEntry[]);
+    return parseOr<AttentionEntry[]>(raw, []);
   }
   async function write(entries: AttentionEntry[]) {
     const k = key();

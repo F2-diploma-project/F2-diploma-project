@@ -24,7 +24,7 @@ import { createMockPlatformService } from './mockPlatform';
 import type { PlatformService } from './platform';
 import type { MenuService } from './menu';
 import { backend } from './mockStore';
-import type { OrdersService } from './orders';
+import type { OrdersService, VenueOrder } from './orders';
 import type { PickupService } from './pickup';
 import type { FiscalService } from './fiscal';
 import type { PosService } from './pos';
@@ -94,7 +94,7 @@ function build(): Services {
     auth: session.auth,
     profile: session.profile,
     lots: withOffline(createApiLotsService(client), { list: (status) => `lots.list.${status}`, counts: () => 'lots.counts' }, offline),
-    pickup: withOfflineRedeem(withOfflineLookup(createApiPickupService(client), createOfflineLookup({ snapshots: offlineSnapshots, storage: AsyncStorage }), connection), offlineQueue, connection),
+    pickup: withOfflineRedeem(withOfflineLookup(createApiPickupService(client), createOfflineLookup({ snapshots: offlineSnapshots, storage: AsyncStorage }), connection, offlineQueue), offlineQueue, connection),
     orders: withOffline(createApiOrdersService(client), { list: () => 'orders.list' }, { ...offline, strip: ['fiscal_receipt'] }),
     staff: createApiStaffService(client),
     menu: withOffline(createApiMenuService(client), { categories: () => 'menu.categories', list: (categoryId) => `menu.list.${categoryId ?? 'all'}` }, offline),
@@ -113,7 +113,18 @@ function build(): Services {
 const services = build();
 /** Журнал «Потребують уваги» й відправка черги без звʼязку (PRD 8). */
 export const offlineAttention = createAttentionLog(AsyncStorage, () => offlineSnapshots.scope());
-export const offlineSync = createSync({ queue: offlineQueue, attention: offlineAttention, send: services.offlineSend, connection });
+export const offlineSync = createSync({
+  queue: offlineQueue,
+  attention: offlineAttention,
+  send: services.offlineSend,
+  connection,
+  scope: () => offlineSnapshots.scope(),
+  // Відправлене замовлення в копії — уже видане, тож без звʼязку його не знайдуть як очікуване.
+  onSettled: (action) =>
+    offlineSnapshots.patch<VenueOrder[]>('orders.list', (orders) =>
+      orders.map((o) => (o.order_id === action.order_id ? { ...o, status: 'picked_up', redeemed_at: action.handed_over_at } : o)),
+    ),
+});
 export const authService = services.auth;
 export const profileService = services.profile;
 export const lotsService = services.lots;

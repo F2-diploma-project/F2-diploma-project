@@ -102,3 +102,26 @@ describe('вхід і вихід без звʼязку (PRD 8, FR-8.4, FR-8.20�
   });
 });
 
+
+describe('новий вхід не успадковує копію попередньої людини (аудит безпеки)', () => {
+  it('профіль після входу не прочитався — копії й черги немає, а не чужі', async () => {
+    const snapshots = createSnapshotStore(AsyncStorage);
+    snapshots.setScope({ login: 'cashier.olena', venueId: 'venue-1' });
+    const auth: AuthService = { login: async () => ({ role: 'cashier', login: 'cashier.taras' }) };
+    const profile: ProfileService = { me: async () => Promise.reject(new Error('INTERNAL')), today: jest.fn() };
+    const wrapped = withOfflineSession(auth, profile, { snapshots, connection: createConnectionStore(), secure: createMemoryStorage() });
+    await wrapped.auth.login('cashier.taras', 'pw');
+    expect(snapshots.scope()).toBeNull();
+  });
+
+  it('сесія спливла — копія нічия, доки не ввійдуть знову', async () => {
+    const snapshots = createSnapshotStore(AsyncStorage);
+    snapshots.setScope({ login: 'cashier.olena', venueId: 'venue-1' });
+    let expire: () => void = () => undefined;
+    const auth: AuthService = { login: jest.fn(), onSessionExpired: (l) => ((expire = l), () => undefined) };
+    const wrapped = withOfflineSession(auth, { me: jest.fn(), today: jest.fn() }, { snapshots, connection: createConnectionStore(), secure: createMemoryStorage() });
+    wrapped.auth.onSessionExpired?.(() => undefined);
+    expire();
+    expect(snapshots.scope()).toBeNull();
+  });
+});

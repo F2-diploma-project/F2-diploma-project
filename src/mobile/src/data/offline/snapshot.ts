@@ -26,6 +26,16 @@ export interface Snapshot<T> {
 
 const PREFIX = 'f2.offline.snapshot.';
 
+/** Пошкоджений запис у сховищі — як відсутній, а не збій усього офлайн-режиму. */
+export function parseOr<T>(raw: string | null, fallback: T): T {
+  if (raw === null) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 /** FNV-1a (32 біт) як рядок `[a-z0-9]`: ключ не розкриває логін і підходить для будь-якого сховища. */
 export function scopeKey(login: string, venueId: string): string {
   let hash = 0x811c9dc5;
@@ -41,6 +51,8 @@ export interface SnapshotStore {
   scope(): SnapshotScope | null;
   save(name: string, data: unknown): Promise<void>;
   load<T>(name: string): Promise<Snapshot<T> | null>;
+  /** Змінити дані копії, не змінюючи часу, коли її отримано. */
+  patch<T>(name: string, change: (data: T) => T): Promise<void>;
   /** Стирає копію поточної пари (вихід). */
   clearScope(): Promise<void>;
 }
@@ -66,7 +78,13 @@ export function createSnapshotStore(storage: SnapshotStorage, now: () => Date = 
       const key = keyOf(name);
       if (key === null) return null;
       const raw = await storage.getItem(key);
-      return raw === null ? null : (JSON.parse(raw) as Snapshot<T>);
+      return parseOr<Snapshot<T> | null>(raw, null);
+    },
+    async patch<T>(name: string, change: (data: T) => T) {
+      const key = keyOf(name);
+      const saved = key === null ? null : parseOr<Snapshot<T> | null>(await storage.getItem(key), null);
+      if (key === null || saved === null) return;
+      await storage.setItem(key, JSON.stringify({ data: change(saved.data), savedAt: saved.savedAt }));
     },
     async clearScope() {
       if (current === null) return;

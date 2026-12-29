@@ -14,11 +14,15 @@ export function useSignOutGuard(
   const [blocked, setBlocked] = useState(0);
   const [visible, setVisible] = useState(false);
   const onSignOut = () => {
-    void deps.queue.count().then((n) => {
-      if (n === 0) return signOut();
-      setBlocked(n);
-      setVisible(true);
-    });
+    void deps.queue
+      .count()
+      // Не вдалося прочитати чергу: черга під час виходу не стирається, тож вихід безпечний.
+      .catch(() => 0)
+      .then((n) => {
+        if (n === 0) return signOut();
+        setBlocked(n);
+        setVisible(true);
+      });
   };
   const dialog = (
     <ConfirmDialog

@@ -21,7 +21,7 @@ async function columnNames(pool: Pool, table: string): Promise<string[]> {
   return result.rows.map((row) => row.column_name);
 }
 
-/** PRD 7: the venue-network migration (newest) goes down and up again cleanly. */
+/** PRD 7: the venue-network migration goes down and up again cleanly (the offline-redemptions migration of PRD 8 follows it). */
 describe('Venue network migration', () => {
   let pool: Pool;
 
@@ -46,6 +46,7 @@ describe('Venue network migration', () => {
       pool.query(`INSERT INTO ${MIGRATION_SCHEMA}.users (login, display_name, password_hash, role) VALUES ('o', 'o', 'x', 'owner')`),
     ).rejects.toThrow(/users_role_scope_ck/);
 
+    migrate('down', MIGRATION_SCHEMA); // offline-redemptions (PRD 8)
     migrate('down', MIGRATION_SCHEMA);
     expect(await columnNames(pool, 'venues')).not.toContain('network_id');
     expect(await columnNames(pool, 'refresh_tokens')).not.toContain('acting_venue_id');

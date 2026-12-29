@@ -6,7 +6,7 @@
 import type { KeyValueStorage } from '../api/storage';
 import { PickupError, type PickupRef, type PickupService, type Redemption, type RedeemOptions } from '../pickup';
 import type { ConnectionStore } from './connection';
-import { scopeKey, type SnapshotScope } from './snapshot';
+import { parseOr, scopeKey, type SnapshotScope } from './snapshot';
 
 export interface QueuedRedeem {
   /** Ключ дії (`client_action_id`): повтор сервер зарахує один раз. */
@@ -41,7 +41,7 @@ export function createOfflineQueue(storage: KeyValueStorage, scope: () => Snapsh
   };
   async function index(key: string): Promise<string[]> {
     const raw = await storage.getItem(key);
-    return raw === null ? [] : (JSON.parse(raw) as string[]);
+    return parseOr<string[]>(raw, []);
   }
   // Запис і видалення йдуть по черзі: два одночасні `add` не перезапишуть індекс один одного.
   let chain: Promise<unknown> = Promise.resolve();
@@ -57,7 +57,8 @@ export function createOfflineQueue(storage: KeyValueStorage, scope: () => Snapsh
     const actions: QueuedRedeem[] = [];
     for (const id of await index(key)) {
       const raw = await storage.getItem(`${key}.${id}`);
-      if (raw !== null) actions.push(JSON.parse(raw) as QueuedRedeem);
+      const action = parseOr<QueuedRedeem | null>(raw, null);
+      if (action !== null) actions.push(action);
     }
     return actions.sort((a, b) => a.handed_over_at.localeCompare(b.handed_over_at));
   }

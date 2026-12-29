@@ -137,3 +137,26 @@ describe('копія даних на телефоні (PRD 8, FR-8.1, FR-8.3)', 
     await expect(t.wrapped.list('active')).rejects.toThrow('NETWORK');
   });
 });
+
+describe('зміна копії без зміни часу (рецензія)', () => {
+  it('patch змінює дані, але «дані від» лишається тим самим', async () => {
+    await AsyncStorage.clear();
+    let now = new Date('2026-12-29T12:00:00.000Z');
+    const snapshots = createSnapshotStore(AsyncStorage, () => now);
+    snapshots.setScope({ login: 'cashier.olena', venueId: 'venue-1' });
+    await snapshots.save('orders.list', [{ order_id: 'o-1', status: 'awaiting_pickup' }]);
+    now = new Date('2026-12-29T13:00:00.000Z');
+    await snapshots.patch<{ order_id: string; status: string }[]>('orders.list', (l) => l.map((o) => ({ ...o, status: 'picked_up' })));
+    expect(await snapshots.load('orders.list')).toEqual({ data: [{ order_id: 'o-1', status: 'picked_up' }], savedAt: '2026-12-29T12:00:00.000Z' });
+  });
+
+  it('пошкоджений запис — як відсутній', async () => {
+    await AsyncStorage.clear();
+    const snapshots = createSnapshotStore(AsyncStorage);
+    snapshots.setScope({ login: 'cashier.olena', venueId: 'venue-1' });
+    await snapshots.save('lots.counts', 1);
+    const [key] = (await AsyncStorage.getAllKeys()).filter((k) => k.endsWith('lots.counts'));
+    await AsyncStorage.setItem(key, '{broken');
+    expect(await snapshots.load('lots.counts')).toBeNull();
+  });
+});

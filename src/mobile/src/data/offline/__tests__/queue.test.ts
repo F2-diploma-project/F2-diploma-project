@@ -131,3 +131,17 @@ describe('видача без звʼязку стає в чергу (FR-8.11)', 
     expect(await t.queue.count()).toBe(0);
   });
 });
+
+describe('видане з черги не видається вдруге (PRD 8, FR-8.11, рецензія)', () => {
+  it('пошук замовлення, що вже в черзі, повертає «видано» з часом видачі — і онлайн, і без звʼязку', async () => {
+    const { withOfflineLookup } = jest.requireActual<typeof import('../check')>('../check');
+    const connection = createConnectionStore();
+    const queue = createOfflineQueue(createMemoryStorage(), () => ({ login: 'cashier.olena', venueId: 'venue-1' }));
+    const preview = { order_id: 'o-1', confirmation_code: 'K7Q-4M2', status: 'awaiting_pickup', redeemed_at: null } as never;
+    const service = { lookup: jest.fn(async (_ref: PickupRef) => preview), redeem: jest.fn() };
+    const wrapped = withOfflineLookup(service, async () => preview, connection, queue);
+    await expect(wrapped.lookup({ confirmation_code: 'K7Q-4M2' })).resolves.toMatchObject({ status: 'awaiting_pickup' });
+    await queue.add({ id: 'a-1', order_id: 'o-1', ref: { confirmation_code: 'K7Q-4M2' }, handed_over_at: '2026-12-29T12:12:00.000Z', allow_late: false, lot_name: 'Сет', quantity: 2 });
+    await expect(wrapped.lookup({ confirmation_code: 'K7Q-4M2' })).resolves.toMatchObject({ status: 'picked_up', redeemed_at: '2026-12-29T12:12:00.000Z' });
+  });
+});

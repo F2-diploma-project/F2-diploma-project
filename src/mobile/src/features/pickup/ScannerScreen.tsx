@@ -112,7 +112,10 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
         </Pressable>
       </SafeAreaView>
       <ConnectionBanner />
-      <AttentionList />
+      {/* Кілька записів «Потребують уваги» прокручуються й не витісняють сканер. */}
+      <ScrollView style={styles.attention}>
+        <AttentionList />
+      </ScrollView>
 
       <View style={[styles.center, { gap: t.space.lg, paddingHorizontal: t.space.xl }]}>
         <View style={[styles.tag, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.xs }]}>
@@ -158,6 +161,7 @@ const styles = StyleSheet.create({
   round: { alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   grow: { flexGrow: 1 },
+  attention: { flexGrow: 0, maxHeight: '40%' },
   centerGrow: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 10, paddingRight: 14 },
   // Кнопка «Очікують видачі · N» (макет «26», відступи Марії 2026-12-18).

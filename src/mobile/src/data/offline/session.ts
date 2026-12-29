@@ -7,7 +7,7 @@ import type { KeyValueStorage } from '../api/storage';
 import type { AuthService, StaffSession } from '../auth';
 import type { ProfileService } from '../profile';
 import type { ConnectionStore } from './connection';
-import { scopeKey, withOffline, type SnapshotStore } from './snapshot';
+import { parseOr, scopeKey, withOffline, type SnapshotStore } from './snapshot';
 
 interface Remembered {
   venueId: string;
@@ -54,6 +54,8 @@ export function withOfflineSession(
     auth: {
       ...auth,
       async login(login, password) {
+        // Нова людина не успадковує копію й чергу попередньої, навіть якщо профіль не прочитається.
+        snapshots.setScope(null);
         const session = await auth.login(login, password);
         await learnVenue(session);
         return session;
@@ -61,6 +63,7 @@ export function withOfflineSession(
       ...(switchVenue
         ? {
             async switchVenue(login: string, venue: { id: string; name: string } | null) {
+              snapshots.setScope(null);
               const session = await switchVenue(login, venue);
               await learnVenue(session);
               return session;
@@ -73,13 +76,23 @@ export function withOfflineSession(
               const session = await restore();
               if (session !== null && session.role !== 'operator') {
                 const raw = await secure.getItem(scopeRecord(session.login));
-                const saved = raw === null ? null : (JSON.parse(raw) as Remembered);
+                const saved = parseOr<Remembered | null>(raw, null);
                 // Власник у точці: памʼять про іншу точку не підставляємо.
                 const venueMatches = session.owner === undefined || session.owner.venueId === saved?.venueId;
                 if (saved !== null && venueMatches) snapshots.setScope({ login: session.login, ...saved });
               }
               return session;
             },
+          }
+        : {}),
+      ...(auth.onSessionExpired
+        ? {
+            onSessionExpired: (listener: () => void) =>
+              auth.onSessionExpired!(() => {
+                // Сесія спливла: копія й черга нічиї до нового входу (черга лишається на телефоні).
+                snapshots.setScope(null);
+                listener();
+              }),
           }
         : {}),
       async logout() {

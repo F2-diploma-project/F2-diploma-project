@@ -7,7 +7,8 @@ import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import type { VenueOrder } from '../orders';
 import { PickupError, type OrderPreview, type PickupRef } from '../pickup';
 import type { ConnectionStore } from './connection';
-import { scopeKey, type SnapshotStorage, type SnapshotStore } from './snapshot';
+import type { OfflineQueue } from './queue';
+import { parseOr, scopeKey, type SnapshotStorage, type SnapshotStore } from './snapshot';
 
 /** Як на сервері: 10 невдалих кодів за хвилину (FR-8.9). */
 export const OFFLINE_MISSES_LIMIT = 10;
@@ -40,7 +41,7 @@ export function createOfflineLookup(deps: { snapshots: SnapshotStore; storage: S
     const key = missesKey();
     const raw = key === null ? null : await deps.storage.getItem(key);
     const since = now().getTime() - MISSES_WINDOW_MS;
-    return raw === null ? [] : (JSON.parse(raw) as number[]).filter((at) => at > since);
+    return parseOr<number[]>(raw, []).filter((at) => at > since);
   }
   async function miss(): Promise<never> {
     const key = missesKey();
@@ -89,14 +90,24 @@ export function createOfflineLookup(deps: { snapshots: SnapshotStore; storage: S
  * Обгортка сервісу видачі: `lookup` при мережевій помилці без звʼязку перевіряє код за копією.
  * Помилки сервера при живому звʼязку («не знайдено», ліміт) не підміняються.
  */
-export function withOfflineLookup<S extends { lookup(ref: PickupRef): Promise<OrderPreview> }>(service: S, offline: OfflineLookup, connection: ConnectionStore): S {
+export function withOfflineLookup<S extends { lookup(ref: PickupRef): Promise<OrderPreview> }>(
+  service: S,
+  offline: OfflineLookup,
+  connection: ConnectionStore,
+  queue?: Pick<OfflineQueue, 'list'>,
+): S {
+  // Замовлення, видане з цього телефона й ще не відправлене, — уже видане: удруге його не видаємо.
+  const markQueued = async (order: OrderPreview): Promise<OrderPreview> => {
+    const queued = (await queue?.list())?.find((a) => a.order_id === order.order_id);
+    return queued === undefined || order.status !== 'awaiting_pickup' ? order : { ...order, status: 'picked_up', redeemed_at: queued.handed_over_at };
+  };
   return {
     ...service,
     async lookup(ref: PickupRef) {
       try {
-        return await service.lookup(ref);
+        return await markQueued(await service.lookup(ref));
       } catch (error) {
-        if (error instanceof PickupError && error.code === 'NETWORK' && connection.state() === 'offline') return offline(ref);
+        if (error instanceof PickupError && error.code === 'NETWORK' && connection.state() === 'offline') return markQueued(await offline(ref));
         throw error;
       }
     },

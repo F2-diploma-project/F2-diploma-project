@@ -36,6 +36,10 @@ export function createSync(deps: {
   send: (action: QueuedRedeem) => Promise<SendResult>;
   connection: ConnectionStore;
   now?: () => number;
+  /** Чия черга: якщо людина чи заклад змінилися посеред відправки, відправку зупиняємо. */
+  scope?: () => unknown;
+  /** Видачу прийнято чи відхилено — напр. позначити замовлення виданим у копії. */
+  onSettled?: (action: QueuedRedeem) => Promise<void>;
 }): Sync {
   const now = deps.now ?? (() => Date.now());
   const listeners = new Set<() => void>();
@@ -49,12 +53,18 @@ export function createSync(deps: {
 
   async function drain() {
     if (now() < pausedUntil) return;
+    const owner = JSON.stringify(deps.scope?.() ?? null);
     let actions = await deps.queue.list();
     if (actions.length === 0) return;
     set({ phase: 'sending', pending: actions.length });
     while (actions.length > 0) {
       const [action] = actions;
       const result = await deps.send(action);
+      // Вхід чи точка змінилися, поки йшов запит: дію не чіпаємо — її відправить власник.
+      if (JSON.stringify(deps.scope?.() ?? null) !== owner) {
+        set({ phase: 'idle', pending: 0 });
+        return;
+      }
       if (result.kind === 'retry' || result.kind === 'session' || result.kind === 'wait') {
         if (result.kind === 'wait') pausedUntil = now() + result.seconds * 1000;
         set({ phase: 'idle', pending: actions.length });
@@ -64,15 +74,21 @@ export function createSync(deps: {
         await deps.attention.add({ id: action.id, reason: result.reason, handed_over_at: action.handed_over_at, at: result.at, lot_name: action.lot_name, quantity: action.quantity });
       }
       await deps.queue.remove(action.id);
+      await deps.onSettled?.(action);
       actions = await deps.queue.list();
       set({ phase: actions.length === 0 ? 'done' : 'sending', pending: actions.length });
     }
   }
 
   const run = () => {
-    running ??= drain().finally(() => {
-      running = null;
-    });
+    running ??= drain()
+      .catch(() => {
+        // Збій сховища: дії лишаються в черзі, спробуємо наступного разу.
+        set({ phase: 'idle', pending: 0 });
+      })
+      .finally(() => {
+        running = null;
+      });
     return running;
   };
 
