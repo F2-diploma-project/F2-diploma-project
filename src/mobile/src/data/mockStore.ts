@@ -732,6 +732,11 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     if (!found) throw new StaffError('NOT_FOUND');
     return found;
   };
+  // Як на сервері: вмикати, вимикати й знеособлювати можна лише касира; адміністраторів веде оператор платформи.
+  const requireCashier = (found: Staff) => {
+    if (found.role !== 'cashier') throw new StaffError('FORBIDDEN');
+    return found;
+  };
   const putStaff = (next: Staff) => {
     staffList = staffList.map((s) => (s.id === next.id ? next : s));
     return { ...next };
@@ -755,12 +760,13 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async update(id, patch) {
       await staffWait();
       const current = findStaff(id);
+      if (patch.is_active !== undefined) requireCashier(current);
       if (patch.display_name !== undefined && !patch.display_name.trim()) throw new StaffError('VALIDATION');
       return putStaff({ ...current, ...patch, ...(patch.display_name !== undefined ? { display_name: patch.display_name.trim() } : {}) });
     },
     async anonymize(id) {
       await staffWait();
-      const current = findStaff(id);
+      const current = requireCashier(findStaff(id));
       putStaff({ ...current, display_name: ANONYMIZED_NAME, login: `${ANONYMIZED_LOGIN_PREFIX}${(++seq).toString(16).padStart(8, '0')}`, is_active: false });
     },
   };
