@@ -6,7 +6,7 @@ import { useTheme } from '../../theme';
 
 /** Спільне для екранів обліку залишків: журналу, звіту за зміну й експорту (рішення Марії 2026-12-15). */
 
-export type LedgerPeriod = 'today' | 'week' | 'month';
+export type LedgerPeriod = 'today' | 'yesterday' | 'week' | 'month';
 
 export const LEDGER_PERIODS: { value: LedgerPeriod; label: string }[] = [
   { value: 'today', label: 'Сьогодні' },
@@ -14,17 +14,37 @@ export const LEDGER_PERIODS: { value: LedgerPeriod; label: string }[] = [
   { value: 'month', label: '30 днів' },
 ];
 
-const LENGTH: Record<LedgerPeriod, number> = { today: 1, week: 7, month: 30 };
+/** Експорт для бухгалтера ще й за вчора — звіт зазвичай звіряють за минулу зміну (П11 експертної оцінки). */
+export const EXPORT_PERIODS: { value: LedgerPeriod; label: string }[] = [
+  { value: 'today', label: 'Сьогодні' },
+  { value: 'yesterday', label: 'Вчора' },
+  { value: 'week', label: '7 днів' },
+  { value: 'month', label: '30 днів' },
+];
 
-/** Дні періоду, сьогодні включно. Сьогодні — за часом телефона: заклад і його працівники в одному часовому поясі. */
+const LENGTH: Record<Exclude<LedgerPeriod, 'yesterday'>, number> = { today: 1, week: 7, month: 30 };
+
+/** Дні періоду, сьогодні включно (вчора — один минулий день). Сьогодні — за часом телефона: заклад і його працівники в одному часовому поясі. */
 export function ledgerRange(period: LedgerPeriod, now: Date): { from: string; to: string } {
-  const to = isoDate(now);
-  return { from: addDays(to, -LENGTH[period] + 1), to };
+  const today = isoDate(now);
+  if (period === 'yesterday') {
+    const day = addDays(today, -1);
+    return { from: day, to: day };
+  }
+  return { from: addDays(today, -LENGTH[period] + 1), to: today };
 }
 
 const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
 
+const MONTHS_SHORT = ['січ.', 'лют.', 'бер.', 'квіт.', 'трав.', 'черв.', 'лип.', 'серп.', 'вер.', 'жовт.', 'лист.', 'груд.'];
+
 const parts = (date: string) => date.split('-').map(Number);
+
+/** Коротко, де мало місця (підписи графіка, таблиця експорту): «2026-12-21» → «21 груд.». */
+export function shortDayMonth(date: string): string {
+  const [, m, d] = parts(date);
+  return `${d}\u00A0${MONTHS_SHORT[m - 1]}`;
+}
 
 /** «2026-12-21» → «21 грудня». */
 export function dayMonth(date: string): string {

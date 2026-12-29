@@ -8,5 +8,5 @@ export default function ShiftReport() {
   const router = useRouter();
   const { session } = useAuth();
   if (session?.role !== 'admin') return <Redirect href="/lots" />;
-  return <ShiftReportScreen service={analyticsService} onBack={() => router.back()} onClose={() => router.dismissTo('/analytics')} />;
+  return <ShiftReportScreen service={analyticsService} onBack={() => router.back()} />;
 }
