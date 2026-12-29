@@ -36,8 +36,10 @@ interface VenueLot {
   menu_item_ids?: string[];
   estimated_value_manual?: boolean;
   price_manual?: boolean;
-  /** Службова адреса фото пакунка (з токеном). */
+  /** Фото: у сюрпризу — службова адреса фото пакунка (з токеном), у лота з меню — фото позиції. */
   photo_url?: string | null;
+  /** Звичайна ціна: ціна позиції меню чи повна ціна набору; старі відповіді без поля — без знижки. */
+  regular_price_minor?: number | null;
   /** «Знижка до закриття» (PRD 6); старі відповіді без полів — перемикача немає. */
   closing_discount?: boolean;
   closing_discount_percent?: number | null;
@@ -68,8 +70,8 @@ export async function photoFromApi(client: ApiClient, url: string | null | undef
 const PAGE_LIMIT = 100;
 
 /**
- * У `VenueLot` немає звичайної ціни й одиниці: без знижки, «шт.»/«набір». Фото є лише в сюрпризу — службова адреса,
- * тож її передають уже з токеном (`photoFromApi`, R25).
+ * Одиниці у `VenueLot` немає: «шт.»/«набір». Звичайна ціна й фото — з позиції меню (у сюрпризу фото пакунка —
+ * службова адреса, її передають уже з токеном, `photoFromApi`, R25).
  */
 export function toStaffLot(v: VenueLot, photo: PhotoSource | null = null): StaffLot {
   return {
@@ -77,7 +79,7 @@ export function toStaffLot(v: VenueLot, photo: PhotoSource | null = null): Staff
     name: v.name,
     ...(v.description ? { description: v.description } : {}),
     base_price_minor: v.base_price_minor,
-    regular_price_minor: null,
+    regular_price_minor: v.regular_price_minor ?? null,
     quantity: v.quantity,
     unit: v.is_bundle ? 'sets' : 'pcs',
     pickup_from: v.pickup_from,

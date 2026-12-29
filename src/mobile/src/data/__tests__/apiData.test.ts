@@ -153,6 +153,23 @@ describe('лоти через бекенд', () => {
     expect(t.requests()[0].headers.Authorization).toBe('Bearer access-1');
   });
 
+  it('звичайна ціна й фото позиції меню приходять із сервера; старий сервер без полів — як раніше', async () => {
+    const t = await setup({
+      'GET /v1/venue/lots?status=active&limit=100': [
+        json(200, {
+          items: [
+            venueLot({ status: 'active', regular_price_minor: 9000, photo_url: 'https://img.example.com/croissant.jpg' }),
+            venueLot({ id: 'lot-2', status: 'active' }),
+          ],
+          next_cursor: null,
+        }),
+      ],
+    });
+    const [fromMenu, old] = await t.lots.list('active');
+    expect(fromMenu).toMatchObject({ regular_price_minor: 9000, photo: 'https://img.example.com/croissant.jpg' });
+    expect(old).toMatchObject({ regular_price_minor: null, photo: null });
+  });
+
   it('сюрприз із бекенду стає лотом-сюрпризом застосунку, звичайний — ні (TC-14.1)', async () => {
     const t = await setup({
       'GET /v1/venue/lots?status=active&limit=100': [
