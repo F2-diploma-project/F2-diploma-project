@@ -1,7 +1,8 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Public } from './access-policy';
-import { LoginRequest, RefreshRequest } from './auth.dto';
+import type { OwnerContext } from './access-policy';
+import { CurrentOwner, OwnerAccess, Public } from './access-policy';
+import { LoginRequest, RefreshRequest, SwitchVenueRequest } from './auth.dto';
 import { AuthService } from './auth.service';
 import { TokenPair } from './token.service';
 
@@ -31,5 +32,18 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   logout(@Body() body: RefreshRequest): Promise<void> {
     return this.auth.logout(body.refresh_token);
+  }
+}
+
+/** A network owner's session: switching between their points and all points (PRD 7, FR-NET-05). */
+@Controller('v1/auth')
+@OwnerAccess()
+export class OwnerSessionController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Post('switch-venue')
+  @HttpCode(HttpStatus.OK)
+  switchVenue(@CurrentOwner() owner: OwnerContext, @Body() body: SwitchVenueRequest): Promise<TokenPair> {
+    return this.auth.switchVenue(owner, body.refresh_token, body.venue_id);
   }
 }

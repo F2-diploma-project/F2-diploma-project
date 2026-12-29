@@ -1,13 +1,14 @@
 import { RequestMethod } from '@nestjs/common';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
-import { API_KEY_KEY, IS_PUBLIC_KEY, ROLES_KEY } from '../src/auth/access-policy';
+import { API_KEY_KEY, IS_PUBLIC_KEY, OWNER_KEY, ROLES_KEY } from '../src/auth/access-policy';
 import { createTestApp, TestApp } from './support/test-app';
 
 interface RouteInfo {
   route: string;
   isPublic: boolean;
   apiKey: boolean;
+  owner: boolean;
   roles: string[] | undefined;
 }
 
@@ -33,6 +34,7 @@ function collectRoutes(t: TestApp): RouteInfo[] {
         route: `${RequestMethod[method]} /${controllerPath}/${String(Reflect.getMetadata(PATH_METADATA, handler) ?? '')}`,
         isPublic: reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, targets) === true,
         apiKey: reflector.getAllAndOverride<boolean | undefined>(API_KEY_KEY, targets) === true,
+        owner: reflector.getAllAndOverride<boolean | undefined>(OWNER_KEY, targets) === true,
         roles: reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, targets),
       });
     }
@@ -51,14 +53,14 @@ describe('Access policy (deny by default)', () => {
     await t.close();
   });
 
-  it('gives every registered route an explicit policy: public, B2C API key or a list of roles', () => {
+  it('gives every registered route an explicit policy: public, B2C API key, network owner or a list of roles', () => {
     const routes = collectRoutes(t);
 
     expect(routes.length).toBeGreaterThan(0);
     const withoutPolicy = routes.filter(
-      (r) => !r.isPublic && !r.apiKey && (r.roles === undefined || r.roles.length === 0),
+      (r) => !r.isPublic && !r.apiKey && !r.owner && (r.roles === undefined || r.roles.length === 0),
     );
-    const withTwoPolicies = routes.filter((r) => [r.isPublic, r.apiKey, r.roles !== undefined].filter(Boolean).length > 1);
+    const withTwoPolicies = routes.filter((r) => [r.isPublic, r.apiKey, r.owner, r.roles !== undefined].filter(Boolean).length > 1);
     expect(withoutPolicy.map((r) => r.route)).toEqual([]);
     expect(withTwoPolicies.map((r) => r.route)).toEqual([]);
   });
@@ -120,11 +122,30 @@ describe('Access policy (deny by default)', () => {
       'GET /v1/platform/api-keys',
       'POST /v1/platform/api-keys',
       'POST /v1/platform/api-keys/:keyId/revoke',
+      'GET /v1/platform/networks',
+      'POST /v1/platform/networks',
+      'GET /v1/platform/networks/:networkId',
+      'PATCH /v1/platform/networks/:networkId',
+      'POST /v1/platform/networks/:networkId/venues',
+      'DELETE /v1/platform/networks/:networkId/venues/:venueId',
+      'POST /v1/platform/networks/:networkId/owners',
+      'POST /v1/platform/networks/:networkId/owners/:userId/password',
+      'POST /v1/platform/networks/:networkId/owners/:userId/deactivate',
     ]) {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['operator'] });
     }
     const platformRoutes = [...byRoute.keys()].filter((route) => route.includes(' /v1/platform/'));
-    expect(platformRoutes).toHaveLength(13);
+    expect(platformRoutes).toHaveLength(22);
+    // Network owner routes (PRD 7): owner access only, no role list, nothing else.
+    const ownerRoutes = [...byRoute.entries()].filter(([, info]) => info.owner).map(([route]) => route).sort();
+    expect(ownerRoutes).toEqual([
+      'GET /v1/network',
+      'GET /v1/network/analytics/export',
+      'GET /v1/network/analytics/sales',
+      'GET /v1/network/analytics/summary',
+      'POST /v1/auth/switch-venue',
+      'POST /v1/network/closing-discount/copy',
+    ]);
     for (const route of ['GET /v1/lots/feed', 'GET /v1/lots/:lotId']) {
       expect({ route, apiKey: byRoute.get(route)?.apiKey }).toEqual({ route, apiKey: true });
     }

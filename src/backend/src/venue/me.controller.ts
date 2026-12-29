@@ -1,7 +1,8 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Inject, Req } from '@nestjs/common';
 import { Pool } from 'pg';
-import type { AuthenticatedUser, Role } from '../auth/access-policy';
+import type { AuthenticatedUser, OwnerContext, Role } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
+import type { HttpRequest } from '../common/http-types';
 import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { LotsService } from '../lots/lots.service';
@@ -36,12 +37,14 @@ export class MeController {
   ) {}
 
   @Get()
-  async getMe(@CurrentUser() user: AuthenticatedUser): Promise<MeResponse> {
+  async getMe(@CurrentUser() user: AuthenticatedUser, @Req() request: HttpRequest): Promise<MeResponse> {
+    // A network owner working in a point has no venue of their own; JwtAuthGuard has checked the point is theirs.
+    const owner = request.owner as OwnerContext | undefined;
     const result = await this.pool.query<MeRow>(
       `SELECT u.id, u.login, u.display_name, u.role, v.name AS venue_name
-       FROM users u JOIN venues v ON v.id = u.venue_id
-       WHERE u.venue_id = $1 AND u.id = $2`,
-      [user.venueId, user.userId],
+       FROM users u JOIN venues v ON v.id = $1
+       WHERE u.id = $2 AND (u.venue_id = $1 OR ($3::boolean AND u.role = 'owner' AND u.network_id = v.network_id))`,
+      [user.venueId, user.userId, owner !== undefined],
     );
     const row = result.rows[0];
     if (!row) throw ApiError.unauthorized();

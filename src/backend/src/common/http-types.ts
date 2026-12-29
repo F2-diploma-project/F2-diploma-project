@@ -4,6 +4,8 @@ export interface HttpRequest {
   headers: Record<string, string | string[] | undefined>;
   header(name: string): string | undefined;
   user?: unknown;
+  /** A network owner's identity, kept apart from `user`, which is the point's admin while they work in one. */
+  owner?: unknown;
   apiClient?: unknown;
 }
 

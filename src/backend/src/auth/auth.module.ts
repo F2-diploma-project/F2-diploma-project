@@ -9,7 +9,7 @@ import { RedisModule } from '../redis/redis.module';
 import { AppThrottlerGuard } from '../throttling/app-throttler.guard';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
 import { ThrottlingStorageModule } from '../throttling/throttling-storage.module';
-import { AuthController } from './auth.controller';
+import { AuthController, OwnerSessionController } from './auth.controller';
 import { ApiKeyGuard } from './api-key.guard';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -43,7 +43,7 @@ const REQUESTS_PER_MINUTE = 100;
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, OwnerSessionController],
   providers: [
     AuthService,
     PasswordHasher,

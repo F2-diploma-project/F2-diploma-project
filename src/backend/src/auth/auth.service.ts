@@ -4,7 +4,7 @@ import { ApiError } from '../common/api-error';
 import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
 import { usersRepository } from '../users/users.repository';
-import { toPrincipal } from './access-policy';
+import { OwnerContext, toPrincipal } from './access-policy';
 import { PasswordHasher } from './password-hasher';
 import { refreshTokensRepository } from './refresh-tokens.repository';
 import { hashRefreshToken, TokenPair, TokenService } from './token.service';
@@ -61,7 +61,7 @@ export class AuthService {
       throw ApiError.invalidCredentials();
     }
 
-    const principal = toPrincipal(user.id, user.venueId, user.role);
+    const principal = toPrincipal(user.id, user.venueId, user.role, user.networkId);
     if (!principal) throw ApiError.invalidCredentials();
 
     const rehashed = this.hasher.needsRehash(user.passwordHash) ? await this.hasher.hash(password) : undefined;
@@ -101,13 +101,46 @@ export class AuthService {
         await refreshTokensRepository.markRotated(client, stored.id);
       }
 
-      const user = toPrincipal(stored.userId, stored.venueId, stored.role);
+      const user = toPrincipal(stored.userId, stored.venueId, stored.role, stored.networkId);
       if (!user) return { ok: false };
-      return { ok: true, pair: await this.tokens.issuePair(client, user, stored.familyId) };
+      // An owner stays in their point while it is still theirs and working; otherwise back to all points.
+      return { ok: true, pair: await this.tokens.issuePair(client, user, stored.familyId, stored.actingVenueId) };
     });
 
     if (!outcome.ok) throw ApiError.invalidRefreshToken();
     return outcome.pair;
+  }
+
+  /**
+   * A network owner moves to one of their points (or back to all points, venue null): the current refresh token
+   * is rotated within its chain, so logout still ends every mode at once (FR-NET-05). A point outside the
+   * owner's network, or suspended, answers 404 like an unknown one.
+   */
+  async switchVenue(owner: OwnerContext, refreshToken: string, venueId: string | null): Promise<TokenPair> {
+    if (venueId !== null) {
+      const venue = await this.pool.query(
+        'SELECT 1 FROM venues WHERE id = $1 AND network_id = $2 AND suspended_at IS NULL',
+        [venueId, owner.networkId],
+      );
+      if (venue.rowCount !== 1) throw ApiError.notFound();
+    }
+    const pair = await withTransaction(this.pool, async (client): Promise<TokenPair | undefined> => {
+      const stored = await refreshTokensRepository.findForUpdate(client, hashRefreshToken(refreshToken));
+      const usable =
+        stored !== undefined &&
+        stored.userId === owner.userId &&
+        stored.userIsActive &&
+        stored.revokedAt === null &&
+        stored.rotatedAt === null &&
+        stored.expiresAt.getTime() > Date.now();
+      if (!usable) return undefined;
+      const user = toPrincipal(stored.userId, stored.venueId, stored.role, stored.networkId);
+      if (user?.role !== 'owner' || user.networkId !== owner.networkId) return undefined;
+      await refreshTokensRepository.markRotated(client, stored.id);
+      return this.tokens.issuePair(client, user, stored.familyId, venueId);
+    });
+    if (!pair) throw ApiError.invalidRefreshToken();
+    return pair;
   }
 
   /** Revokes every token of the chain this token belongs to; unknown or already revoked tokens are a no-op. */
