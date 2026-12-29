@@ -307,3 +307,35 @@ describe('Чернетка лота — вихід', () => {
   });
 });
 
+
+describe('Знижка до закриття на екрані лота (TC-3.3)', () => {
+  const at21 = new Date();
+  at21.setHours(21, 0, 0, 0);
+
+  it('без полів знижки (заглушка, сюрприз) перемикача немає', async () => {
+    await setup();
+    expect(screen.queryByRole('switch', { name: 'Знижувати до закриття' })).toBeNull();
+  });
+
+  it('показує наступну ціну й одразу зберігає перемикач', async () => {
+    const { backend, user } = await setup('lot-syrnyk', {
+      lot: { closing_discount: true, closing_discount_percent: null, next_price_minor: 5000, next_price_at: at21.toISOString() },
+    });
+    const update = jest.spyOn(backend.lots, 'update').mockImplementation(async (_id, patch) => ({
+      ...(await backend.lots.get('lot-syrnyk')),
+      version: patch.version + 1,
+      closing_discount: patch.closing_discount,
+      next_price_minor: null,
+      next_price_at: null,
+    }));
+    const toggle = screen.getByRole('switch', { name: 'Знижувати до закриття' });
+    expect(toggle).toBeChecked();
+    expect(screen.getByText(/^О 21:00 ціна стане 50\s₴$/)).toBeOnTheScreen();
+
+    await user.press(toggle);
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('lot-syrnyk', { version: 1, closing_discount: false }));
+    expect(screen.getByRole('switch', { name: 'Знижувати до закриття' })).not.toBeChecked();
+    expect(screen.queryByText(/^О 21:00 ціна стане/)).toBeNull();
+  });
+});

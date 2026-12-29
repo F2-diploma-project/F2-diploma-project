@@ -40,6 +40,7 @@ interface Props {
   onStaff?: () => void;
   onPos?: () => void;
   onPricing?: () => void;
+  onClosingDiscount?: () => void;
   onNotifications: () => void;
   onHelp: () => void;
   onSignOut: () => void;
@@ -62,7 +63,7 @@ function Metric({ icon, value, label }: { icon: IconName; value: number; label: 
 }
 
 /** Профіль касира (хто я, підсумок за сьогодні, тема, сповіщення, допомога, вихід) або «Налаштування» адміністратора. */
-export function ProfileScreen({ variant = 'cashier', login, service, posService, fiscalService, staffService, onStaff, onPos, onFiscal, onPricing, onNotifications, onHelp, onSignOut }: Props) {
+export function ProfileScreen({ variant = 'cashier', login, service, posService, fiscalService, staffService, onStaff, onPos, onFiscal, onPricing, onClosingDiscount, onNotifications, onHelp, onSignOut }: Props) {
   const isAdmin = variant === 'admin';
   const t = useTheme();
   const c = t.colors;
@@ -169,6 +170,8 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
               </>
             ) : null}
             <SettingsRow icon="sell" title="Ціни лотів" subtitle="Знижка й мінімальна націнка" onPress={onPricing} />
+            <SettingsDivider />
+            <SettingsRow icon="schedule" title="Знижка до закриття" subtitle="Ціна знижується ввечері" onPress={onClosingDiscount} />
           </View>
         ) : null}
       </>

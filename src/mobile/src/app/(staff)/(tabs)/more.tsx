@@ -22,6 +22,7 @@ export default function AdminSettings() {
       onPos={() => router.push('/pos')}
       onFiscal={() => router.push('/settings/fiscal')}
       onPricing={() => router.push('/settings/pricing')}
+      onClosingDiscount={() => router.push('/settings/closing-discount')}
       onNotifications={() => router.push('/settings/notifications')}
       onHelp={() => router.push('/settings/help')}
       onSignOut={signOut}

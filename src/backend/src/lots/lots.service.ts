@@ -31,6 +31,8 @@ export interface DraftLotInput {
   pickupTo: Date;
   allergens: string[];
   bundleItems: { name: string; quantity: number }[];
+  /** The full price of a bundle (PRD 6, FR-CD-03). */
+  regularPriceMinor?: number | null;
 }
 
 /** One menu item's leftover for the venue's day, as the POS stock import hands it over. */
@@ -115,6 +117,13 @@ export class LotsService {
     if (menuItemId !== null && bundleItems.length > 0) {
       throw ApiError.validation([{ field: 'menu_item_id', issue: 'a bundle is not linked to a menu item' }]);
     }
+    const regularPriceMinor = body.regular_price_minor ?? null;
+    if (regularPriceMinor !== null && bundleItems.length === 0) {
+      throw ApiError.validation([{ field: 'regular_price_minor', issue: 'only a bundle has a full price' }]);
+    }
+    if (regularPriceMinor !== null && regularPriceMinor < body.base_price_minor) {
+      throw ApiError.validation([{ field: 'regular_price_minor', issue: 'must not be below base_price_minor' }]);
+    }
     const pickupFrom = parseTime(body.pickup_from, 'pickup_from');
     const pickupTo = parseTime(body.pickup_to, 'pickup_to');
     checkPickupWindow(pickupFrom, pickupTo);
@@ -133,6 +142,7 @@ export class LotsService {
           pickupTo,
           allergens: body.allergens ?? [],
           bundleItems: bundleItems.map((item) => ({ name: item.name, quantity: item.quantity })),
+          regularPriceMinor,
         },
         userId,
       );
@@ -252,7 +262,12 @@ export class LotsService {
     return withTransaction(this.pool, async (client) => {
       const lot = await this.lockForChange(client, userId, venueId, lotId);
       // A surprise keeps its own rules (PRD 4.13.7); its common fields still go through lotsRepository.update.
-      if (await this.surprises.isSurprise(client, lot.id)) return this.surprises.applyUpdate(client, userId, venueId, lot, body);
+      if (await this.surprises.isSurprise(client, lot.id)) {
+        if (changes.closing_discount !== undefined) {
+          throw ApiError.validation([{ field: 'closing_discount', issue: 'a surprise has no closing discount' }]);
+        }
+        return this.surprises.applyUpdate(client, userId, venueId, lot, body);
+      }
       if (!EDITABLE.includes(lot.status)) throw ApiError.invalidStateTransition(lot.status);
       if (lot.version !== version) throw ApiError.versionConflict(version, lot.version);
 
@@ -275,6 +290,9 @@ export class LotsService {
       // An active lot with nothing left is sold out (LotStatus in the contract).
       if (lot.status === 'active' && fields.quantity === 0) fields.status = 'sold_out';
 
+      if (changes.closing_discount !== undefined && changes.closing_discount !== lot.closingDiscount) {
+        await lotsRepository.setClosingDiscount(client, lot.id, changes.closing_discount);
+      }
       await lotsRepository.update(client, lot.id, fields, false);
       if (fields.status !== lot.status) {
         await lotsRepository.insertStatusChange(client, lot.id, lot.status, fields.status, userId);
