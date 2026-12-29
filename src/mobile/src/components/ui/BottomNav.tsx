@@ -86,7 +86,7 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
                   </View>
                 ) : null}
               </View>
-              <Text numberOfLines={2} style={[t.type.labelSmall, styles.label, { color: fg }]}>{item.label}</Text>
+              <Text style={[t.type.labelSmall, styles.label, { color: fg }]}>{item.label}</Text>
             </Pressable>
           );
         })}

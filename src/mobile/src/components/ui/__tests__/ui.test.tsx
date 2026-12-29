@@ -79,12 +79,12 @@ describe('SegmentTabs', () => {
     expect(onChange).toHaveBeenCalledWith('b');
   });
 
-  it('зона натискання ≥ 48 і підпис до двох рядків (Д2, П17)', async () => {
+  it('зона натискання ≥ 48, підпис переноситься без обрізання (Д2, П17)', async () => {
     await wrap(<SegmentTabs value="a" onChange={jest.fn()} items={[{ value: 'a', label: 'Світла' }, { value: 'b', label: 'Як у системі' }]} />);
     const tab = screen.getByRole('tab', { name: 'Як у системі' });
     expect(tab).toHaveStyle({ minHeight: 44 });
     expect(tab.props.hitSlop).toEqual({ top: 4, bottom: 4, left: 0, right: 0 });
-    expect(screen.getByText('Як у системі')).toHaveProp('numberOfLines', 2);
+    expect(screen.getByText('Як у системі')).not.toHaveProp('numberOfLines');
   });
 });
 

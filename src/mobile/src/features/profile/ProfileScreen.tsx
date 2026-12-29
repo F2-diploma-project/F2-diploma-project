@@ -118,12 +118,15 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
           </View>
           <View style={[styles.flex, { gap: t.space.xs }]}>
             <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{me.staff.display_name}</Text>
-            <View style={[styles.row, { gap: t.space.sm }]}>
+            {/* Довга назва закладу переходить під мітку ролі й переноситься, а не обрізається (рішення Марії 2026-12-29). */}
+            <View style={[styles.row, styles.wrap, { gap: t.space.sm }]}>
               <View style={[styles.chip, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full }]}>
                 <Text style={[t.type.labelMedium, { color: c.onPrimaryContainer }]}>{ROLE_LABEL[me.staff.role]}</Text>
               </View>
-              {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
-              <Text style={[t.type.bodySmall, styles.flex, { color: c.onSurfaceVariant }]} numberOfLines={2}>{me.venue.name}</Text>
+              <View style={[styles.row, styles.shrink, { gap: t.space.sm }]}>
+                {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
+                <Text style={[t.type.bodySmall, styles.shrink, { color: c.onSurfaceVariant }]}>{me.venue.name}</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -206,6 +209,8 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  wrap: { flexWrap: 'wrap' },
+  shrink: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   avatar: { width: size.thumb, height: size.thumb, alignItems: 'center', justifyContent: 'center' },

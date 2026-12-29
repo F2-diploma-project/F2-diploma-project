@@ -24,7 +24,7 @@ export function SegmentTabs<T extends string>({ items, value, onChange }: { item
             hitSlop={{ top: t.space.xs, bottom: t.space.xs, left: 0, right: 0 }}
             style={[styles.item, { borderRadius: t.radius.full, backgroundColor: active ? c.card : 'transparent', minHeight: 44 }]}
           >
-            <Text numberOfLines={2} style={[t.type.titleSmall, styles.label, { color: active ? c.primary : c.onSurfaceVariant }]}>{item.label}</Text>
+            <Text style={[t.type.titleSmall, styles.label, { color: active ? c.primary : c.onSurfaceVariant }]}>{item.label}</Text>
           </Pressable>
         );
       })}

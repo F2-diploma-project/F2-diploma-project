@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { bestDay, thousands, weekdayName, weekdayShort, type TrendPoint } from '../../data/analytics';
 import { useTheme } from '../../theme';
 import { shortDayMonth } from './ledger';
@@ -8,6 +8,8 @@ const MONTHS_GEN = ['січня', 'лютого', 'березня', 'квітн�
 const BAR_MAX = 104;
 /** Половина ширини підпису дати — щоб підпис стояв по центру свого стовпчика. */
 const DATE_HALF = 26;
+/** З великим системним шрифтом дат під графіком менше (рішення Марії 2026-12-29: не обрізати, а показувати менше підписів). */
+const LARGE_FONT_SCALE = 1.3;
 
 const dayMonth = (date: string) => {
   const [, m, d] = date.split('-').map(Number);
@@ -27,8 +29,12 @@ export function SalesChart({ points, period }: { points: TrendPoint[]; period: '
   const title = week ? 'Продажі за тиждень, тис. ₴' : 'Продажі за 30 днів, тис. ₴';
   const bestText = best ? ` Найкращий день — ${week ? weekdayName(best.date) : `${dayMonth(best.date)}, ${weekdayName(best.date)}`}.` : '';
   const summary = `${title.replace(', тис. ₴', '')}: ${points.map((p) => `${week ? weekdayShort(p.date) : shortDayMonth(p.date)} ${thousands(p.revenue_minor)} тис. ₴`).join(', ')}`;
-  // Кожен 7-й день, рахуючи від сьогодні (останній стовпчик), — щоб останній підпис завжди був сьогодні.
-  const labelIdx = new Set(points.map((_, i) => i).filter((i) => (points.length - 1 - i) % 7 === 0));
+  // Кожен 7-й (з великим шрифтом — 14-й) день, рахуючи від сьогодні (останній стовпчик), — щоб останній підпис завжди був сьогодні.
+  const { fontScale } = useWindowDimensions();
+  const scale = Math.max(1, fontScale);
+  const step = fontScale > LARGE_FONT_SCALE ? 14 : 7;
+  const half = DATE_HALF * scale;
+  const labelIdx = new Set(points.map((_, i) => i).filter((i) => (points.length - 1 - i) % step === 0));
   const [width, setWidth] = useState(0);
 
   return (
@@ -57,13 +63,13 @@ export function SalesChart({ points, period }: { points: TrendPoint[]; period: '
           </View>
         ) : (
           // Дати — над своїм стовпчиком, але не обмежені його шириною: крайні притиснуті до країв картки.
-          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.dates, { height: t.type.labelSmall.lineHeight }]}>
+          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.dates, { height: t.type.labelSmall.lineHeight * scale }]}>
             {points.map((p, i) => {
               if (!labelIdx.has(i)) return null;
               const center = ((i + 0.5) / points.length) * width;
-              const left = Math.min(Math.max(center - DATE_HALF, 0), Math.max(width - DATE_HALF * 2, 0));
+              const left = Math.min(Math.max(center - half, 0), Math.max(width - half * 2, 0));
               return (
-                <Text key={p.date} style={[t.type.labelSmall, styles.dateLabel, { left, color: c.onSurfaceVariant }]}>{shortDayMonth(p.date)}</Text>
+                <Text key={p.date} testID="chart-date" style={[t.type.labelSmall, styles.dateLabel, { left, width: half * 2, color: c.onSurfaceVariant }]}>{shortDayMonth(p.date)}</Text>
               );
             })}
           </View>
@@ -80,5 +86,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   dates: { position: 'relative' },
-  dateLabel: { position: 'absolute', width: DATE_HALF * 2, textAlign: 'center' },
+  dateLabel: { position: 'absolute', textAlign: 'center' },
 });
