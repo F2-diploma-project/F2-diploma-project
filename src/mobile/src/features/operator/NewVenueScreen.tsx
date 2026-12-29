@@ -30,7 +30,7 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
   const placeErrors = validatePlace(place);
   const adminErrors = validateAdmin(admin);
   const loginTaken = taken !== null && taken.toLowerCase() === admin.login.trim().toLowerCase();
-  const adminError = (k: keyof CreateCashierRequest) => (k === 'login' && loginTaken ? 'Цей логін уже зайнятий' : touched[2] ? adminErrors[k] : null);
+  const adminError = (k: keyof CreateCashierRequest) => (k === 'login' && loginTaken ? 'Цей логін уже зайнятий. Вигадайте інший.' : touched[2] ? adminErrors[k] : null);
 
   const next = () => {
     setTouched((s) => ({ ...s, 1: true }));
@@ -88,7 +88,7 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
               {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
               <View style={{ gap: t.space.sm }}>
                 <TextField label="Імʼя" background="surface" value={admin.display_name} error={adminError('display_name')} onChangeText={(display_name) => setAdmin((a) => ({ ...a, display_name }))} autoCapitalize="words" autoComplete="off" textContentType="none" />
-                <TextField label="Логін" background="surface" value={admin.login} error={adminError('login')} hint="Латиниця, цифри, крапка, дефіс або _" onChangeText={(login) => setAdmin((a) => ({ ...a, login }))} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
+                <TextField label="Логін" background="surface" value={admin.login} error={adminError('login')} hint="Латинські літери, цифри, крапка, дефіс або підкреслення" onChangeText={(login) => setAdmin((a) => ({ ...a, login }))} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
                 <TextField
                   label="Тимчасовий пароль"
                   background="surface"

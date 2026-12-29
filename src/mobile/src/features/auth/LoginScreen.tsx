@@ -18,11 +18,11 @@ type Message = { kind: 'error' | 'info'; text: string } | null;
 
 const errorText = (e: unknown): string => {
   if (e instanceof AuthError) {
-    if (e.code === 'INVALID_CREDENTIALS') return 'Невірний логін або пароль.';
-    if (e.code === 'ACCOUNT_LOCKED') return `Забагато невдалих спроб. Спробуйте після ${e.lockedUntil ? formatTime(e.lockedUntil) : 'кількох хвилин'}.`;
+    if (e.code === 'INVALID_CREDENTIALS') return 'Неправильний логін або пароль. Перевірте їх і спробуйте ще раз.';
+    if (e.code === 'ACCOUNT_LOCKED') return `Забагато спроб. Спробуйте після ${e.lockedUntil ? formatTime(e.lockedUntil) : 'кількох хвилин'}.`;
     if (e.code === 'TOO_MANY_REQUESTS') return 'Забагато спроб. Зачекайте хвилину й спробуйте ще раз.';
   }
-  return 'Немає звʼязку. Перевірте інтернет і спробуйте ще раз.';
+  return 'Немає звʼязку. Перевірте звʼязок і спробуйте ще раз.';
 };
 
 export function LoginScreen({ service, onSignedIn }: { service: AuthService; onSignedIn: (session: StaffSession) => void }) {

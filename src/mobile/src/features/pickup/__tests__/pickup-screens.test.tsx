@@ -167,13 +167,13 @@ describe('Замовлення', () => {
     await waitFor(() => expect(h.onIssued).toHaveBeenCalledWith(expect.objectContaining({ late: true })));
   });
 
-  it('уже видано: попередження з часом, видати не можна, «Сканувати інше»', async () => {
+  it('уже видано: попередження з часом, видати не можна, «Сканувати наступне»', async () => {
     const h = handlers();
     const user = userEvent.setup();
     await wrap(<OrderScreen service={service()} pickupRef={{ token: FIXTURE_ORDERS.redeemed.token }} {...h} />);
     expect(await screen.findByText(/^Це замовлення вже видано (сьогодні )?о \d\d:\d\d\. Повторно видати не можна\.$/)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /видати/i })).toBeNull();
-    await user.press(screen.getByRole('button', { name: 'Сканувати інше' }));
+    await user.press(screen.getByRole('button', { name: 'Сканувати наступне' }));
     expect(h.onScan).toHaveBeenCalled();
   });
 
@@ -236,7 +236,9 @@ describe('Замовлення', () => {
   it('немає звʼязку — пояснення й повтор', async () => {
     await wrap(<OrderScreen service={createMockBackend({ delayMs: 0, fail: true }).pickup} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
     expect(await screen.findByText('Немає звʼязку')).toBeOnTheScreen();
+    expect(screen.getByText('Не вдалося перевірити замовлення. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Сканувати ще раз' })).toBeOnTheScreen();
   });
 });
 

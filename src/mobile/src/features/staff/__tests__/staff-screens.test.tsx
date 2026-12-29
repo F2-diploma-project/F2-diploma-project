@@ -126,7 +126,7 @@ describe('Новий касир', () => {
     const { user, service } = await setup();
     jest.spyOn(service, 'create').mockRejectedValueOnce(new StaffError('FORBIDDEN'));
     await fill(user);
-    await user.press(screen.getByRole('button', { name: 'Створити обліковий запис' }));
+    await user.press(screen.getByRole('button', { name: 'Додати касира' }));
     expect(await screen.findByText('Немає доступу до цієї дії. Увійдіть під іншим обліковим записом.')).toBeOnTheScreen();
   });
 
@@ -134,7 +134,7 @@ describe('Новий касир', () => {
     const { user, onClose } = await setup();
     expect(screen.getByRole('header', { name: 'Новий касир' })).toBeOnTheScreen();
     expect(screen.getByText('Касир увійде з цим логіном і паролем. Передайте їх особисто: пароль потім не буде видно.')).toBeOnTheScreen();
-    expect(screen.getByText('Латиниця, цифри, крапка, дефіс або _')).toBeOnTheScreen();
+    expect(screen.getByText('Латинські літери, цифри, крапка, дефіс або підкреслення')).toBeOnTheScreen();
     expect(screen.getByText('Щонайменше 12 символів')).toBeOnTheScreen();
     // однаковий проміжок між полями й жодного порожнього місця під полем без підказки
     expect(screen.getByTestId('cashier-fields')).toHaveStyle({ gap: 8 });
@@ -149,7 +149,7 @@ describe('Новий касир', () => {
     const { user, service } = await setup();
     const spy = jest.spyOn(service, 'create');
     await fill(user, 'cashier.taras', 'Hlib-26');
-    await user.press(screen.getByRole('button', { name: 'Створити обліковий запис' }));
+    await user.press(screen.getByRole('button', { name: 'Додати касира' }));
     expect(screen.getByText('Щонайменше 12 символів · зараз 7')).toBeOnTheScreen();
     expect(spy).not.toHaveBeenCalled();
   });
@@ -157,8 +157,8 @@ describe('Новий касир', () => {
   it('зайнятий логін', async () => {
     const { user } = await setup();
     await fill(user, 'cashier.olena');
-    await user.press(screen.getByRole('button', { name: 'Створити обліковий запис' }));
-    expect(await screen.findByText('Цей логін уже зайнятий')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Додати касира' }));
+    expect(await screen.findByText('Цей логін уже зайнятий. Вигадайте інший.')).toBeOnTheScreen();
   });
 
   it('пароль можна показати й сховати', async () => {
@@ -189,7 +189,7 @@ describe('Новий касир', () => {
   it('створює касира', async () => {
     const { user, onCreated, service } = await setup();
     await fill(user);
-    await user.press(screen.getByRole('button', { name: 'Створити обліковий запис' }));
+    await user.press(screen.getByRole('button', { name: 'Додати касира' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ display_name: 'Тарас Бондар', login: 'cashier.taras', role: 'cashier', is_active: true })));
     expect((await service.list()).some((s) => s.login === 'cashier.taras')).toBe(true);
   });

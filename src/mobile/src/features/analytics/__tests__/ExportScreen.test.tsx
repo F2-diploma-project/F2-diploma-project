@@ -17,6 +17,7 @@ describe('Експорт для бухгалтера', () => {
   it('7 днів: таблиця з усіма колонками й рядками файла', async () => {
     await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} share={jest.fn()} />);
     expect(await screen.findByText('15–21 грудня · 29 рядків')).toBeOnTheScreen();
+    expect(screen.getByText('Продажі й непродане')).toBeOnTheScreen();
     const head = screen.getByTestId('table-head');
     for (const col of ['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано']) expect(within(head).getByText(col)).toBeOnTheScreen();
     expect(screen.getAllByTestId('table-row')).toHaveLength(29);
@@ -56,6 +57,7 @@ describe('Експорт для бухгалтера', () => {
   it('немає продажів — порожній стан без кнопки', async () => {
     await wrap(<ExportScreen service={service({ sales: 'none' })} now={now} onBack={jest.fn()} share={jest.fn()} />);
     expect(await screen.findByRole('header', { name: 'Немає що вивантажити' })).toBeOnTheScreen();
+    expect(screen.getByText('За цей період немає ні продажів, ні непроданого.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Поділитися файлом' })).toBeNull();
   });
 });

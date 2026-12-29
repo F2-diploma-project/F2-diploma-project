@@ -12,7 +12,7 @@ export default function NewOwner() {
     <NewCashierScreen
       title="Новий власник"
       intro="Власник увійде з цим логіном і паролем і бачитиме всі точки мережі. Передайте їх особисто: пароль потім не буде видно."
-      submitLabel="Додати"
+      submitLabel="Додати власника"
       service={{
         create: (input) =>
           operatorNetworkService.addOwner(id, input).catch((e: unknown) => {

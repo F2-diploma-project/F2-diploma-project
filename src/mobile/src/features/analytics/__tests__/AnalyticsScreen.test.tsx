@@ -86,7 +86,7 @@ describe('Аналітика', () => {
     await wrap(<AnalyticsScreen service={service()} now={now} onOpen={onOpen} />);
     expect(await screen.findByRole('button', { name: 'Журнал продажів, Сьогодні 4 продажі · 1 не забрали' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Звіт за зміну, Сьогодні не продано 4 шт · 200,00 ₴' })).toBeOnTheScreen();
-    await user.press(screen.getByRole('button', { name: 'Експорт для бухгалтера, Таблиця продажів і списань для Excel' }));
+    await user.press(screen.getByRole('button', { name: 'Експорт для бухгалтера, Таблиця продажів і непроданого для Excel' }));
     expect(onOpen).toHaveBeenCalledWith('export');
     await user.press(screen.getByRole('button', { name: /^Журнал продажів/ }));
     expect(onOpen).toHaveBeenCalledWith('sales');
@@ -97,7 +97,7 @@ describe('Аналітика', () => {
     const offline: AnalyticsService = { ...real, shiftReport: () => Promise.reject(new Error('NETWORK')) };
     await wrap(<AnalyticsScreen service={offline} now={now} onOpen={jest.fn()} />);
     expect(await screen.findByRole('button', { name: 'Журнал продажів, Кожен продаж і чи його видано' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Звіт за зміну, Виставлено, продано й не продано за день' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Звіт за зміну, Опубліковано, продано й не продано за день' })).toBeOnTheScreen();
   });
 
   it('немає звʼязку з першого разу — повтор', async () => {

@@ -89,7 +89,7 @@ describe('Чернетка лота', () => {
   });
 
   it.each([
-    ['VALIDATION' as const, 'Сервер не прийняв дані лота. Перевірте ціну, кількість і час видачі.'],
+    ['VALIDATION' as const, 'Не вдалося зберегти лот. Перевірте ціну, кількість і час видачі.'],
     ['FORBIDDEN' as const, 'Немає доступу до цієї дії. Увійдіть під іншим обліковим записом.'],
   ])('%s — пояснення без «перевірте звʼязок»', async (code, text) => {
     const { user, backend } = await setup();
@@ -208,7 +208,7 @@ describe('Нова чернетка (лот вручну)', () => {
     const { user, onBack } = await setupNew();
     expect(screen.getByRole('header', { name: 'Нова чернетка' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' })).toBeOnTheScreen();
-    expect(screen.getByDisplayValue('19:00 – 21:00')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('19:00–21:00')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Закрити' }));
     expect(onBack).toHaveBeenCalled();
   });
@@ -227,7 +227,7 @@ describe('Нова чернетка (лот вручну)', () => {
     await user.type(screen.getByLabelText('Час видачі'), '21:00 – 19:00');
     await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     expect(screen.getByText('Вкажіть назву лота')).toBeOnTheScreen();
-    expect(screen.getByText('Кінець раніше за початок')).toBeOnTheScreen();
+    expect(screen.getByText('Кінець видачі має бути пізніше за початок.')).toBeOnTheScreen();
     expect(spy).not.toHaveBeenCalled();
   });
 

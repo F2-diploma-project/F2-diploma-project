@@ -98,7 +98,7 @@ describe('Новий заклад', () => {
     await user.type(screen.getByLabelText('Логін'), 'admin.maria');
     await user.type(screen.getByLabelText('Тимчасовий пароль'), 'kolosok-secret-1');
     await user.press(screen.getByRole('button', { name: 'Створити заклад' }));
-    expect(await screen.findByText('Цей логін уже зайнятий')).toBeOnTheScreen();
+    expect(await screen.findByText('Цей логін уже зайнятий. Вигадайте інший.')).toBeOnTheScreen();
 
     await user.clear(screen.getByLabelText('Логін'));
     await user.type(screen.getByLabelText('Логін'), 'admin.hanna');
@@ -158,7 +158,7 @@ describe('Новий пароль адміністратора', () => {
     await user.type(screen.getByLabelText('Новий пароль'), 'zhyto-nove-2026');
     await user.type(screen.getByLabelText('Повторіть пароль'), 'zhyto-nove-2027');
     await user.press(screen.getByRole('button', { name: 'Зберегти пароль' }));
-    expect(screen.getByText('Паролі не збігаються')).toBeOnTheScreen();
+    expect(screen.getByText('Паролі не збігаються. Введіть той самий пароль ще раз.')).toBeOnTheScreen();
     await user.clear(screen.getByLabelText('Повторіть пароль'));
     await user.type(screen.getByLabelText('Повторіть пароль'), 'zhyto-nove-2026');
     await user.press(screen.getByRole('button', { name: 'Зберегти пароль' }));
@@ -378,7 +378,7 @@ describe('Оператор: збої й додаткові дії', () => {
     await act(async () => {
       jest.advanceTimersByTime(4_000);
     });
-    await user.press(screen.getByRole('button', { name: 'Завершити' }));
+    await user.press(screen.getByRole('button', { name: 'Готово' }));
     expect(onDone).toHaveBeenCalled();
     jest.useRealTimers();
   });

@@ -54,11 +54,11 @@ describe('Каса · не підключено (TC-1.18)', () => {
   it('заголовок, банер, поля акаунта й ключа з підказками, кнопка «Підключити»', async () => {
     await open(notConnected());
     expect(await screen.findByRole('header', { name: 'Каса' })).toBeOnTheScreen();
-    expect(screen.getByText('Меню й залишки підтягуватимуться з Poster, а лоти створюватимуться автоматично.')).toBeOnTheScreen();
+    expect(screen.getByText('Меню й залишки імпортуватимуться з Poster, а лоти створюватимуться автоматично.')).toBeOnTheScreen();
     expect(screen.getByLabelText('Акаунт Poster')).toBeOnTheScreen();
     expect(screen.getByText('Частина адреси до .joinposter.com')).toBeOnTheScreen();
     expect(screen.getByLabelText('Ключ інтеграції')).toBeOnTheScreen();
-    expect(screen.getByText('Адмінка Poster → Доступ → Інтеграції')).toBeOnTheScreen();
+    expect(screen.getByText('Кабінет Poster → Доступ → Інтеграції')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Підключити' })).toBeOnTheScreen();
     expect(screen.queryByText('Відключити касу')).toBeNull();
   });
@@ -116,7 +116,7 @@ describe('Каса · не підключено (TC-1.18)', () => {
       expect(screen.getAllByText(/неправильні/)).toHaveLength(1);
       expect(screen.queryByText(/не прийняв ключ/)).toBeNull();
       expect(screen.queryByText(/іншому акаунт/)).toBeNull();
-      expect(screen.queryByText(/Сервер не прийняв дані/)).toBeNull();
+      expect(screen.queryByText(/Не вдалося підключити касу. Перевірте акаунт/)).toBeNull();
       expect(screen.getByLabelText('Акаунт Poster')).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: 'Підключити' })).toBeEnabled();
     },

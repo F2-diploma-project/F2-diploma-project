@@ -37,7 +37,7 @@ for name, size, lh, style, ls, unit in data:
 if set(out) != set(order):
     raise SystemExit(f'styles differ: {sorted(set(out) ^ set(order))}')
 tokens['type'] = {k: out[k] for k in order}
-tokens['$source'] = re.sub(r'колекції змінних «Кольори» і «Розміри»', 'колекції змінних «Кольори» і «Розміри» та текстові стилі M3', tokens['$source'])
+tokens['$source'] = re.sub(r'колекції змінних «Кольори» і «Розміри»( та текстові стилі M3)*', 'колекції змінних «Кольори» і «Розміри» та текстові стилі M3', tokens['$source'])
 text = json.dumps(tokens, ensure_ascii=False, indent=2)
 with open(TOKENS, 'w') as f:
     f.write(text + '\n')

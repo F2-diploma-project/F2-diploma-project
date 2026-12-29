@@ -87,7 +87,7 @@ describe('типографіка', () => {
     expect(typeScale.titleLarge).toMatchObject({ fontSize: 22, lineHeight: 26 });
     expect(typeScale.titleSmall).toMatchObject({ fontSize: 14, lineHeight: 18 });
     expect(typeScale.labelLarge).toMatchObject({ fontSize: 14, lineHeight: 18 });
-    expect(typeScale.bodyLarge).toMatchObject({ fontSize: 16, lineHeight: 20 });
+    expect(typeScale.bodyLarge).toMatchObject({ fontSize: 16, lineHeight: 22 });
     for (const style of Object.values(typeScale)) expect(style.letterSpacing).toBe(0);
   });
 });
