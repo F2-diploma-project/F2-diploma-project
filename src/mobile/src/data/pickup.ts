@@ -1,7 +1,7 @@
 import type { PhotoSource } from './types';
 /** Типи й правила «Видачі» — відповідають `docs/api/openapi.yaml` (Redemptions). */
 
-export type OrderStatus = 'awaiting_pickup' | 'picked_up';
+export type OrderStatus = 'awaiting_pickup' | 'picked_up' | 'refunded';
 
 /** `POST /v1/venue/redemptions/lookup` → `OrderPreview`. */
 export interface OrderPreview {
@@ -36,7 +36,7 @@ export interface Redemption {
 /** Замовлення визначається QR-токеном або кодом підтвердження (рівно одне). */
 export type PickupRef = { token: string } | { confirmation_code: string };
 
-export type PickupErrorCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'RATE_LIMITED' | 'NETWORK';
+export type PickupErrorCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED' | 'RATE_LIMITED' | 'NETWORK';
 
 export class PickupError extends Error {
   constructor(

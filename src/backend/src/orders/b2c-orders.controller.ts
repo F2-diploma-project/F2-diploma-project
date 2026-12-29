@@ -1,13 +1,10 @@
-import { Body, Controller, Get, Header, HttpStatus, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpStatus, Param, Post, Res } from '@nestjs/common';
 import { ApiKeyAuth } from '../auth/access-policy';
-import { ApiError } from '../common/api-error';
 import type { HttpResponse } from '../common/http-types';
+import { orderIdPipe } from '../common/order-id.pipe';
 import { OrderConfirmation, OrderConfirmationRequest, OrderQr } from './orders.dto';
 import { OrdersService } from './orders.service';
 
-export const orderIdPipe = new ParseUUIDPipe({
-  exceptionFactory: () => ApiError.validation([{ field: 'orderId', issue: 'must be a UUID' }]),
-});
 
 /** Purchases and QR codes for the B2C module (contracts/b2c-contract.yaml), authenticated by `X-API-Key`. */
 @Controller('v1/orders')

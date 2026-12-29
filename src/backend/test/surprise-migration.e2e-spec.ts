@@ -11,7 +11,7 @@ const HOUR = 60 * 60 * 1000;
 
 /** One step: `down` rolls back only the newest migration. */
 /** Migrations applied after the surprise one; rolled back first to reach it. */
-const MIGRATIONS_AFTER_SURPRISE = 1;
+const MIGRATIONS_AFTER_SURPRISE = 2;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const args = [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction];
