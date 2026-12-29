@@ -40,6 +40,16 @@ export interface ClaimedReceipt {
   line: FiscalReceiptLine;
 }
 
+export interface ReceiptStateRow {
+  id: string;
+  order_id: string;
+  kind: FiscalReceiptKind;
+  status: FiscalReceiptStatus;
+  fiscal_code: string | null;
+  issued_at: Date | null;
+  error_code: FiscalErrorCode | null;
+}
+
 export interface PendingSaleSeed {
   venueId: string;
   orderId: string;
@@ -337,6 +347,37 @@ export const fiscalRepository = {
        ORDER BY created_at LIMIT 500`,
     );
     return result.rows.map((row) => row.id);
+  },
+
+  /** Sale and refund receipts of the venue's orders, for the staff views. */
+  async receiptsOfOrders(db: Db, venueId: string, orderIds: readonly string[]): Promise<ReceiptStateRow[]> {
+    if (orderIds.length === 0) return [];
+    const result = await db.query<ReceiptStateRow>(
+      `SELECT id, order_id, kind, status, fiscal_code, issued_at, error_code
+       FROM fiscal_receipts WHERE venue_id = $1 AND order_id = ANY($2::uuid[])`,
+      [venueId, orderIds],
+    );
+    return result.rows;
+  },
+
+  /**
+   * «Спробувати ще раз» (UC-6): a failed receipt of the order goes back to pending with fresh attempts, in one
+   * UPDATE, so two clicks at once queue it once. Null when the order has no failed receipt.
+   */
+  async retryFailed(db: Db, venueId: string, orderId: string): Promise<string | null> {
+    const result = await db.query<{ id: string }>(
+      `UPDATE fiscal_receipts
+       SET status = 'pending', attempts = 0, error_code = NULL, claimed_at = NULL, updated_at = clock_timestamp()
+       WHERE venue_id = $1 AND order_id = $2 AND status = 'failed'
+       RETURNING id`,
+      [venueId, orderId],
+    );
+    return result.rows[0]?.id ?? null;
+  },
+
+  async orderOfVenueExists(db: Db, venueId: string, orderId: string): Promise<boolean> {
+    const result = await db.query('SELECT 1 FROM orders WHERE venue_id = $1 AND order_id = $2', [venueId, orderId]);
+    return (result.rowCount ?? 0) > 0;
   },
 
   /** sending → pending: the next attempt claims it again. */

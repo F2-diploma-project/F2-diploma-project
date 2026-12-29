@@ -1,3 +1,4 @@
+import type { OrderReceiptView } from '../common/sale-receipts.port';
 import { IsInt, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { staffLotPhotoUrl } from '../lots/lot-photo-url';
 import { IsDateTimeWithZone, PRICE_MAX, QUANTITY_MAX } from '../lots/lots.dto';
@@ -64,10 +65,13 @@ export interface VenueOrder {
   pickup_from: string;
   pickup_to: string;
   purchased_at: string;
-  status: 'awaiting_pickup' | 'picked_up';
+  status: 'awaiting_pickup' | 'picked_up' | 'refunded';
   redeemed_at: string | null;
+  refunded_at: string | null;
   today: boolean;
   expired: boolean;
+  /** Admin only: the fiscal receipt (PRD 6, UC-5); the key is absent for the cashier. */
+  fiscal_receipt?: OrderReceiptView | null;
 }
 
 export interface VenueOrderList {
@@ -87,8 +91,9 @@ export function toVenueOrder(order: VenueOrderRecord): VenueOrder {
     pickup_from: order.pickupFrom.toISOString(),
     pickup_to: order.pickupTo.toISOString(),
     purchased_at: order.purchasedAt.toISOString(),
-    status: order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
+    status: order.status === 'refunded' ? 'refunded' : order.status === 'redeemed' ? 'picked_up' : 'awaiting_pickup',
     redeemed_at: order.redeemedAt?.toISOString() ?? null,
+    refunded_at: order.refundedAt?.toISOString() ?? null,
     today: order.today,
     expired: order.expired,
   };

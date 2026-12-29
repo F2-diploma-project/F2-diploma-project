@@ -3,7 +3,8 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, PoolClient } from 'pg';
 import { ApiError } from '../common/api-error';
-import { SALE_RECEIPTS_WRITER, type SaleReceiptsWriter } from '../common/sale-receipts.port';
+import type { StaffRole } from '../auth/access-policy';
+import { SALE_RECEIPTS_READER, SALE_RECEIPTS_WRITER, type SaleReceiptsReader, type SaleReceiptsWriter } from '../common/sale-receipts.port';
 import { Env } from '../config/env';
 import { PG_POOL } from '../database/database.module';
 import { isUniqueViolation, withTransaction } from '../database/transaction';
@@ -65,21 +66,31 @@ export class OrdersService {
     config: ConfigService<Env, true>,
     /** Absent when the fiscal module is not loaded: orders work the same, with no receipts (FR-FIS-18). */
     @Optional() @Inject(SALE_RECEIPTS_WRITER) private readonly receipts?: SaleReceiptsWriter,
+    @Optional() @Inject(SALE_RECEIPTS_READER) private readonly reader?: SaleReceiptsReader,
   ) {
     this.qrSecret = config.get('QR_TOKEN_SECRET', { infer: true });
   }
 
   /** The venue's orders awaiting pickup (list "Очікують видачі" and new-order polling), without any redemption secret. */
-  async listForVenue(venueId: string): Promise<VenueOrderList> {
+  async listForVenue(venueId: string, role: StaffRole): Promise<VenueOrderList> {
     const orders = await ordersRepository.listAwaitingForVenue(this.pool, venueId, VENUE_ORDERS_LIMIT);
-    return { orders: orders.map(toVenueOrder) };
+    return { orders: await this.withReceipts(venueId, role, orders.map(toVenueOrder)) };
+  }
+
+  /** The admin also sees each order's fiscal receipt (null without one); the cashier never does (UC-5). */
+  private async withReceipts(venueId: string, role: StaffRole, orders: VenueOrder[]): Promise<VenueOrder[]> {
+    if (role !== 'admin') return orders;
+    const receipts = this.reader ? await this.reader.findForOrders(venueId, orders.map((order) => order.order_id)) : null;
+    return orders.map((order) => ({ ...order, fiscal_receipt: receipts?.get(order.order_id) ?? null }));
   }
 
   /** One order of the venue; another venue's order is the same 404 as a missing one. */
-  async getForVenue(venueId: string, orderId: string): Promise<VenueOrder> {
+  async getForVenue(venueId: string, orderId: string, role: StaffRole): Promise<VenueOrder> {
     const order = await ordersRepository.findForVenue(this.pool, venueId, orderId);
     if (!order) throw ApiError.orderNotFound(orderId);
-    return toVenueOrder(order);
+    const [view] = await this.withReceipts(venueId, role, [toVenueOrder(order)]);
+    if (!view) throw ApiError.orderNotFound(orderId);
+    return view;
   }
 
   /** Idempotent by order_id: a repeat with the same data returns the first result and takes nothing more. */

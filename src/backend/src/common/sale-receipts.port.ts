@@ -23,3 +23,25 @@ export interface SaleReceiptsWriter {
   /** After the commit: hands the order's waiting receipts to the queue. Never throws (a missed job is swept later). */
   afterCommit(orderId: string): Promise<void>;
 }
+
+/** Reads receipt states for the admin's order details and journal (UC-5); absent when the fiscal module is removed. */
+export const SALE_RECEIPTS_READER = Symbol('SALE_RECEIPTS_READER');
+
+/** A receipt as staff see it: `sending` reads as pending; a cancelled one is not shown at all. */
+export interface SaleReceiptView {
+  status: 'pending' | 'issued' | 'failed';
+  fiscal_number: string | null;
+  /** Built on the server from the receipt id (FR-FIS-23); the provider's own link is never passed on. */
+  receipt_url: string | null;
+  issued_at: string | null;
+  error_code: string | null;
+}
+
+export interface OrderReceiptView extends SaleReceiptView {
+  refund: SaleReceiptView | null;
+}
+
+export interface SaleReceiptsReader {
+  /** The sale receipt (with its refund receipt) of each order of the venue; an order without one maps to null. */
+  findForOrders(venueId: string, orderIds: readonly string[]): Promise<Map<string, OrderReceiptView | null>>;
+}

@@ -1,5 +1,6 @@
+import { SALE_RECEIPTS_READER, type SaleReceiptsReader } from '../common/sale-receipts.port';
 import { staffLotPhotoUrl } from '../lots/lot-photo-url';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AnalyticsCache } from './analytics-cache';
 import { checkPeriod, checkShiftDay } from './analytics-dates';
 import { formatMoney, toCsv } from './csv';
@@ -22,6 +23,7 @@ import {
 import { AnalyticsRepository, SaleRow, ShiftLotRow } from './analytics.repository';
 
 function saleState(row: SaleRow): SaleState {
+  if (row.refunded) return 'refunded';
   if (row.redeemedAt !== null) return 'redeemed';
   return row.pickupEnded ? 'not_picked_up' : 'awaiting';
 }
@@ -68,6 +70,7 @@ export class AnalyticsService {
   constructor(
     private readonly repository: AnalyticsRepository,
     private readonly cache: AnalyticsCache,
+    @Optional() @Inject(SALE_RECEIPTS_READER) private readonly receipts?: SaleReceiptsReader,
   ) {}
 
   /**
@@ -122,6 +125,7 @@ export class AnalyticsService {
     ]);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
+    const receipts = this.receipts ? await this.receipts.findForOrders(venueId, page.map((row) => row.orderId)) : null;
     return {
       from,
       to,
@@ -146,6 +150,7 @@ export class AnalyticsService {
         pickup_to: row.pickupTo.toISOString(),
         state: saleState(row),
         redeemed_at: row.redeemedAt?.toISOString() ?? null,
+        fiscal_receipt: receipts?.get(row.orderId) ?? null,
       })),
       next_cursor: rows.length > limit && last ? encodeVenueCursor(last.position) : null,
     };
@@ -170,12 +175,12 @@ export class AnalyticsService {
       ...rows.map((row) => [
         row.date,
         row.time,
-        row.kind === 'sale' ? 'Продаж' : 'Списання',
+        row.kind === 'sale' ? 'Продаж' : row.kind === 'refunded' ? 'Повернено' : 'Списання',
         row.name,
         String(row.quantity),
         formatMoney(row.priceMinor),
         formatMoney(row.quantity * row.priceMinor),
-        row.kind === 'sale' ? (row.redeemed ? 'так' : 'ні') : '',
+        row.kind === 'write_off' ? '' : row.redeemed ? 'так' : 'ні',
         row.isSurprise ? 'так' : 'ні',
       ]),
     ];
