@@ -6,3 +6,9 @@ jest.mock('expo-audio', () => {
   const player = { seekTo: jest.fn(async () => undefined), play: jest.fn() };
   return { __esModule: true, createAudioPlayer: jest.fn(() => player), setAudioModeAsync: jest.fn(async () => undefined), __player: player };
 });
+
+// Ключ дії (`randomUUID`) у тестах — від Node: у тестовому середовищі немає рідного модуля expo-crypto.
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<Record<string, unknown>>('expo-crypto'),
+  randomUUID: () => (jest.requireActual<{ randomUUID: () => string }>('crypto')).randomUUID(),
+}));

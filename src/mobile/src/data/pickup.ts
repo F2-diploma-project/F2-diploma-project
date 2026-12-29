@@ -48,9 +48,15 @@ export class PickupError extends Error {
   }
 }
 
+export interface RedeemOptions {
+  allowLate?: boolean;
+  clientActionId?: string;
+}
+
 export interface PickupService {
   lookup(ref: PickupRef): Promise<OrderPreview>;
-  redeem(ref: PickupRef, options?: { allowLate?: boolean }): Promise<Redemption>;
+  /** `clientActionId` — ключ дії (PRD 8): повтор тієї самої видачі сервер зараховує один раз. */
+  redeem(ref: PickupRef, options?: RedeemOptions): Promise<Redemption>;
 }
 
 export const CODE_LENGTH = 6;

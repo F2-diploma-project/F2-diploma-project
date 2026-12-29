@@ -13,8 +13,9 @@ export class RedemptionController {
   @Post()
   @HttpCode(HttpStatus.OK)
   redeem(@CurrentUser() user: AuthenticatedUser, @Body() body: RedeemRequest): Promise<Redemption> {
-    const { allow_late: allowLate, ...ref } = body;
-    return this.redemption.redeem(user, ref, allowLate ?? false);
+    // Fields are passed one by one, so a new body field never slips into the order reference.
+    const ref = { token: body.token, confirmation_code: body.confirmation_code };
+    return this.redemption.redeem(user, ref, { allowLate: body.allow_late ?? false, clientActionId: body.client_action_id ?? null });
   }
 
   @Post('lookup')

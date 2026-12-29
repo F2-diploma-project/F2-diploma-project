@@ -361,13 +361,18 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
   };
   const preview = ({ token: _token, ...rest }: OrderPreview & { token: string }): OrderPreview => ({ ...rest });
 
+  /** Відповіді на вже прийняті ключі дій (`client_action_id`). */
+  const actionResults = new Map<string, Redemption>();
   const pickupService: PickupService = {
     async lookup(ref) {
       await pickupWait();
       return preview(findOrder(ref));
     },
-    async redeem(ref, { allowLate = false } = {}) {
+    async redeem(ref, { allowLate = false, clientActionId } = {}) {
       await pickupWait();
+      // Той самий ключ дії — та сама відповідь, як на сервері (PRD 8, FR-8.17).
+      const repeated = clientActionId === undefined ? undefined : actionResults.get(clientActionId);
+      if (repeated) return repeated;
       const order = findOrder(ref);
       if (order.status === 'picked_up') throw new PickupError('TOKEN_ALREADY_USED', order.redeemed_at);
       const late = isLate(order);
@@ -375,6 +380,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       order.status = 'picked_up';
       order.redeemed_at = new Date().toISOString();
       const result: Redemption = { order_id: order.order_id, confirmation_code: order.confirmation_code, lot_name: order.lot_name, quantity: order.quantity, redeemed_at: order.redeemed_at, late };
+      if (clientActionId !== undefined) actionResults.set(clientActionId, result);
       return result;
     },
   };

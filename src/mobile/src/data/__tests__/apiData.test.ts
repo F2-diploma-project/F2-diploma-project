@@ -268,6 +268,13 @@ describe('видача через бекенд', () => {
     expect(t.requests()[1].body).toEqual({ confirmation_code: 'K7Q-4M2', allow_late: true });
   });
 
+  it('видача несе ключ дії client_action_id (PRD 8, TC-12.1)', async () => {
+    const done = { order_id: 'o1', confirmation_code: 'K7Q-4M2', lot_name: 'Сет', quantity: 2, redeemed_at: '2026-12-11T18:00:00.000Z', late: false };
+    const t = await setup({ 'POST /v1/venue/redemptions': [json(200, done)] });
+    await t.pickup.redeem({ confirmation_code: 'K7Q-4M2' }, { clientActionId: '6f1c2b1e-7a43-4f7e-9a51-2a8f0e6b9c10' });
+    expect(t.requests()[0].body).toEqual({ confirmation_code: 'K7Q-4M2', client_action_id: '6f1c2b1e-7a43-4f7e-9a51-2a8f0e6b9c10' });
+  });
+
   it.each([
     ['404', json(404, { code: 'TOKEN_NOT_FOUND', message: 'x' }), { code: 'TOKEN_NOT_FOUND', redeemedAt: null }],
     ['409', json(409, { code: 'TOKEN_ALREADY_USED', message: 'x', details: { redeemed_at: '2026-12-11T17:41:07.000Z' } }), { code: 'TOKEN_ALREADY_USED', redeemedAt: '2026-12-11T17:41:07.000Z' }],

@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 
 export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const CONFIRMATION_CODE_PATTERN = /^[A-Z0-9]{3}-[A-Z0-9]{3}$/;
@@ -24,6 +24,17 @@ export class RedeemRequest extends RedemptionLookupRequest {
   @IsOptional()
   @IsBoolean()
   allow_late?: boolean;
+
+  /** The staff app's key of this give-out (PRD 8, FR-8.17): a resent action is answered once, not twice. */
+  @IsOptional()
+  @IsUUID()
+  client_action_id?: string;
+}
+
+/** What a give-out carries besides the order reference. */
+export interface RedeemOptions {
+  allowLate: boolean;
+  clientActionId: string | null;
 }
 
 export interface OrderPreview {

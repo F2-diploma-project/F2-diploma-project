@@ -7,7 +7,7 @@ import { PG_POOL } from '../database/database.module';
 import { withTransaction } from '../database/transaction';
 import { hashQrToken } from '../orders/order-secrets';
 import { RedisThrottlerStorage } from '../throttling/redis-throttler.storage';
-import { LookupRef, OrderPreview, Redemption } from './redemption.dto';
+import { LookupRef, OrderPreview, RedeemOptions, Redemption } from './redemption.dto';
 import { PickupOrder, redemptionRepository } from './redemption.repository';
 
 /**
@@ -55,13 +55,21 @@ export class RedemptionService {
   }
 
   /** Checks in the contract's order: found in the venue (404), not used (409), not expired (410). */
-  async redeem(user: AuthenticatedUser, body: LookupRef, allowLate: boolean): Promise<Redemption> {
+  async redeem(user: AuthenticatedUser, body: LookupRef, { allowLate, clientActionId }: RedeemOptions): Promise<Redemption> {
     const order = await this.find(user, await this.ref(user, body));
     const used = await withTransaction(this.pool, async (client) => {
       const locked = await redemptionRepository.lockOrder(client, order.orderId);
+      // A resent action is answered as it was, before any check that could have changed since (refund, window).
+      if (clientActionId !== null) {
+        const earlier = await redemptionRepository.findByActionKey(client, clientActionId);
+        if (earlier) {
+          if (earlier.orderId !== order.orderId || earlier.cashierId !== user.userId) throw ApiError.idempotencyKeyReused();
+          return { usedAt: earlier.redeemedAt, late: earlier.late };
+        }
+      }
       if (locked?.refunded) throw ApiError.orderRefunded(order.orderId);
       const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate);
-      if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late);
+      if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late, clientActionId);
       return marked;
     });
     if (!used) throw await this.refusal(user, order.orderId);

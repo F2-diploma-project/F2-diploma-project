@@ -112,12 +112,23 @@ export const redemptionRepository = {
     return row ? { usedAt: row.used_at, late: row.late } : null;
   },
 
-  async logRedemption(client: PoolClient, orderId: string, cashierId: string, redeemedAt: Date, late: boolean): Promise<void> {
+  async logRedemption(client: PoolClient, orderId: string, cashierId: string, redeemedAt: Date, late: boolean, clientActionId: string | null): Promise<void> {
     await client.query(`UPDATE orders SET status = 'redeemed', updated_at = now() WHERE order_id = $1 AND status = 'confirmed'`, [orderId]);
+    // received_at is the server's arrival time; online it equals redeemed_at (both now() of this transaction).
     await client.query(
-      'INSERT INTO redemption_log (order_id, cashier_id, redeemed_at, late) VALUES ($1, $2, $3, $4)',
-      [orderId, cashierId, redeemedAt, late],
+      'INSERT INTO redemption_log (order_id, cashier_id, redeemed_at, late, client_action_id, received_at) VALUES ($1, $2, $3, $4, $5, $3)',
+      [orderId, cashierId, redeemedAt, late, clientActionId],
     );
+  },
+
+  /** The give-out recorded under the staff app's action key, if any (PRD 8, FR-8.17). */
+  async findByActionKey(db: Db, clientActionId: string): Promise<{ orderId: string; cashierId: string; redeemedAt: Date; late: boolean } | null> {
+    const result = await db.query<{ order_id: string; cashier_id: string; redeemed_at: Date; late: boolean }>(
+      'SELECT order_id, cashier_id, redeemed_at, late FROM redemption_log WHERE client_action_id = $1',
+      [clientActionId],
+    );
+    const row = result.rows[0];
+    return row ? { orderId: row.order_id, cashierId: row.cashier_id, redeemedAt: row.redeemed_at, late: row.late } : null;
   },
 
   /** Orders the employee gave out during the venue's current calendar day. */

@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'PICKUP_WINDOW_CLOSED'
   | 'TOKEN_NOT_FOUND'
   | 'TOKEN_ALREADY_USED'
+  | 'IDEMPOTENCY_KEY_REUSED'
   | 'TOKEN_EXPIRED'
   | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
@@ -292,7 +293,16 @@ export class ApiError extends HttpException {
     return new ApiError(HttpStatus.CONFLICT, {
       code: 'TOKEN_ALREADY_USED',
       message: 'Token has already been redeemed.',
-      details: { redeemed_at: redeemedAt.toISOString() },
+      // Another action gave the order out (PRD 8, FR-8.17): a resent action of the same key gets 200 instead.
+      details: { redeemed_at: redeemedAt.toISOString(), by_this_action: false },
+    });
+  }
+
+  /** The action key already belongs to a give-out of another employee or order; nothing about it is told. */
+  static idempotencyKeyReused(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'IDEMPOTENCY_KEY_REUSED',
+      message: 'This client_action_id was already used for another give-out.',
     });
   }
 

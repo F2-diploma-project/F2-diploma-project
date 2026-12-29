@@ -1346,7 +1346,10 @@ paths:
                 code: TOKEN_NOT_FOUND
                 message: Token not found.
         '409':
-          description: 'Токен уже використано (`TOKEN_ALREADY_USED`) або замовлення повернено (`ORDER_REFUNDED`): видавати його не потрібно.'
+          description: |
+            Токен уже використано іншою дією (`TOKEN_ALREADY_USED`, `details.by_this_action: false`), замовлення
+            повернено (`ORDER_REFUNDED`) — видавати його не потрібно; або ключ дії `client_action_id` уже належить
+            видачі іншого співробітника чи замовлення (`IDEMPOTENCY_KEY_REUSED`, без даних про ту видачу).
           content:
             application/json:
               schema:
@@ -1356,6 +1359,7 @@ paths:
                 message: Token has already been redeemed.
                 details:
                   redeemed_at: '2026-11-10T19:41:07+02:00'
+                  by_this_action: false
         '410':
           description: Строк дії токена минув.
           content:
@@ -4114,6 +4118,7 @@ components:
             - PICKUP_WINDOW_CLOSED
             - TOKEN_NOT_FOUND
             - TOKEN_ALREADY_USED
+            - IDEMPOTENCY_KEY_REUSED
             - TOKEN_EXPIRED
             - RATE_LIMITED
             - SERVICE_UNAVAILABLE
@@ -5584,6 +5589,14 @@ components:
           type: boolean
           default: false
           description: Касир свідомо видає замовлення після завершення вікна видачі.
+        client_action_id:
+          type: string
+          format: uuid
+          description: |
+            Ключ дії застосунку персоналу (робота без інтернету, PRD 8). Повтор із тим самим ключем від того самого
+            співробітника для того самого замовлення повертає ту саму відповідь `200` без нового запису — навіть
+            якщо замовлення потім повернули чи вікно видачі минуло. Той самий ключ від іншого співробітника чи для
+            іншого замовлення — `409 IDEMPOTENCY_KEY_REUSED`.
 
     RedemptionLookupRequest:
       type: object

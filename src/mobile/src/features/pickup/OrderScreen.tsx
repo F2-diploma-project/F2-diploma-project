@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,6 +39,9 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
   const [busy, setBusy] = useState(false);
   // Захист від подвійної видачі: другий натиск під час запиту ігнорується ще до оновлення стану.
   const inFlight = useRef(false);
+  // Один ключ дії на екран (PRD 8): повтор після обриву звʼязку сервер упізнає й не зарахує вдруге.
+  const actionKey = useRef<string | null>(null);
+  actionKey.current ??= randomUUID();
 
   useEffect(() => {
     let alive = true;
@@ -64,7 +68,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     inFlight.current = true;
     setBusy(true);
     try {
-      onIssued(await service.redeem(pickupRef, { allowLate }));
+      onIssued(await service.redeem(pickupRef, { allowLate, clientActionId: actionKey.current ?? undefined }));
     } catch (e: unknown) {
       // Стан змінився між переглядом і видачею (видали з іншої каси, минув термін) — показуємо актуальний.
       if (e instanceof PickupError && (e.code === 'TOKEN_ALREADY_USED' || e.code === 'TOKEN_EXPIRED' || e.code === 'ORDER_REFUNDED')) reload();
