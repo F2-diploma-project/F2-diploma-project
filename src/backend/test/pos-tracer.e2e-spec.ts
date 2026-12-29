@@ -214,6 +214,10 @@ describe('POS tracer: connect with a key -> queue -> menu import -> menu', () =>
     let worker: TestWorker;
 
     beforeAll(async () => {
+      // The tests above leave their connect job waiting in the pos-import queue. A worker started on top of it
+      // imports that menu while the next beforeEach truncates the tables: a Postgres deadlock.
+      // Start the worker on an empty queue and database instead.
+      await t.reset();
       worker = await createTestWorker({ recognize: () => Promise.reject(new Error('Vision is not used by POS tests')) });
     });
 
