@@ -26,10 +26,8 @@ function PhotoCrop({ photo, box, size }: { photo: string | number; box: PhotoBox
   useEffect(() => {
     if (typeof photo !== 'string') return;
     let alive = true;
-    Image.getSize(photo).then(
-      ({ width, height }) => alive && setDims({ w: width, h: height }),
-      () => undefined,
-    );
+    // Колбеки, а не обіцянка: у вебі `getSize` обіцянки не повертає.
+    Image.getSize(photo, (width, height) => alive && setDims({ w: width, h: height }), () => undefined);
     return () => {
       alive = false;
     };
@@ -55,6 +53,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   const [qty, setQty] = useState(String(item.quantity));
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   const quantity = Number.parseInt(qty, 10);
   // Ціну питаємо лише для позиції поза меню (menu_item_id === null): у позиції з меню вона вже відома.
   const needsPrice = item.menu_item_id === null;
@@ -62,9 +61,14 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
   const priceMinor = toMinor(price);
   const priceValid = !needsPrice || (priceMinor !== null && priceMinor >= 1);
   // Підказку показуємо лише після введення: на порожньому полі на старті її немає (рішення Марії, 2026-12-11).
-  const priceError = needsPrice && price.trim() !== '' && !priceValid ? 'Вкажіть ціну, наприклад 45 або 47,50' : undefined;
+  // Кнопка не сіра: натиснули без ціни — пояснюємо під полем, як у «Новий касир» (П2, П10 експертної оцінки).
+  const priceError = !needsPrice || priceValid ? undefined : price.trim() !== '' ? 'Вкажіть ціну, наприклад 45 або 47,50' : tried ? 'Вкажіть ціну' : undefined;
   const valid = name.trim().length > 0 && Number.isInteger(quantity) && quantity >= 1 && priceValid;
   const decide = async (d: 'accept' | 'reject') => {
+    if (d === 'accept' && !valid) {
+      setTried(true);
+      return;
+    }
     setBusy(true);
     try {
       await onDecide(d, needsPrice ? { name: name.trim(), quantity, base_price_minor: priceMinor as number } : { name: name.trim(), quantity });
@@ -90,7 +94,7 @@ function ReviewCard({ item, photo, onDecide }: { item: RecognitionItem; photo: s
         {needsPrice ? <TextField testID="review-price" label="Ціна, ₴" value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={priceError} /> : null}
       </View>
       <View style={{ gap: t.space.xs }}>
-        <AppButton size="medium" icon="add" label="Додати до чернеток" loading={busy} disabled={!valid || busy} onPress={() => decide('accept')} />
+        <AppButton size="medium" icon="add" label="Додати до чернеток" loading={busy} disabled={busy} onPress={() => decide('accept')} />
         <AppButton variant="text" size="medium" label="Це не те" disabled={busy} onPress={() => decide('reject')} />
       </View>
     </View>
@@ -286,8 +290,9 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
   const found = pending.length + n;
   const tabs: SegmentItem<ResultsTab>[] = [
     { value: 'dishes', label: found > 0 ? `Страви ${found}` : 'Страви' },
-    ...(bundle ? [{ value: 'bundle' as const, label: 'Набір' }] : []),
-    ...(showSurprise ? [{ value: 'surprise' as const, label: 'Сюрприз' }] : []),
+    // Лічильник на вкладках пропозицій — щоб касир на «Стравах» бачив, що там щось є (П4, рішення Марії 2026-12-29).
+    ...(bundle ? [{ value: 'bundle' as const, label: 'Набір 1' }] : []),
+    ...(showSurprise ? [{ value: 'surprise' as const, label: 'Сюрприз 1' }] : []),
   ];
   const tab = tabs.some((x) => x.value === chosenTab) ? chosenTab : 'dishes';
   const close = () => (pending.length > 0 ? setConfirmExit(true) : onClose());
@@ -369,7 +374,7 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
         </>
       )}
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <AppButton variant="outlined" label="Зберегти" onPress={onSaved} style={styles.flex} />
+        <AppButton variant="outlined" label="Готово" onPress={onSaved} style={styles.flex} />
         <AppButton label="Опублікувати всі" onPress={publishAll} loading={busy} disabled={busy || n === 0} style={styles.flex} />
       </View>
     </SafeAreaView>
