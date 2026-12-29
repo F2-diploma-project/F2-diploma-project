@@ -27,7 +27,7 @@ describe('Чернетка лота', () => {
     expect(screen.getByDisplayValue('2')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('21:00')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('40')).toBeOnTheScreen();
-    expect(screen.getByText('Звичайна ціна 80 ₴ · знижка 50 %')).toBeOnTheScreen();
+    expect(screen.getByText('Звичайна ціна 80,00 ₴ · знижка 50 %')).toBeOnTheScreen();
     expect(screen.getByRole('checkbox', { name: 'Молоко' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Горіхи' })).not.toBeChecked();
   });
@@ -36,7 +36,7 @@ describe('Чернетка лота', () => {
     const { user } = await setup();
     await user.clear(screen.getByLabelText('Нова ціна, ₴'));
     await user.type(screen.getByLabelText('Нова ціна, ₴'), '60');
-    expect(screen.getByText('Звичайна ціна 80 ₴ · знижка 25 %')).toBeOnTheScreen();
+    expect(screen.getByText('Звичайна ціна 80,00 ₴ · знижка 25 %')).toBeOnTheScreen();
   });
 
   it('не зберігає з помилками й підказує, що виправити', async () => {
@@ -61,6 +61,17 @@ describe('Чернетка лота', () => {
     await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith('lot-syrnyk', expect.objectContaining({ version: 1, allergens: expect.arrayContaining(['nuts', 'milk', 'eggs']) }));
+  });
+
+  it('чернетка з фото: нова ціна не вища за звичайну — помилка під полем, не публікується (П1)', async () => {
+    const { user, backend, onPublished } = await setup();
+    const spy = jest.spyOn(backend.lots, 'publish');
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '90');
+    await user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    expect(screen.getByText('Нова ціна має бути нижчою за звичайну')).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
+    expect(onPublished).not.toHaveBeenCalled();
   });
 
   it('публікує лот', async () => {
@@ -330,7 +341,7 @@ describe('Знижка до закриття на екрані лота (TC-3.3)
     }));
     const toggle = screen.getByRole('switch', { name: 'Знижувати до закриття' });
     expect(toggle).toBeChecked();
-    expect(screen.getByText(/^О 21:00 ціна стане 50\s₴$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^О 21:00 ціна стане 50,00\s₴$/)).toBeOnTheScreen();
 
     await user.press(toggle);
 

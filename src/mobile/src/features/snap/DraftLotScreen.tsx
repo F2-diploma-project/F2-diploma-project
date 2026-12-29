@@ -50,10 +50,11 @@ export const parseRange = (v: string): [string, string] | null => {
   return TIME.test(from) && TIME.test(to) ? [from, to] : null;
 };
 
-const validate = (f: Form, isNew: boolean) => {
+/** `regularMinor` — звичайна ціна: введена (новий лот) чи з лота (чернетка з фото) — перевірка однакова для всіх (П1). */
+const validate = (f: Form, isNew: boolean, regularMinor: number | null) => {
   const qty = Number(f.quantity);
   const price = toMinor(f.price);
-  const regular = toMinor(f.regular);
+  const regular = isNew ? toMinor(f.regular) : regularMinor;
   const range = parseRange(f.pickup);
   let pickup: string | null;
   if (isNew) pickup = !range ? 'Час у форматі 19:00 – 21:00' : minutes(range[1]) <= minutes(range[0]) ? 'Кінець раніше за початок' : null;
@@ -63,7 +64,7 @@ const validate = (f: Form, isNew: boolean) => {
     quantity: Number.isInteger(qty) && qty >= 1 ? null : 'Щонайменше 1',
     pickup,
     regular: !isNew || !f.regular.trim() ? null : regular === null || regular < 1 ? 'Вкажіть ціну, наприклад 95' : null,
-    price: price === null || price < 1 ? 'Вкажіть ціну' : isNew && regular !== null && regular > 0 && price >= regular ? 'Нова ціна має бути нижчою за звичайну' : null,
+    price: price === null || price < 1 ? 'Вкажіть ціну' : regular !== null && regular > 0 && price >= regular ? 'Нова ціна має бути нижчою за звичайну' : null,
   };
 };
 
@@ -198,7 +199,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
 
   const dirty = photo !== null || (initial !== null && fingerprint(form) !== initial);
   const leave = () => (dirty ? setConfirmExit(true) : onBack());
-  const errors = validate(form, isNew);
+  const errors = validate(form, isNew, lot.regular_price_minor);
   const show = (k: keyof typeof errors) => (touched ? errors[k] : null);
   const priceMinor = toMinor(form.price) ?? 0;
   const regularMinor = isNew ? toMinor(form.regular) : lot.regular_price_minor;
