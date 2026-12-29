@@ -6,7 +6,10 @@ import { ResultsScreen } from '../ResultsScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 // Імітація ImageLoader у jest-expo застаріла для RN 0.88 — розмір фото підставляємо самі.
-jest.spyOn(Image, 'getSize').mockImplementation((() => Promise.resolve({ width: 1000, height: 800 })) as unknown as typeof Image.getSize);
+jest.spyOn(Image, 'getSize').mockImplementation(((_uri: string, ok?: (w: number, h: number) => void) => {
+  ok?.(1000, 800);
+  return Promise.resolve({ width: 1000, height: 800 });
+}) as unknown as typeof Image.getSize);
 
 const REVIEW_ERROR = 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.';
 
@@ -54,7 +57,7 @@ describe('«Знайдено на фото»', () => {
   it('пропозиція набору: додати створює набір-чернетку', async () => {
     const { user, backend } = await setup();
     const spy = jest.spyOn(backend.lots, 'create');
-    await user.press(screen.getByRole('tab', { name: 'Набір' }));
+    await user.press(screen.getByRole('tab', { name: 'Набір 1' }));
     expect(screen.getByText('Сет «Круасан + кава»')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Додати набір до чернеток' }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ bundle_items: expect.any(Array), base_price_minor: 6900, quantity: expect.any(Number) })));
@@ -63,10 +66,10 @@ describe('«Знайдено на фото»', () => {
 
   it('пропозицію набору можна закрити', async () => {
     const { user } = await setup();
-    await user.press(screen.getByRole('tab', { name: 'Набір' }));
+    await user.press(screen.getByRole('tab', { name: 'Набір 1' }));
     await user.press(screen.getByRole('button', { name: 'Не треба' }));
     expect(screen.queryByText('Пропонуємо набір')).toBeNull();
-    expect(screen.queryByRole('tab', { name: 'Набір' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Набір 1' })).toBeNull();
   });
 
   it('«Опублікувати всі» публікує чернетки цього фото', async () => {
@@ -108,31 +111,39 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
     expect(screen.queryByTestId('review-price')).toBeNull();
   });
 
-  it('порожнє поле чи «0» — кнопка вимкнена і review не викликається', async () => {
+  it('порожнє поле — кнопка активна, по натисканню «Вкажіть ціну» під полем, review не викликається (П2, П10)', async () => {
     const { user, backend } = await setup();
     const review = jest.spyOn(backend.recognition, 'review');
     const card = screen.getByTestId('review-card');
     const add = within(card).getByRole('button', { name: 'Додати до чернеток' });
-    expect(add).toBeDisabled();
-    expect(within(card).queryByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeNull();
-    await user.type(within(card).getByLabelText('Ціна, ₴'), '0');
-    expect(add).toBeDisabled();
-    expect(within(card).getByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeOnTheScreen();
+    expect(add).toBeEnabled();
+    expect(within(card).queryByText('Вкажіть ціну')).toBeNull();
     await user.press(add);
+    expect(within(card).getByText('Вкажіть ціну')).toBeOnTheScreen();
     expect(review).not.toHaveBeenCalled();
   });
 
-  it('«0,004» чи «1e3» — копійок менше 1 або не число: кнопка вимкнена, є підказка', async () => {
-    const { user } = await setup();
+  it('«0», «0,004» чи «1e3» — підказка формату, review не викликається', async () => {
+    const { user, backend } = await setup();
+    const review = jest.spyOn(backend.recognition, 'review');
     const card = screen.getByTestId('review-card');
     const field = within(card).getByLabelText('Ціна, ₴');
     const add = within(card).getByRole('button', { name: 'Додати до чернеток' });
-    await user.type(field, '0,004');
-    expect(add).toBeDisabled();
-    expect(within(card).getByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeOnTheScreen();
-    await user.clear(field);
-    await user.type(field, '1e3');
-    expect(add).toBeDisabled();
+    for (const value of ['0', '0,004', '1e3']) {
+      await user.clear(field);
+      await user.type(field, value);
+      expect(within(card).getByText('Вкажіть ціну, наприклад 45 або 47,50')).toBeOnTheScreen();
+      await user.press(add);
+    }
+    expect(review).not.toHaveBeenCalled();
+  });
+
+  it('кнопка внизу — «Готово», вкладки пропозицій з лічильником (П4, П8)', async () => {
+    const { user, onSaved } = await setup();
+    expect(screen.getByRole('tab', { name: 'Набір 1' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Зберегти' })).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Готово' }));
+    expect(onSaved).toHaveBeenCalled();
   });
 
   it('збій review — банер помилки, кнопка знову активна, позиція лишається', async () => {
@@ -148,7 +159,7 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
   it('збій додавання набору — банер помилки, пропозиція лишається', async () => {
     const { user, backend } = await setup();
     jest.spyOn(backend.lots, 'create').mockRejectedValueOnce(new Error('offline'));
-    await user.press(screen.getByRole('tab', { name: 'Набір' }));
+    await user.press(screen.getByRole('tab', { name: 'Набір 1' }));
     await user.press(screen.getByRole('button', { name: 'Додати набір до чернеток' }));
     expect(await screen.findByText(REVIEW_ERROR)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Додати набір до чернеток' })).toBeOnTheScreen();
@@ -173,7 +184,7 @@ describe('«Перевірте»: поле «Ціна, ₴»', () => {
   it('закриття пропозиції набору не створює лот; набір береться з кількістю набору', async () => {
     const { user, backend } = await setup();
     const spy = jest.spyOn(backend.lots, 'create');
-    await user.press(screen.getByRole('tab', { name: 'Набір' }));
+    await user.press(screen.getByRole('tab', { name: 'Набір 1' }));
     await user.press(screen.getByRole('button', { name: 'Не треба' }));
     expect(spy).not.toHaveBeenCalled();
   });
@@ -239,11 +250,11 @@ describe('Зауваження Марії (2026-12-10)', () => {
     const order = screen.getAllByText(/Пропонуємо набір|Не впевнені|Круасан з мигдалем/).map((n) => String(n.props.children));
     expect(order.findIndex((x) => x.startsWith('Не впевнені'))).toBe(0);
     expect(order).not.toContain('Пропонуємо набір');
-    await user.press(screen.getByRole('tab', { name: 'Набір' }));
+    await user.press(screen.getByRole('tab', { name: 'Набір 1' }));
     expect(screen.getByText('Пропонуємо набір')).toBeOnTheScreen();
     expect(screen.queryByTestId('review-card')).toBeNull();
     // Без обробника «Зробити сюрпризом» вкладки «Сюрприз» немає.
-    expect(screen.queryByRole('tab', { name: 'Сюрприз' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Сюрприз 1' })).toBeNull();
   });
 });
 
@@ -262,7 +273,7 @@ describe('«Знайдено на фото» — «Зробити сюрприз
   it('вкладка «Сюрприз»: картка з назвою й ціною; дія передає позначені й запропоновані позиції меню, чернетки лишаються', async () => {
     const { backend, job, user, onMakeSurprise } = await setupSurprise();
     const draftsBefore = (await backend.lots.list('draft')).length;
-    await user.press(screen.getByRole('tab', { name: 'Сюрприз' }));
+    await user.press(screen.getByRole('tab', { name: 'Сюрприз 1' }));
     expect(await screen.findByText('Можна зробити сюрпризом')).toBeOnTheScreen();
     expect(await screen.findByText(/^Сюрприз · /)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Зробити сюрпризом' }));
@@ -276,9 +287,9 @@ describe('«Знайдено на фото» — «Зробити сюрприз
 
   it('«Не треба» прибирає пропозицію сюрпризу й вкладку', async () => {
     const { user } = await setupSurprise();
-    await user.press(screen.getByRole('tab', { name: 'Сюрприз' }));
+    await user.press(screen.getByRole('tab', { name: 'Сюрприз 1' }));
     await user.press(await screen.findByRole('button', { name: 'Не треба' }));
-    expect(screen.queryByRole('tab', { name: 'Сюрприз' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Сюрприз 1' })).toBeNull();
     expect(screen.getByRole('tab', { name: /^Страви/ })).toBeSelected();
   });
 });

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FiscalError } from '../../../data/fiscal';
 import { createMockFiscalService } from '../../../data/mockFiscal';
-import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockBackend } from '../../../data/mockStore';
 import { PricingError } from '../../../data/pricing';
@@ -52,6 +52,13 @@ describe('Профіль касира', () => {
     await user.press(screen.getByRole('button', { name: 'Вийти' }));
     expect(h.onNotifications).toHaveBeenCalled();
     expect(h.onHelp).toHaveBeenCalled();
+    // П21: вихід — лише після підтвердження
+    expect(h.onSignOut).not.toHaveBeenCalled();
+    expect(screen.getByText('Вийти з облікового запису?')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Скасувати' }));
+    expect(h.onSignOut).not.toHaveBeenCalled();
+    await user.press(screen.getAllByRole('button', { name: 'Вийти' })[0]);
+    await user.press(within(screen.getByTestId('sign-out-dialog')).getByRole('button', { name: 'Вийти' }));
     expect(h.onSignOut).toHaveBeenCalled();
   });
 
