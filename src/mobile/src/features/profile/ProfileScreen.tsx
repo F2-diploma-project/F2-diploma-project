@@ -132,7 +132,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
                 <Text style={[t.type.labelMedium, { color: c.onPrimaryContainer }]}>{ROLE_LABEL[me.staff.role]}</Text>
               </View>
               {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
-              <Text style={[t.type.bodySmall, styles.flex, { color: c.onSurfaceVariant }]} numberOfLines={1}>{me.venue.name}</Text>
+              <Text style={[t.type.bodySmall, styles.flex, { color: c.onSurfaceVariant }]} numberOfLines={1}>{networkPoint?.name ?? me.venue.name}</Text>
             </View>
           </View>
         </View>

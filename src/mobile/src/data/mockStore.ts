@@ -432,6 +432,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
   const people: Record<string, { name: string; role: Me['staff']['role'] }> = {
     'cashier.olena': { name: 'Олена Коваль', role: 'cashier' },
     'admin.maria': { name: 'Марія Гнатюк', role: 'admin' },
+    'owner.khlib': { name: 'Оксана Мельник', role: 'owner' },
   };
   const profileService: ProfileService = {
     async me(login) {
