@@ -49,7 +49,7 @@ export class RedemptionService {
       currency: order.currency,
       pickup_from: order.pickupFrom.toISOString(),
       pickup_to: order.pickupTo.toISOString(),
-      status: order.usedAt === null ? 'awaiting_pickup' : 'picked_up',
+      status: order.refunded ? 'refunded' : order.usedAt === null ? 'awaiting_pickup' : 'picked_up',
       redeemed_at: order.usedAt?.toISOString() ?? null,
     };
   }
@@ -58,6 +58,8 @@ export class RedemptionService {
   async redeem(user: AuthenticatedUser, body: LookupRef, allowLate: boolean): Promise<Redemption> {
     const order = await this.find(user, await this.ref(user, body));
     const used = await withTransaction(this.pool, async (client) => {
+      const locked = await redemptionRepository.lockOrder(client, order.orderId);
+      if (locked?.refunded) throw ApiError.orderRefunded(order.orderId);
       const marked = await redemptionRepository.markUsed(client, order.orderId, allowLate);
       if (marked) await redemptionRepository.logRedemption(client, order.orderId, user.userId, marked.usedAt, marked.late);
       return marked;

@@ -20,6 +20,7 @@ const order = (id: string, lot_name: string, quantity = 1): VenueOrder => ({
   purchased_at: '2026-12-15T15:00:00.000Z',
   status: 'awaiting_pickup',
   redeemed_at: null,
+  refunded_at: null,
   today: true,
   expired: false,
 });
