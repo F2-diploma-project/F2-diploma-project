@@ -9,12 +9,9 @@ export function toMinor(price: string): number | null {
   return Math.round(Number(normalized) * 100);
 }
 
-/** 4500 → «45 ₴»; копійки показуються лише якщо вони є. */
+/** Ціна — один формат у всьому застосунку, завжди з копійками: 4500 → «45,00 ₴» (П23 експертної оцінки, правило «47,50 ₴»). */
 export function formatPrice(minor: number): string {
-  const whole = Math.floor(minor / 100);
-  const cents = minor % 100;
-  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return cents ? `${grouped},${cents.toString().padStart(2, '0')}${UAH}` : `${grouped}${UAH}`;
+  return formatMoney(minor);
 }
 
 /** Гроші в обліку (журнал, звіт): завжди з копійками — 33300 → «333,00 ₴». */
@@ -55,10 +52,14 @@ export function isLowStock(lot: StaffLot): boolean {
   return lot.status === 'active' && lot.quantity === 1;
 }
 
-/** Підпис під назвою: «3 шт · до 21:00», «Лишився останній» або примітка чернетки. */
+/** Чернетка з ціною, не нижчою за звичайну: покупець побачить «знижку», якої немає (П1, П20). */
+export function needsPriceCheck(lot: StaffLot): boolean {
+  return lot.status === 'draft' && lot.regular_price_minor !== null && lot.regular_price_minor > 0 && lot.base_price_minor >= lot.regular_price_minor;
+}
+
+/** Підпис під назвою: «3 шт · до 21:00» або примітка чернетки; «Лишився останній» — окрема мітка поруч (П15). */
 export function lotSubtitle(lot: StaffLot): string {
   if (lot.note) return lot.note;
-  if (isLowStock(lot)) return 'Лишився останній';
   if (lot.status === 'sold_out') return `Розпродано · до ${formatTime(lot.pickup_to)}`;
   return `${lot.quantity} ${plural(lot.quantity, UNIT[lot.unit])} · до ${formatTime(lot.pickup_to)}`;
 }

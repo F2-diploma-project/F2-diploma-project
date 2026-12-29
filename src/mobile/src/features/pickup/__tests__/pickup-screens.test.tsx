@@ -133,7 +133,7 @@ describe('Замовлення', () => {
     expect(screen.getByText('Код K7Q-4M2')).toBeOnTheScreen();
     expect(screen.getByText('Сет «Круасан + кава»')).toBeOnTheScreen();
     expect(screen.getByText('× 2')).toBeOnTheScreen();
-    expect(screen.getAllByText('138 ₴').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('138,00 ₴').length).toBeGreaterThan(0);
     expect(screen.getByText(/^Забрати (сьогодні )?до \d\d:\d\d$/)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Видати замовлення' }));
     await waitFor(() => expect(h.onIssued).toHaveBeenCalledWith(expect.objectContaining({ confirmation_code: 'K7Q-4M2', late: false })));
