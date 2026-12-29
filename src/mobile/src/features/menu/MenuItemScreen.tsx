@@ -168,7 +168,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
         <Menu.Item
           key={cat.id}
           title={cat.name}
-          titleStyle={[t.type.bodyLarge, { color: c.onSurface }]}
+          titleStyle={[t.type.titleMedium, { color: c.onSurface }]}
           onPress={() => {
             set({ categoryId: cat.id });
             setMenuOpen(false);

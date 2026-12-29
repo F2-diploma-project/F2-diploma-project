@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EmptyState, FilterChip, SegmentTabs, Tag, TopBar } from '../../components/ui';
+import { EmptyRow, EmptyState, FilterChip, SegmentTabs, Tag, TopBar } from '../../components/ui';
 import type { AnalyticsService, SaleRecord, SaleState, SalesJournal } from '../../data/analytics';
 import { formatMoney, formatTime, plural } from '../../data/format';
 import { receiptTag } from '../../data/orders';
@@ -178,7 +178,7 @@ export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now 
           <FilterChip key={s.value} role="radio" label={s.label} selected={filter === s.value} onPress={() => change(() => setFilter(s.value))} />
         ))}
       </ScrollView>
-      {period === 'today' ? <Text style={[t.type.labelLarge, { color: c.onSurfaceVariant }]}>Продажі</Text> : null}
+      {period === 'today' ? <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Продажі</Text> : null}
     </View>
   );
 
@@ -192,14 +192,14 @@ export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now 
         contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl, gap: t.space.sm }}
         renderItem={({ item }) =>
           item.kind === 'day' ? (
-            <Text accessibilityRole="header" style={[t.type.labelLarge, { color: c.onSurfaceVariant, paddingTop: t.space.sm }]}>
+            <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface, paddingTop: t.space.sm }]}>
               {item.title}
             </Text>
           ) : (
             <SaleCard sale={item.sale} onOpen={onOpenOrder} />
           )
         }
-        ListEmptyComponent={<Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, paddingTop: t.space.sm }]}>Немає продажів у цьому стані.</Text>}
+        ListEmptyComponent={<EmptyRow text="Немає продажів у цьому стані." />}
         onEndReached={() => loadMore()}
         onEndReachedThreshold={0.5}
         ListFooterComponent={

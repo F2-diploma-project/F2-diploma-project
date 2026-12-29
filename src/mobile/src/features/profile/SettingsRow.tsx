@@ -15,7 +15,7 @@ export function SettingsRow({ icon, title, subtitle, onPress, trailing, tone = '
         <Icon name={icon} color={tone === 'error' ? c.error : c.primary} size={t.size.iconSm} />
       </View>
       <View style={styles.text}>
-        <Text style={[t.type.bodyLarge, { color: fg }]}>{title}</Text>
+        <Text style={[t.type.titleMedium, { color: fg }]}>{title}</Text>
         {subtitle ? <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{subtitle}</Text> : null}
       </View>
       {trailing ?? (onPress && tone !== 'error' ? <Icon name="chevron_right" color={c.onSurfaceVariant} /> : null)}

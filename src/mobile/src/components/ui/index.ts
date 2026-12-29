@@ -3,6 +3,7 @@ export { BottomNav, type NavItem } from './BottomNav';
 export { CameraFab } from './CameraFab';
 export { ConfirmDialog } from './ConfirmDialog';
 export { AppButton, type AppButtonVariant } from './AppButton';
+export { EmptyRow } from './EmptyRow';
 export { EmptyState } from './EmptyState';
 export { FieldHint } from './FieldHint';
 export { FilterChip } from './FilterChip';

@@ -117,7 +117,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
             <View style={[styles.thumb, { borderRadius: t.radius.sm, backgroundColor: c.surfaceVariant }]}>
               {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={t.size.iconSm} />}
             </View>
-            <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
+            <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
             <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
           </View>
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />

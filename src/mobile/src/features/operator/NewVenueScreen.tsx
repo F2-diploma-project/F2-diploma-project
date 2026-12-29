@@ -63,7 +63,7 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
     }
   };
 
-  const stepLine = (text: string) => <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{text}</Text>;
+  const stepLine = (text: string) => <Text style={[t.type.titleSmall, { color: c.onSurface }]}>{text}</Text>;
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>

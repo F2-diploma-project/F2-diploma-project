@@ -126,7 +126,7 @@ export function ShiftReportScreen({ service, onBack, onClose, now = systemNow }:
           <MetricCard icon="paid" label="Продано" value={formatMoney(s.sold_minor)} delta={`${s.sold} шт · видано ${s.redeemed} · не забрали ${s.not_picked_up}`} tone="muted" />
           <MetricCard icon="inventory_2" label="Списано" value={formatMoney(s.unsold_minor)} delta={`${s.unsold} шт · ще в продажу ${s.on_sale}`} tone="muted" />
         </View>
-        <Text style={[t.type.labelLarge, { color: c.onSurfaceVariant }]}>{`Позиції · ${weekdayName(report.date)}, ${dayMonth(report.date)} · виставлено ${s.offered} шт`}</Text>
+        <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>{`Позиції · ${weekdayName(report.date)}, ${dayMonth(report.date)} · виставлено ${s.offered} шт`}</Text>
         {report.items.map((item) => (
           <ItemCard key={item.lot_id} item={item} />
         ))}
