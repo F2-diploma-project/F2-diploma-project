@@ -20,7 +20,7 @@ const order = (id: string, extra: Partial<VenueOrder> = {}): VenueOrder => ({
   ...extra,
 });
 
-describe('замовлення, що чекають видачі', () => {
+describe('замовлення, що очікують видачі', () => {
   it('у списку й на вкладці — лише сьогоднішні замовлення', () => {
     const list = [order('a'), order('b', { today: false }), order('c', { expired: true })];
     expect(pendingToday(list).map((o) => o.order_id)).toEqual(['a', 'c']);

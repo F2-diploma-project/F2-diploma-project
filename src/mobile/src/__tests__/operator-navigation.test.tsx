@@ -142,7 +142,7 @@ describe('Навігація оператора платформи', () => {
     await user.type(screen.getByLabelText('Логін'), 'admin.maria');
     await user.type(screen.getByLabelText('Тимчасовий пароль'), 'hanna-secret-pass');
     await user.press(screen.getByRole('button', { name: 'Додати адміністратора' }));
-    expect(await screen.findByText('Цей логін уже зайнятий', {}, { timeout: 3000 })).toBeOnTheScreen();
+    expect(await screen.findByText('Цей логін уже зайнятий. Вигадайте інший.', {}, { timeout: 3000 })).toBeOnTheScreen();
     await user.clear(screen.getByLabelText('Логін'));
     await user.type(screen.getByLabelText('Логін'), 'admin.hanna');
     await user.press(screen.getByRole('button', { name: 'Додати адміністратора' }));

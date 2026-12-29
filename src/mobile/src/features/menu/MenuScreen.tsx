@@ -59,7 +59,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
       </View>
     );
   } else if (load.state === 'error') {
-    const problem = menuLoadError(load.code, 'Не вдалося завантажити меню. Перевірте інтернет і спробуйте ще раз.');
+    const problem = menuLoadError(load.code, 'Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз.');
     body = (
       <View style={styles.center}>
         <EmptyState icon={problem.icon} title={problem.title} text={problem.text} actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
@@ -71,7 +71,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
         <EmptyState
           icon="calculate"
           title="Меню ще порожнє"
-          text={load.pos.connected ? `Позиції з каси ${load.pos.provider ?? ''} зʼявляться після найближчого імпорту. Або додайте їх вручну.` : 'Підключіть касу Poster або Syrve — меню й залишки підтягнуться самі. Або додайте позиції вручну.'}
+          text={load.pos.connected ? `Позиції з каси ${load.pos.provider ?? ''} зʼявляться після найближчого імпорту. Або додайте їх вручну.` : 'Підключіть касу Poster або Syrve — меню й залишки імпортуються самі. Або додайте позиції вручну.'}
           actions={
             <>
               {!load.pos.connected ? (
@@ -103,7 +103,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
           ListHeaderComponent={
             pos.connected && query === null ? (
               <View style={{ marginBottom: t.space.sm }}>
-                <Banner kind="info" icon="calculate" text={`Меню й залишки підтягуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
+                <Banner kind="info" icon="calculate" text={`Меню й залишки імпортуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
               </View>
             ) : undefined
           }

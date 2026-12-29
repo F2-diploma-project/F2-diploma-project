@@ -31,7 +31,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
         if (found) setStaff(found);
         else setProblem('Касира не знайдено. Поверніться до списку.');
       },
-      () => alive && setProblem('Не вдалося завантажити дані касира. Перевірте звʼязок.'),
+      () => alive && setProblem('Не вдалося завантажити дані касира. Перевірте звʼязок і спробуйте ще раз.'),
     );
     return () => {
       alive = false;

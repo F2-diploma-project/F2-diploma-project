@@ -14,7 +14,7 @@ import { size, space, useTheme } from '../../theme';
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RANGE = /^\s*(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})\s*$/;
-export const DASH = ' – ';
+export const DASH = '–';
 
 /** Пояснення для фото з галереї (Snap & Sell радить камеру застосунку — тут камери немає). */
 const PHOTO_PROBLEM_TEXT: Record<Exclude<ImageProblem, null>, string> = {
@@ -25,7 +25,7 @@ const PHOTO_PROBLEM_TEXT: Record<Exclude<ImageProblem, null>, string> = {
 interface Form {
   name: string;
   quantity: string;
-  /** Новий лот — проміжок «19:00 – 21:00»; наявний — лише «Забрати до». */
+  /** Новий лот — проміжок «19:00–21:00»; наявний — лише «Забрати до». */
   pickup: string;
   regular: string;
   price: string;
@@ -42,7 +42,7 @@ const minutes = (hhmm: string) => {
 };
 const pad = (hhmm: string) => (hhmm.length === 4 ? `0${hhmm}` : hhmm);
 
-/** Розбір «19:00 – 21:00» → [від, до] або null. */
+/** Розбір «19:00–21:00» → [від, до] або null. */
 export const parseRange = (v: string): [string, string] | null => {
   const m = RANGE.exec(v);
   if (!m) return null;
@@ -57,7 +57,7 @@ const validate = (f: Form, isNew: boolean, regularMinor: number | null) => {
   const regular = isNew ? toMinor(f.regular) : regularMinor;
   const range = parseRange(f.pickup);
   let pickup: string | null;
-  if (isNew) pickup = !range ? 'Час у форматі 19:00 – 21:00' : minutes(range[1]) <= minutes(range[0]) ? 'Кінець раніше за початок' : null;
+  if (isNew) pickup = !range ? 'Час у форматі 19:00–21:00' : minutes(range[1]) <= minutes(range[0]) ? 'Кінець видачі має бути пізніше за початок.' : null;
   else pickup = TIME.test(f.pickup) ? null : 'Час у форматі 21:00';
   return {
     name: f.name.trim() ? (f.name.trim().length > 200 ? 'Не довше 200 символів' : null) : 'Вкажіть назву лота',
@@ -261,7 +261,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
       setError(code === 'VERSION_CONFLICT'
         ? 'Лот щойно змінив інший працівник. Поверніться до списку й відкрийте його знову.'
         : code === 'VALIDATION'
-          ? 'Сервер не прийняв дані лота. Перевірте ціну, кількість і час видачі.'
+          ? 'Не вдалося зберегти лот. Перевірте ціну, кількість і час видачі.'
           : code === 'FORBIDDEN'
             ? FORBIDDEN_TEXT
             : 'Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');

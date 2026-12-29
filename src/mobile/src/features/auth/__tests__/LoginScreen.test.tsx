@@ -68,7 +68,7 @@ describe('Екран входу', () => {
     const { fill, submit, onSignedIn } = await setup();
     await fill(MOCK_ACCOUNTS.cashier.login, 'wrong-password-123');
     await submit();
-    expect(await screen.findByText('Невірний логін або пароль.')).toBeOnTheScreen();
+    expect(await screen.findByText('Неправильний логін або пароль. Перевірте їх і спробуйте ще раз.')).toBeOnTheScreen();
     expect(onSignedIn).not.toHaveBeenCalled();
   });
 
@@ -76,14 +76,14 @@ describe('Екран входу', () => {
     const { fill, submit } = await setup();
     await fill(MOCK_ACCOUNTS.locked.login, MOCK_ACCOUNTS.locked.password);
     await submit();
-    expect(await screen.findByText(/Забагато невдалих спроб\. Спробуйте після \d{2}:\d{2}\./)).toBeOnTheScreen();
+    expect(await screen.findByText(/Забагато спроб\. Спробуйте після \d{2}:\d{2}\./)).toBeOnTheScreen();
   });
 
   it('немає звʼязку', async () => {
     const { fill, submit } = await setup(createMockAuthService({ delayMs: 0, offline: true }));
     await fill(MOCK_ACCOUNTS.cashier.login, MOCK_ACCOUNTS.cashier.password);
     await submit();
-    expect(await screen.findByText(/Немає звʼязку/)).toBeOnTheScreen();
+    expect(await screen.findByText('Немає звʼязку. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
   });
 
   it('«Забули пароль?» пояснює, що робити', async () => {

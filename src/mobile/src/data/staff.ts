@@ -82,7 +82,7 @@ export function validateCashier(f: CreateCashierRequest): CashierErrors {
     login: !login
       ? 'Вкажіть логін'
       : !LOGIN_PATTERN.test(login)
-        ? 'Лише латиниця, цифри, крапка, дефіс або _'
+        ? 'Лише латинські літери, цифри, крапка, дефіс або підкреслення'
         : login.length < LOGIN_MIN
           ? `Щонайменше ${LOGIN_MIN} символи`
           : login.length > LOGIN_MAX

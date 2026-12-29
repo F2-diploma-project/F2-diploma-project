@@ -61,7 +61,7 @@ describe('перевірка форми «Новий касир»', () => {
     expect(validateCashier({ ...ok, password: 'Hlib-26' }).password).toBe('Щонайменше 12 символів · зараз 7');
   });
   it('логін лише з латиниці, цифр, крапки, дефіса або _', () => {
-    expect(validateCashier({ ...ok, login: 'касир' }).login).toBe('Лише латиниця, цифри, крапка, дефіс або _');
+    expect(validateCashier({ ...ok, login: 'касир' }).login).toBe('Лише латинські літери, цифри, крапка, дефіс або підкреслення');
     expect(validateCashier({ ...ok, login: 'ab' }).login).toBe('Щонайменше 3 символи');
   });
   it("порожнє імʼя", () => {

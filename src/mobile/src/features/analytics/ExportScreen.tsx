@@ -98,13 +98,13 @@ export function ExportScreen({
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося підготувати файл. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => change(() => setAttempt((n) => n + 1))} />
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося підготувати файл. Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => change(() => setAttempt((n) => n + 1))} />
       </View>
     );
   } else if (dataRows <= 0) {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="receipt_long" title="Немає що вивантажити" text="За цей період не було продажів і списань." />
+        <EmptyState icon="receipt_long" title="Немає що вивантажити" text="За цей період немає ні продажів, ні непроданого." />
       </View>
     );
   } else {
@@ -130,7 +130,7 @@ export function ExportScreen({
               <Icon name="receipt_long" color={c.primary} size={t.size.iconSm} />
             </View>
             <View style={styles.flex}>
-              <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Продажі й списання</Text>
+              <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Продажі й непродане</Text>
               <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`${dateRange(load.from, load.to)} · ${dataRows} ${plural(dataRows, ['рядок', 'рядки', 'рядків'])}`}</Text>
             </View>
           </View>

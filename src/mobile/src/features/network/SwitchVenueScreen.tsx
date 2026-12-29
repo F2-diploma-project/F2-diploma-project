@@ -67,7 +67,7 @@ export function SwitchVenueScreen({
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити точки. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити точки. Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => {
             setLoad({ state: 'loading' });
             setAttempt((n) => n + 1);
           }} />

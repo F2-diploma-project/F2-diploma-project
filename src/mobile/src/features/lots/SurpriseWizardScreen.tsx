@@ -148,7 +148,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
   const check = validateSurprise(fields);
   const errors: SurpriseFieldErrors = check.ok ? {} : check.errors;
   const range = parseRange(pickup);
-  const pickupError = !range ? 'Вкажіть час у форматі 19:00 – 21:00.' : range[1] <= range[0] ? 'Кінець видачі має бути пізніше за початок.' : null;
+  const pickupError = !range ? 'Вкажіть час у форматі 19:00–21:00.' : range[1] <= range[0] ? 'Кінець видачі має бути пізніше за початок.' : null;
   const stepOneErrors = { hint: errors.hint, menuItemIds: errors.menuItemIds };
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));

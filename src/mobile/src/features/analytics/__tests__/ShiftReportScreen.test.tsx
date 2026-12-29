@@ -15,14 +15,14 @@ const open = (opts: Parameters<typeof createMockBackend>[0] = {}) => wrap(<Shift
 describe('Звіт за зміну', () => {
   it('підсумок дня і пʼять рядків чисел кожної позиції — зі штуками й грошима', async () => {
     await open();
-    expect(await screen.findByLabelText('Продано, 340,00 ₴, 7 шт · видано 4 · чекає 1 · не забрали 2')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Продано, 340,00 ₴, 7 шт · видано 4 · очікує 1 · не забрали 2')).toBeOnTheScreen();
     expect(screen.getByLabelText('Не продано, 200,00 ₴, 4 шт · ще в продажу 2')).toBeOnTheScreen();
-    expect(screen.getByText('Позиції · понеділок, 21 грудня · виставлено 13 шт')).toBeOnTheScreen();
+    expect(screen.getByText('Позиції · понеділок, 21 грудня · опубліковано 13 шт')).toBeOnTheScreen();
     // П25: лише стрілка «Назад», без хрестика
     expect(screen.getByRole('button', { name: 'Назад' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Закрити' })).toBeNull();
     const [croissant, bread] = screen.getAllByTestId('shift-item');
-    expect(within(croissant).getByLabelText('Виставлено: 10 шт')).toBeOnTheScreen();
+    expect(within(croissant).getByLabelText('Опубліковано: 10 шт')).toBeOnTheScreen();
     expect(within(croissant).getByLabelText('Продано: 6 шт · 300,00 ₴')).toBeOnTheScreen();
     expect(within(croissant).getByLabelText('Не продано: 4 шт · 200,00 ₴')).toBeOnTheScreen();
     expect(within(croissant).getAllByTestId('row-divider')).toHaveLength(4);
@@ -35,7 +35,7 @@ describe('Звіт за зміну', () => {
     await open();
     await screen.findAllByTestId('shift-item');
     await user.press(screen.getByRole('tab', { name: 'Вчора' }));
-    expect(await screen.findByText('Позиції · неділя, 20 грудня · виставлено 13 шт')).toBeOnTheScreen();
+    expect(await screen.findByText('Позиції · неділя, 20 грудня · опубліковано 13 шт')).toBeOnTheScreen();
     expect(screen.queryByText('Ще в продажу: 2')).toBeNull();
   });
 
@@ -50,9 +50,9 @@ describe('Звіт за зміну', () => {
     expect(screen.queryByText(/^Сюрпризи/)).toBeNull();
   });
 
-  it('нічого не виставляли — порожній стан', async () => {
+  it('нічого не публікували — порожній стан', async () => {
     await open({ sales: 'none' });
-    expect(await screen.findByRole('header', { name: 'Цього дня нічого не виставляли' })).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Цього дня нічого не публікували' })).toBeOnTheScreen();
   });
 
   it('немає звʼязку — повтор', async () => {

@@ -17,7 +17,7 @@ describe('Меню', () => {
     await wrap(<MenuScreen {...menuServices(createMockBackend({ delayMs: 0 }))} {...handlers()} />);
     expect(await screen.findByRole('button', { name: 'Круасан з мигдалем, 95,00 ₴, з каси' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Лимонад домашній, 65,00 ₴, вручну' })).toBeOnTheScreen();
-    expect(screen.getByText(/Меню й залишки підтягуються з каси Poster/)).toBeOnTheScreen();
+    expect(screen.getByText(/Меню й залишки імпортуються з каси Poster/)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Меню' })).toBeOnTheScreen();
   });
 
@@ -246,7 +246,7 @@ describe('Собівартість і знижка позиції (TC-4.13, TC-1
     const { user } = await open('menu-lemonade', service);
     await user.type(await screen.findByLabelText('Знижка для цієї страви, %'), '40');
     await user.press(screen.getByRole('button', { name: 'Зберегти' }));
-    expect(await screen.findByText(/Сервер не прийняв дані позиції/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Не вдалося зберегти позицію/)).toBeOnTheScreen();
   });
 
   it('відповідь без полів собівартості й знижки (не адміністратор) — полів немає', async () => {
@@ -281,7 +281,7 @@ describe('помилки сервера (режим api)', () => {
     await user.type(await screen.findByLabelText('Назва'), 'Морс');
     await user.type(screen.getByLabelText('Ціна, ₴'), '50');
     await user.press(screen.getByRole('button', { name: 'Зберегти' }));
-    expect(await screen.findByText('Сервер не прийняв дані позиції. Перевірте назву, ціну й категорію.')).toBeOnTheScreen();
+    expect(await screen.findByText('Не вдалося зберегти позицію. Перевірте назву, ціну й категорію.')).toBeOnTheScreen();
   });
 
   it('немає доступу до меню — «Немає доступу», а не «Немає звʼязку»', async () => {

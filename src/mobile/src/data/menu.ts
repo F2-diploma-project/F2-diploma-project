@@ -64,7 +64,7 @@ export function menuSaveErrorText(code: MenuErrorCode): string {
     case 'VERSION_CONFLICT':
       return 'Позицію щойно змінив хтось інший. Поверніться до меню й відкрийте її знову.';
     case 'VALIDATION':
-      return 'Сервер не прийняв дані позиції. Перевірте назву, ціну й категорію.';
+      return 'Не вдалося зберегти позицію. Перевірте назву, ціну й категорію.';
     case 'FORBIDDEN':
       return 'Немає доступу до цієї дії. Увійдіть під іншим обліковим записом.';
     case 'NOT_FOUND':

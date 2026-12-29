@@ -47,8 +47,8 @@ function journalHint(today: Today | null): string {
 }
 
 function shiftHint(today: Today | null): string {
-  if (!today || today.offered === 0) return 'Виставлено, продано й не продано за день';
-  if (today.unsold === 0) return `Сьогодні виставлено ${today.offered} шт · списань немає`;
+  if (!today || today.offered === 0) return 'Опубліковано, продано й не продано за день';
+  if (today.unsold === 0) return `Сьогодні опубліковано ${today.offered} шт · непроданих немає`;
   return `Сьогодні не продано ${today.unsold} шт · ${formatMoney(today.unsoldMinor)}`;
 }
 
@@ -128,7 +128,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
   } else if (load.state === 'error') {
     body = (
       <View style={styles.center}>
-        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити аналітику. Перевірте інтернет і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={refresh} />
+        <EmptyState icon="cloud_off" title="Немає звʼязку" text="Не вдалося завантажити аналітику. Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={refresh} />
       </View>
     );
   } else if (empty) {
@@ -161,7 +161,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
             <SettingsDivider />
             <SettingsRow icon="inventory_2" title="Звіт за зміну" subtitle={shiftHint(today)} onPress={() => onOpen('shift')} />
             <SettingsDivider />
-            <SettingsRow icon="receipt_long" title="Експорт для бухгалтера" subtitle="Таблиця продажів і списань для Excel" onPress={() => onOpen('export')} />
+            <SettingsRow icon="receipt_long" title="Експорт для бухгалтера" subtitle="Таблиця продажів і непроданого для Excel" onPress={() => onOpen('export')} />
           </View>
         ) : null}
         {!refreshFailed ? <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`Оновлено сьогодні о ${generated}`}</Text> : null}

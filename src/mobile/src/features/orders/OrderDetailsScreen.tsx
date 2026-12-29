@@ -92,7 +92,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
         <EmptyState
           icon="cloud_off"
           title="Немає звʼязку"
-          text="Не вдалося завантажити замовлення. Перевірте інтернет і спробуйте ще раз."
+          text="Не вдалося завантажити замовлення. Перевірте звʼязок і спробуйте ще раз."
           actions={<AppButton variant="filled" label="Спробувати ще раз" onPress={reload} />}
         />
       </View>
@@ -143,7 +143,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
       {showActions ? (
         <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: t.space.xl, gap: t.space.md }}>
           <AppButton variant="filled" label="Сканувати QR-код" icon="qr_code_scanner" onPress={onScan} />
-          <AppButton variant="tonal" label="Ввести код" icon="keyboard" onPress={onManual} />
+          <AppButton variant="tonal" label="Ввести код вручну" icon="keyboard" onPress={onManual} />
         </View>
       ) : null}
       {toast ? (
