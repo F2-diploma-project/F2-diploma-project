@@ -120,7 +120,7 @@ export const offlineSync = createSync({
   connection,
   scope: () => offlineSnapshots.scope(),
   // Відправлене замовлення в копії — уже видане, тож без звʼязку його не знайдуть як очікуване.
-  onSettled: (action) =>
+  onGivenOut: (action) =>
     offlineSnapshots.patch<VenueOrder[]>('orders.list', (orders) =>
       orders.map((o) => (o.order_id === action.order_id ? { ...o, status: 'picked_up', redeemed_at: action.handed_over_at } : o)),
     ),

@@ -125,3 +125,15 @@ describe('новий вхід не успадковує копію попере�
     expect(snapshots.scope()).toBeNull();
   });
 });
+
+describe('невдалий перехід між точками (повторна рецензія)', () => {
+  it('перехід не вдався — копія й черга лишаються за поточною точкою', async () => {
+    const snapshots = createSnapshotStore(AsyncStorage);
+    const scope = { login: 'cashier.olena', venueId: 'venue-1', timezone: 'Europe/Kyiv' };
+    snapshots.setScope(scope);
+    const auth: AuthService = { login: jest.fn(), switchVenue: async () => Promise.reject(new Error('NETWORK')) };
+    const wrapped = withOfflineSession(auth, { me: jest.fn(), today: jest.fn() }, { snapshots, connection: createConnectionStore(), secure: createMemoryStorage() });
+    await expect(wrapped.auth.switchVenue?.('cashier.olena', { id: 'venue-2', name: 'Друга' })).rejects.toThrow('NETWORK');
+    expect(snapshots.scope()).toEqual(scope);
+  });
+});

@@ -380,6 +380,7 @@ describe('offline give-out (handed_over_at)', () => {
     // A date without a time, or a time without a zone, would be read in the server's own zone.
     await redeem({ offline: true, order_id: order.orderId, handed_over_at: new Date().toISOString().slice(0, 10) }).expect(400);
     await redeem({ offline: true, order_id: order.orderId, handed_over_at: new Date().toISOString().slice(0, 19) }).expect(400);
+    await redeem({ offline: true, order_id: order.orderId, handed_over_at: '2026-13-01T10:00:00Z' }).expect(400);
     expect((await t.pool.query('SELECT 1 FROM redemption_log WHERE order_id = $1', [order.orderId])).rowCount).toBe(0);
   });
 

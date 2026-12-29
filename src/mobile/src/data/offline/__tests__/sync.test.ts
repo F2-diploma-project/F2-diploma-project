@@ -150,3 +150,22 @@ describe('відправка не змішує людей і заклади (р�
     expect(sync.status().phase).toBe('idle');
   });
 });
+
+describe('копія позначає видане лише після прийнятої видачі (повторна рецензія)', () => {
+  it.each([
+    [{ kind: 'ok' } as SendResult, true],
+    [{ kind: 'conflict', reason: 'used', at: null } as SendResult, true],
+    [{ kind: 'conflict', reason: 'window', at: null } as SendResult, false],
+    [{ kind: 'conflict', reason: 'other', at: null } as SendResult, false],
+  ])('%o → позначити: %s', async (reply, marked) => {
+    await AsyncStorage.clear();
+    const scope = () => ({ login: 'cashier.olena', venueId: 'venue-1' });
+    const queue = createOfflineQueue(createMemoryStorage(), scope);
+    await queue.add(action(1));
+    const onGivenOut = jest.fn(async () => undefined);
+    const sync = createSync({ queue, attention: createAttentionLog(AsyncStorage, scope), connection: createConnectionStore(), send: async () => reply, onGivenOut });
+    await sync.run();
+    expect(onGivenOut).toHaveBeenCalledTimes(marked ? 1 : 0);
+  });
+});
+

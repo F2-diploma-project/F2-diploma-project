@@ -38,8 +38,8 @@ export function createSync(deps: {
   now?: () => number;
   /** Чия черга: якщо людина чи заклад змінилися посеред відправки, відправку зупиняємо. */
   scope?: () => unknown;
-  /** Видачу прийнято чи відхилено — напр. позначити замовлення виданим у копії. */
-  onSettled?: (action: QueuedRedeem) => Promise<void>;
+  /** Замовлення видано (цією дією чи іншим співробітником) — напр. позначити його виданим у копії. */
+  onGivenOut?: (action: QueuedRedeem) => Promise<void>;
 }): Sync {
   const now = deps.now ?? (() => Date.now());
   const listeners = new Set<() => void>();
@@ -74,7 +74,7 @@ export function createSync(deps: {
         await deps.attention.add({ id: action.id, reason: result.reason, handed_over_at: action.handed_over_at, at: result.at, lot_name: action.lot_name, quantity: action.quantity });
       }
       await deps.queue.remove(action.id);
-      await deps.onSettled?.(action);
+      if (result.kind === 'ok' || result.reason === 'used') await deps.onGivenOut?.(action);
       actions = await deps.queue.list();
       set({ phase: actions.length === 0 ? 'done' : 'sending', pending: actions.length });
     }

@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsBoolean, IsISO8601, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 import { IsDateTimeWithZone } from '../lots/lots.dto';
 
 export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -43,6 +43,7 @@ export class RedeemRequest extends RedemptionLookupRequest {
 
   /** When the order was handed over on the phone; only with `offline: true`. */
   @IsOptional()
+  @IsISO8601({ strict: true })
   @IsDateTimeWithZone()
   handed_over_at?: string;
 }

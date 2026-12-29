@@ -63,8 +63,16 @@ export function withOfflineSession(
       ...(switchVenue
         ? {
             async switchVenue(login: string, venue: { id: string; name: string } | null) {
+              const previous = snapshots.scope();
               snapshots.setScope(null);
-              const session = await switchVenue(login, venue);
+              let session: StaffSession;
+              try {
+                session = await switchVenue(login, venue);
+              } catch (error) {
+                // Перехід не вдався — лишаємося в поточній точці з її копією й чергою.
+                snapshots.setScope(previous);
+                throw error;
+              }
               await learnVenue(session);
               return session;
             },
