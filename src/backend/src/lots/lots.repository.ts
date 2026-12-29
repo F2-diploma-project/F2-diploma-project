@@ -1,3 +1,4 @@
+import type { ClosingStep } from './domain/closing-discount';
 import { Pool, PoolClient } from 'pg';
 
 export const LOT_STATUSES = ['draft', 'active', 'sold_out', 'withdrawn'] as const;
@@ -41,6 +42,16 @@ export interface LotRecord {
   menuCostPriceMinor: number | null;
   /** The venue's minimum markup over the cost (PRD 4.12). */
   minMarkupPercent: number;
+  /** «Знижка до закриття» (PRD 6): the menu price the steps are taken off; null for a surprise. */
+  referencePriceMinor: number | null;
+  /** The lot's own switch of the evening discount. */
+  closingDiscount: boolean;
+  /** The step applied by the closing-discount job; null until one is applied. */
+  closingDiscountPercent: number | null;
+  isSurprise: boolean;
+  venueTimezone: string;
+  /** The venue's schedule; empty while it is switched off. */
+  closingSteps: ClosingStep[];
 }
 
 export interface FeedVenue {
@@ -68,6 +79,8 @@ export interface NewLot {
   pickupTo: Date;
   allergens: string[];
   bundleItems: BundleItem[];
+  /** The full price of a bundle (PRD 6, FR-CD-03); null otherwise. */
+  regularPriceMinor?: number | null;
 }
 
 export interface NewPosLot {
@@ -117,6 +130,12 @@ interface LotRow {
   from_pos: boolean;
   menu_cost_price_minor: number | null;
   min_markup_percent: number;
+  reference_price_minor: number | null;
+  closing_discount: boolean;
+  closing_discount_percent: number | null;
+  is_surprise: boolean;
+  venue_timezone: string;
+  closing_steps: ClosingStep[];
 }
 
 interface FeedLotRow extends LotRow {
@@ -138,6 +157,14 @@ function lotColumns(status: string): string {
   (SELECT m.cost_price_minor FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
     AS menu_cost_price_minor,
   (SELECT pv.min_markup_percent FROM venues pv WHERE pv.id = l.venue_id) AS min_markup_percent,
+  l.reference_price_minor, l.closing_discount, l.closing_discount_percent, l.is_surprise,
+  (SELECT pv.timezone FROM venues pv WHERE pv.id = l.venue_id) AS venue_timezone,
+  COALESCE(
+    (SELECT json_agg(json_build_object('startsAt', to_char(s.starts_at, 'HH24:MI'), 'percent', s.percent) ORDER BY s.starts_at)
+     FROM closing_discount_steps s JOIN venues pv ON pv.id = s.venue_id
+     WHERE s.venue_id = l.venue_id AND pv.closing_discount_enabled),
+    '[]'::json
+  ) AS closing_steps,
   COALESCE(
     (SELECT json_agg(json_build_object('name', b.name, 'quantity', b.quantity) ORDER BY b.position)
      FROM lot_bundle_items b WHERE b.lot_id = l.id),
@@ -145,6 +172,10 @@ function lotColumns(status: string): string {
   ) AS bundle_items`;
 }
 const LOT_COLUMNS = lotColumns('l.status');
+/** «Ціна меню» of a new lot (FR-CD-03): the full bundle price ($11), the linked menu price, or the lot's own price. */
+const REFERENCE_PRICE = `COALESCE($11::integer,
+  (SELECT GREATEST(m.base_price_minor, $5) FROM menu_items m WHERE m.venue_id = $1 AND m.id = $2), $5)`;
+const REFERENCE_PRICE_POS = `COALESCE((SELECT GREATEST(m.base_price_minor, $4) FROM menu_items m WHERE m.venue_id = $1 AND m.id = $2), $4)`;
 /** Needs `venues v` joined: a suspended venue's lots are withdrawn for buyers, whatever their own status. */
 const B2C_LOT_COLUMNS = lotColumns("CASE WHEN v.suspended_at IS NULL THEN l.status ELSE 'withdrawn'::lot_status END AS status");
 
@@ -198,6 +229,12 @@ function toRecord(row: LotRow): LotRecord {
     fromPos: row.from_pos,
     menuCostPriceMinor: row.menu_cost_price_minor,
     minMarkupPercent: row.min_markup_percent,
+    referencePriceMinor: row.reference_price_minor,
+    closingDiscount: row.closing_discount,
+    closingDiscountPercent: row.closing_discount_percent,
+    isSurprise: row.is_surprise,
+    venueTimezone: row.venue_timezone,
+    closingSteps: row.closing_steps,
   };
 }
 
@@ -220,8 +257,8 @@ export const lotsRepository = {
   async insert(client: PoolClient, lot: NewLot): Promise<string> {
     const result = await client.query<{ id: string }>(
       `INSERT INTO lots (venue_id, menu_item_id, name, description, base_price_minor, quantity,
-                         pickup_from, pickup_to, allergens, is_bundle)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+                         pickup_from, pickup_to, allergens, is_bundle, reference_price_minor)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${REFERENCE_PRICE}) RETURNING id`,
       [
         lot.venueId,
         lot.menuItemId,
@@ -233,6 +270,7 @@ export const lotsRepository = {
         lot.pickupTo,
         lot.allergens,
         lot.bundleItems.length > 0,
+        lot.regularPriceMinor ?? null,
       ],
     );
     const row = result.rows[0];
@@ -252,8 +290,9 @@ export const lotsRepository = {
   async insertFromPos(client: PoolClient, lot: NewPosLot): Promise<string> {
     const result = await client.query<{ id: string }>(
       `INSERT INTO lots (venue_id, menu_item_id, name, base_price_minor, quantity, pickup_from, pickup_to, allergens,
-                         status, published_at, pos_import_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::lot_status, CASE WHEN $9::lot_status = 'active' THEN clock_timestamp() END, $10::date)
+                         status, published_at, pos_import_date, reference_price_minor)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::lot_status, CASE WHEN $9::lot_status = 'active' THEN clock_timestamp() END, $10::date,
+               ${REFERENCE_PRICE_POS})
        RETURNING id`,
       [
         lot.venueId,
@@ -286,6 +325,11 @@ export const lotsRepository = {
       [venueId, menuItemId, importDate],
     );
     return result.rows[0] ?? null;
+  },
+
+  /** The lot's own switch of the evening discount (FR-CD-06); the version is bumped by `update`. */
+  async setClosingDiscount(client: PoolClient, lotId: string, on: boolean): Promise<void> {
+    await client.query('UPDATE lots SET closing_discount = $2 WHERE id = $1', [lotId, on]);
   },
 
   async setQuantity(client: PoolClient, lotId: string, quantity: number): Promise<void> {

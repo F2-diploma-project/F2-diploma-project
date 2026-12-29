@@ -4,7 +4,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
@@ -160,6 +160,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   const [confirmExit, setConfirmExit] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
+  const [closingBusy, setClosingBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -217,6 +218,19 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
     }
     setError(null);
     setPhoto(a.uri);
+  };
+
+  // «Знижка до закриття» (PRD 6): перемикач лота зберігається одразу, як «Публікувати одразу» на екрані «Каса».
+  const switchClosing = async (on: boolean) => {
+    setClosingBusy(true);
+    setError(null);
+    try {
+      setLot(await service.update(lot.id, { version: lot.version, closing_discount: on }));
+    } catch {
+      setError('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
+    } finally {
+      setClosingBusy(false);
+    }
   };
 
   const save = async (mode: 'save' | 'publish') => {
@@ -301,6 +315,17 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
               ))}
             </View>
           </View>
+          {!isNew && typeof lot.closing_discount === 'boolean' ? (
+            <View style={[styles.row, { gap: t.space.md }]}>
+              <View style={[styles.flex, { gap: t.space.xs }]}>
+                <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Знижувати до закриття</Text>
+                {lot.closing_discount && lot.next_price_minor && lot.next_price_at ? (
+                  <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`О ${formatTime(lot.next_price_at)} ціна стане ${formatPrice(lot.next_price_minor)}`}</Text>
+                ) : null}
+              </View>
+              <Toggle value={lot.closing_discount} onValueChange={switchClosing} disabled={Boolean(busy) || closingBusy} accessibilityLabel="Знижувати до закриття" />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
       <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
