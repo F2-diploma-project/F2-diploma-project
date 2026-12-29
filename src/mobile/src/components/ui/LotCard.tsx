@@ -37,7 +37,7 @@ export function LotCard({ lot, onPress, showSurpriseTag = false }: { lot: StaffL
         {lot.photo ? <Image source={imageSource(lot.photo)} style={styles.photo} /> : <Icon name="image" color={c.outline} />}
       </View>
       <View style={styles.text}>
-        <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{showSurpriseTag ? nameBesideSurpriseTag(lot.name) : lot.name}</Text>
+        <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{showSurpriseTag ? nameBesideSurpriseTag(lot.name) : lot.name}</Text>
         {showSurpriseTag ? <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" /> : null}
         {low ? (
           <Tag testID="low-stock" icon="timer" label={subtitle} tone="error" />

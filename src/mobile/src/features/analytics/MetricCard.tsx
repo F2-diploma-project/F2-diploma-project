@@ -17,7 +17,7 @@ export function MetricCard({ icon, label, value, delta, tone = 'primary' }: { ic
         </View>
         <Text style={[t.type.bodyLarge, styles.flex, { color: c.onSurface }]}>{label}</Text>
       </View>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[t.type.headlineMedium, { color: c.onSurface }]}>{value}</Text>
+      <Text style={[t.type.headlineMedium, { color: c.onSurface }]}>{value}</Text>
       {delta ? <Text style={[t.type.bodySmall, { color: tone === 'primary' ? c.primary : c.onSurfaceVariant }]}>{delta}</Text> : null}
     </View>
   );

@@ -101,7 +101,6 @@ export function ExportScreen({
     const cell = (text: string, i: number, header: boolean) => (
       <Text
         key={i}
-        numberOfLines={1}
         style={[header ? t.type.labelMedium : t.type.bodySmall, { width: WIDTHS[i] ?? 64, textAlign: RIGHT.has(i) ? 'right' : 'left', color: header ? c.onSurfaceVariant : c.onSurface }]}
       >
         {text}

@@ -22,7 +22,7 @@ export function SegmentTabs<T extends string>({ items, value, onChange }: { item
             onPress={() => onChange(item.value)}
             style={[styles.item, { borderRadius: t.radius.full, backgroundColor: active ? c.card : 'transparent', minHeight: 44 }]}
           >
-            <Text numberOfLines={1} style={[t.type.titleSmall, { color: active ? c.primary : c.onSurfaceVariant }]}>{item.label}</Text>
+            <Text style={[t.type.titleSmall, { color: active ? c.primary : c.onSurfaceVariant }]}>{item.label}</Text>
           </Pressable>
         );
       })}

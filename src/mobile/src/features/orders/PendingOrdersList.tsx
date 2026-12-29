@@ -31,7 +31,7 @@ function OrderRow({ order, onPress }: { order: VenueOrder; onPress: () => void }
         {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.outline} />}
       </View>
       <View style={[styles.text, { gap: t.space.xs }]}>
-        <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{name}</Text>
+        <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{name}</Text>
         {order.expired ? (
           <Tag testID="order-expired" icon="error" label={sub} tone="error" />
         ) : (
