@@ -10,6 +10,9 @@ const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_surprisemig`;
 const HOUR = 60 * 60 * 1000;
 
 /** One step: `down` rolls back only the newest migration. */
+/** Migrations applied after the surprise one; rolled back first to reach it. */
+const MIGRATIONS_AFTER_SURPRISE = 2;
+
 function migrate(direction: 'up' | 'down', schema: string): void {
   const args = [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction];
   const result = spawnSync(process.execPath, args, { env: { ...process.env, DB_SCHEMA: schema }, encoding: 'utf8' });
@@ -159,12 +162,13 @@ describe('Surprise lots migration', () => {
   it('rolls back cleanly and applies again (TC-15.10 – TC-15.12)', async () => {
     await q('TRUNCATE lot_surprise_items');
     await q('DELETE FROM lots WHERE is_surprise');
+    for (let i = 0; i < MIGRATIONS_AFTER_SURPRISE; i += 1) migrate('down', MIGRATION_SCHEMA);
     migrate('down', MIGRATION_SCHEMA);
     expect(await columnNames('lots')).not.toContain('is_surprise');
     expect(await columnNames('lot_surprise_items')).toEqual([]);
     migrate('up', MIGRATION_SCHEMA);
     expect(await columnNames('lots')).toContain('is_surprise');
-    const applied = await q('SELECT name FROM pgmigrations ORDER BY run_on DESC, id DESC LIMIT 1');
-    expect((applied.rows[0] as { name: string }).name).toBe(SURPRISE_MIGRATION);
+    const applied = await q('SELECT name FROM pgmigrations WHERE name = $1', [SURPRISE_MIGRATION]);
+    expect(applied.rowCount).toBe(1);
   });
 });

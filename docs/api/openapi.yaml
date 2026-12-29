@@ -62,6 +62,8 @@ tags:
     description: Підключення закладів і ключі API (роль `operator`).
   - name: POS
     description: Підключення каси Poster та імпорт меню (роль `admin`).
+  - name: Fiscal
+    description: Фіскальні чеки через програмний РРО Checkbox (роль `admin`); модуль вимикається змінною `FISCAL_RECEIPTS_ENABLED`.
   - name: Lots
     description: Лоти для B2C-модуля.
   - name: Orders
@@ -1342,7 +1344,7 @@ paths:
                 code: TOKEN_NOT_FOUND
                 message: Token not found.
         '409':
-          description: Токен уже використано.
+          description: 'Токен уже використано (`TOKEN_ALREADY_USED`) або замовлення повернено (`ORDER_REFUNDED`): видавати його не потрібно.'
           content:
             application/json:
               schema:
@@ -1608,6 +1610,189 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/orders/{orderId}/refund:
+    post:
+      tags: [Redemptions]
+      operationId: refundVenueOrder
+      summary: Оформити повернення
+      x-required-roles: [admin]
+      description: |
+        Роль: `admin`. Будь-яке замовлення свого закладу (видане чи ні, без обмеження часу) стає `refunded`:
+        видати його вже не можна, у виручку й підсумки воно не рахується, залишок лота не змінюється. Гроші покупцю
+        повертає застосунок покупця. Якщо чек продажу видано — система видає чек повернення; якщо чек продажу не
+        потрапив у податкову — його скасовано. Повторне повернення — `409 ORDER_ALREADY_REFUNDED`.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Замовлення повернено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VenueOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Замовлення немає у цьому закладі.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: ORDER_NOT_FOUND
+                message: Order not found.
+        '409':
+          description: Замовлення вже повернено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: ORDER_ALREADY_REFUNDED
+                message: The order is already refunded.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/venue/orders/{orderId}/fiscal-receipt/retry:
+    post:
+      tags: [Fiscal]
+      operationId: retryFiscalReceipt
+      summary: Спробувати ще раз видати чек
+      x-required-roles: [admin]
+      description: |
+        Роль: `admin`. Чек у стані `failed` (продажу або повернення) знову стає в чергу з новими спробами — `202`.
+        Повтор одночасно двічі ставить чек один раз: другий отримує `409 FISCAL_RECEIPT_NOT_RETRYABLE`, як і чек
+        в іншому стані чи замовлення без чека. Чуже замовлення або вимкнений модуль — `404`.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Чек поставлено в чергу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Чек не в стані `failed` (уже видано, формується, скасовано) або чека немає.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: FISCAL_RECEIPT_NOT_RETRYABLE
+                message: Only a receipt that was not issued can be sent again.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/venue/fiscal-connection:
+    get:
+      tags: [Fiscal]
+      operationId: getFiscalConnection
+      summary: Стан каси Checkbox закладу
+      description: 'Роль: `admin`; заклад — з JWT. Ключ ліцензії й PIN-код ніколи не повертаються. Модуль вимкнено (`FISCAL_RECEIPTS_ENABLED=false`) — `404`.'
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: 'Каса закладу (або `connected: false`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalConnection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Fiscal]
+      operationId: putFiscalConnection
+      summary: Підключення каси Checkbox або перемикач «Видавати чеки»
+      description: |
+        Роль: `admin`; заклад — з JWT. Тіло — один із двох варіантів:
+
+        - **Ключі** (`license_key` + `pin_code`, необов'язково `enabled`, типово `true`): система входить касиром у
+          Checkbox; Checkbox відхилив ключі — `400 VALIDATION_ERROR` з `details.fields: [{ field: pin_code, issue:
+          credentials_rejected }]`, нічого не збережено; Checkbox недоступний — `503`. Ключі шифруються (AES-256-GCM)
+          окремим ключем `FISCAL_KEY_ENCRYPTION_KEY`. Повторний виклик замінює ключі. Не більше 5 спроб за 10 хвилин на
+          адміністратора — далі `429`.
+        - **Перемикач** (`enabled` без ключів): каси немає — `404`. `enabled: false` переводить чеки в черзі у `failed`
+          (`disabled`).
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiscalConnectionInput'
+      responses:
+        '200':
+          description: Касу підключено або перемикач змінено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalConnection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Fiscal]
+      operationId: deleteFiscalConnection
+      summary: Відключити касу
+      description: 'Роль: `admin`. Ключі видаляються, видані чеки лишаються; чеки в черзі отримують `failed` (`not_connected`). Повтор — теж `204`.'
+      x-required-roles: [admin]
+      responses:
+        '204':
+          description: Касу відключено.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/venue/pos-connection/imports:
     get:
       tags: [POS]
@@ -1786,6 +1971,62 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/closing-discount:
+    get:
+      tags: [Staff]
+      operationId: getClosingDiscount
+      summary: Налаштування «Знижка до закриття»
+      description: |
+        Роль: `admin`. Вечірній розклад знижки закладу (PRD 6): до 3 кроків «о ГГ:ХХ — −N % від ціни меню»
+        за місцевим часом закладу. Ціну лотів знижує фонове завдання сервера; зміна потрапляє у фід B2C.
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Поточний розклад.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosingDiscount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Staff]
+      operationId: putClosingDiscount
+      summary: Зміна розкладу «Знижка до закриття»
+      description: |
+        Роль: `admin`. Замінює весь розклад. Часи різні, пізніший крок має більшу знижку (10–70 %).
+        Вимкнення чи зміна кроків не підвищує вже знижені ціни.
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosingDiscount'
+      responses:
+        '200':
+          description: Розклад збережено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosingDiscount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/venue/me:
     get:
       tags: [Staff]
@@ -1951,7 +2192,7 @@ paths:
           description: Лише продажі в цьому стані; `totals` і `days` усе одно за весь період (рішення Марії 2026-12-21).
           schema:
             type: string
-            enum: [awaiting, not_picked_up, redeemed]
+            enum: [awaiting, not_picked_up, redeemed, refunded]
         - name: cursor
           in: query
           required: false
@@ -3225,6 +3466,9 @@ components:
             - LOT_HAS_ORDERS
             - LOT_NOT_FOUND
             - ORDER_NOT_FOUND
+            - FISCAL_RECEIPT_NOT_RETRYABLE
+            - ORDER_ALREADY_REFUNDED
+            - ORDER_REFUNDED
             - INSUFFICIENT_QUANTITY
             - LOT_NOT_AVAILABLE
             - ORDER_ID_CONFLICT
@@ -3528,7 +3772,7 @@ components:
       type: object
       additionalProperties: false
       description: Замовлення для персоналу (список «Очікують видачі», деталі). Без коду підтвердження й QR-токена.
-      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, purchased_at, status, redeemed_at, today, expired]
+      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, currency, pickup_from, pickup_to, purchased_at, status, redeemed_at, refunded_at, today, expired]
       properties:
         order_id:
           type: string
@@ -3564,8 +3808,12 @@ components:
           description: Час покупки, як його надіслав B2C-модуль; лише для показу.
         status:
           type: string
-          enum: [awaiting_pickup, picked_up]
+          description: '`refunded` — адміністратор оформив повернення; видавати не потрібно.'
+          enum: [awaiting_pickup, picked_up, refunded]
         redeemed_at:
+          type: [string, 'null']
+          format: date-time
+        refunded_at:
           type: [string, 'null']
           format: date-time
         today:
@@ -3574,6 +3822,60 @@ components:
         expired:
           type: boolean
           description: Вікно видачі вже закінчилося.
+        fiscal_receipt:
+          description: 'Лише для `admin` (для касира ключа немає). `null` — чека немає (заклад не видає чеки, модуль вимкнено або чек скасовано).'
+          oneOf:
+            - $ref: '#/components/schemas/FiscalReceipt'
+            - type: 'null'
+
+    FiscalReceiptState:
+      type: object
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at, error_code]
+      properties:
+        status:
+          type: string
+          enum: [pending, issued, failed]
+          description: '`pending` — чек формується (у черзі або надсилається).'
+        fiscal_number:
+          type: [string, 'null']
+          description: Фіскальний номер чека; лише для `issued`.
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+          description: 'Посилання на чек; будується сервером з ідентифікатора чека (`{CHECKBOX_API_URL}/api/v1/receipts/{id}/png`).'
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+        error_code:
+          type: [string, 'null']
+          enum: [not_connected, disabled, credentials_rejected, key_mismatch, shift_open_failed, provider_rejected, provider_unavailable, bad_response, internal_error, null]
+          description: Лише для `failed`.
+
+    FiscalReceipt:
+      type: object
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at, error_code, refund]
+      properties:
+        status:
+          type: string
+          enum: [pending, issued, failed]
+        fiscal_number:
+          type: [string, 'null']
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+        error_code:
+          type: [string, 'null']
+          enum: [not_connected, disabled, credentials_rejected, key_mismatch, shift_open_failed, provider_rejected, provider_unavailable, bad_response, internal_error, null]
+        refund:
+          description: Чек повернення; `null`, якщо повернення не було чи чек продажу не потрапив у податкову.
+          oneOf:
+            - $ref: '#/components/schemas/FiscalReceiptState'
+            - type: 'null'
 
     TodaySummary:
       type: object
@@ -3797,6 +4099,34 @@ components:
           maximum: 100
           description: Мінімальна націнка над собівартістю, % (за замовчуванням 0) — поріг «Не в збиток».
 
+    ClosingDiscount:
+      type: object
+      required: [enabled, steps]
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+          description: Чи діє розклад (за замовчуванням `false`).
+        steps:
+          type: array
+          maxItems: 3
+          description: Кроки за часом; у відповіді впорядковано від раннього до пізнього.
+          items:
+            type: object
+            required: [starts_at, percent]
+            additionalProperties: false
+            properties:
+              starts_at:
+                type: string
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+                description: Місцевий час закладу, ГГ:ХХ.
+                example: '20:00'
+              percent:
+                type: integer
+                minimum: 10
+                maximum: 70
+                description: Знижка від ціни меню, %.
+
     PricingSettingsPatch:
       type: object
       description: Щонайменше одне поле; `null` не допускається.
@@ -3911,6 +4241,46 @@ components:
           type: [string, 'null']
           format: date-time
 
+    FiscalConnection:
+      type: object
+      required: [connected, provider, enabled, status, last_error_code, connected_at]
+      additionalProperties: false
+      properties:
+        connected:
+          type: boolean
+        provider:
+          type: [string, 'null']
+          enum: [checkbox, fake, null]
+          description: '`fake` — демо-провайдер без мережі (тести, CI).'
+        enabled:
+          type: boolean
+          description: Перемикач «Видавати чеки».
+        status:
+          type: [string, 'null']
+          enum: [connected, error, null]
+          description: '`error` — Checkbox відхилив збережені ключі; потрібно підключити касу знову.'
+        last_error_code:
+          type: [string, 'null']
+          enum: [credentials_rejected, key_mismatch, provider_rejected, internal_error, null]
+        connected_at:
+          type: [string, 'null']
+          format: date-time
+    FiscalConnectionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        license_key:
+          type: string
+          minLength: 8
+          maxLength: 128
+          pattern: '^\S+$'
+          description: Ключ ліцензії каси Checkbox.
+        pin_code:
+          type: string
+          pattern: '^[0-9]{4,16}$'
+          description: PIN-код касира Checkbox.
+        enabled:
+          type: boolean
     PosConnection:
       type: object
       required:
@@ -4191,6 +4561,10 @@ components:
         - status
         - source
         - below_cost
+        - closing_discount
+        - closing_discount_percent
+        - next_price_minor
+        - next_price_at
         - version
         - published_at
         - created_at
@@ -4270,6 +4644,22 @@ components:
           type: [integer, 'null']
           minimum: 0
           description: Лише для `admin`. Поріг «Не в збиток» у копійках; для сюрпризу — сума порогів його позицій; `null` — немає позиції меню чи собівартості.
+        closing_discount:
+          type: boolean
+          description: Перемикач лота «Знижувати до закриття» (PRD 6); за замовчуванням `true`. Для сюрпризу не діє.
+        closing_discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 70
+          description: Застосований крок «Знижки до закриття», % від ціни меню; `null` — ще не застосовано.
+        next_price_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: Наступна нижча ціна за розкладом закладу; `null` — немає наступного кроку, лот вимкнено, сюрприз, не активний або межа «Не в збиток».
+        next_price_at:
+          type: [string, 'null']
+          format: date-time
+          description: Коли настане `next_price_minor`.
         version:
           type: integer
           minimum: 1
@@ -4339,6 +4729,11 @@ components:
           maxItems: 3
           items:
             $ref: '#/components/schemas/BundleItem'
+        regular_price_minor:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10000000
+          description: Лише для набору. Повна ціна набору (сума цін меню) — база «Знижки до закриття» (PRD 6); не менша за `base_price_minor`.
       example:
         name: Круасан з маслом
         base_price_minor: 4500
@@ -4493,6 +4888,9 @@ components:
           type: integer
           minimum: 1
           description: Версія лота, на якій ґрунтується зміна.
+        closing_discount:
+          type: boolean
+          description: Перемикач «Знижувати до закриття» (PRD 6); не для сюрпризу (`400`).
         name:
           type: string
           minLength: 1
@@ -4602,7 +5000,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [awaiting_pickup, picked_up]
+          enum: [awaiting_pickup, picked_up, refunded]
         redeemed_at:
           type: [string, 'null']
           format: date-time
@@ -4763,7 +5161,7 @@ components:
 
     SaleRecord:
       type: object
-      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, purchased_at, purchased_date, pickup_to, state, redeemed_at]
+      required: [order_id, lot_name, photo_url, quantity, unit_price_minor, total_minor, purchased_at, purchased_date, pickup_to, state, redeemed_at, fiscal_receipt]
       properties:
         order_id:
           type: string
@@ -4794,10 +5192,16 @@ components:
           format: date-time
         state:
           type: string
-          enum: [redeemed, awaiting, not_picked_up]
+          description: '`refunded` — повернено; у виручку й підсумки не рахується.'
+          enum: [redeemed, awaiting, not_picked_up, refunded]
         redeemed_at:
           type: [string, 'null']
           format: date-time
+        fiscal_receipt:
+          description: Фіскальний чек продажу; `null` — чека немає.
+          oneOf:
+            - $ref: '#/components/schemas/FiscalReceipt'
+            - type: 'null'
 
     ShiftReport:
       type: object
@@ -5134,9 +5538,52 @@ components:
           type: string
           description: Шлях, за яким отримати QR (крок 5).
 
+    BuyerFiscalReceiptState:
+      type: object
+      x-agreement-status: pending
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at]
+      properties:
+        status:
+          type: string
+          description: '`pending` — чек ще формується; `issued` — чек видано, він є в податковій.'
+          enum: [pending, issued]
+        fiscal_number:
+          type: [string, 'null']
+          description: Фіскальний номер; лише для `issued`.
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+          description: Посилання, за яким покупець відкриває чек; лише для `issued`.
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+    BuyerFiscalReceipt:
+      type: object
+      x-agreement-status: pending
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at, refund]
+      description: Фіскальний чек продажу (ДО УЗГОДЖЕННЯ).
+      properties:
+        status:
+          type: string
+          enum: [pending, issued]
+        fiscal_number:
+          type: [string, 'null']
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+        refund:
+          description: Чек повернення; `null`, якщо повернення не було.
+          oneOf:
+            - $ref: '#/components/schemas/BuyerFiscalReceiptState'
+            - type: 'null'
     OrderQr:
       type: object
-      required: [order_id, confirmation_code, status, qr_image, pickup_from, pickup_to, venue]
+      required: [order_id, confirmation_code, status, fiscal_receipt, qr_image, pickup_from, pickup_to, venue]
       properties:
         order_id:
           type: string
@@ -5152,7 +5599,14 @@ components:
           description: |
             - `awaiting_pickup` — клієнт ще не забрав замовлення.
             - `picked_up` — касир підтвердив видачу.
-          enum: [awaiting_pickup, picked_up]
+            - `refunded` — заклад оформив повернення; замовлення недійсне (ДО УЗГОДЖЕННЯ).
+          enum: [awaiting_pickup, picked_up, refunded]
+        fiscal_receipt:
+          x-agreement-status: pending
+          description: Фіскальний чек (ДО УЗГОДЖЕННЯ); `null`, якщо заклад не видає чеки.
+          oneOf:
+            - $ref: '#/components/schemas/BuyerFiscalReceipt'
+            - type: 'null'
         qr_image:
           type: object
           required: [mime_type, data_base64]

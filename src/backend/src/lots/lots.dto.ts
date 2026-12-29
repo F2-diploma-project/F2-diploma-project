@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -18,6 +19,7 @@ import {
   ValidationOptions,
 } from 'class-validator';
 import type { StaffRole } from '../auth/access-policy';
+import { nextPrice } from './domain/closing-discount';
 import { costFloor } from './domain/lot-price';
 import type { FeedLotRecord, LotRecord, LotStatus } from './lots.repository';
 import { LOT_STATUSES } from './lots.repository';
@@ -103,6 +105,13 @@ export class CreateLotRequest {
   @ValidateNested({ each: true })
   @Type(() => BundleItemInput)
   bundle_items?: BundleItemInput[];
+
+  /** The full price of a bundle (sum of its menu prices), the base of «Знижка до закриття» (PRD 6); bundles only. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(PRICE_MAX)
+  regular_price_minor?: number | null;
 }
 
 /** `menu_item_id` and the bundle composition cannot be changed (design doc, API-REQ-24). */
@@ -115,6 +124,11 @@ export class UpdateLotRequest {
   @IsString()
   @Length(1, NAME_MAX)
   name?: string;
+
+  /** The lot's own switch of «Знижка до закриття» (PRD 6, FR-CD-06); not for a surprise. */
+  @IsOptionalNotNull()
+  @IsBoolean()
+  closing_discount?: boolean;
 
   @IsOptional()
   @IsString()
@@ -195,10 +209,37 @@ export interface VenueLotResponse {
   below_cost: boolean;
   /** Admin only (PRD 4.13): the cost floor; null without a linked item with a known cost. */
   price_floor_minor?: number | null;
+  /** «Знижка до закриття» (PRD 6): the lot's switch, the applied step and the next lower price. */
+  closing_discount: boolean;
+  closing_discount_percent: number | null;
+  next_price_minor: number | null;
+  next_price_at: string | null;
   version: number;
   published_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** The applied step and the next lower price of an active lot (FR-CD-09); `now` is a parameter for tests. */
+export function closingFields(
+  lot: LotRecord,
+  now: Date = new Date(),
+): { closing_discount_percent: number | null; next_price_minor: number | null; next_price_at: string | null } {
+  const floor = lot.menuCostPriceMinor === null ? null : costFloor(lot.menuCostPriceMinor, lot.minMarkupPercent);
+  const next =
+    lot.status === 'active' && lot.closingDiscount && !lot.isSurprise && lot.referencePriceMinor !== null
+      ? nextPrice(lot.closingSteps, now, lot.venueTimezone, {
+          referenceMinor: lot.referencePriceMinor,
+          currentMinor: lot.basePriceMinor,
+          floorMinor: floor,
+          pickupTo: lot.pickupTo,
+        })
+      : null;
+  return {
+    closing_discount_percent: lot.closingDiscountPercent,
+    next_price_minor: next?.priceMinor ?? null,
+    next_price_at: next?.at.toISOString() ?? null,
+  };
 }
 
 /** Built per role: a cashier never sees the cost floor (PRD 4.13). */
@@ -220,6 +261,8 @@ export function toVenueLotResponse(lot: LotRecord, role: StaffRole): VenueLotRes
     status: lot.status,
     source: lot.fromPos ? 'pos' : 'manual',
     below_cost: floor !== null && lot.basePriceMinor < floor,
+    closing_discount: lot.closingDiscount,
+    ...closingFields(lot),
     version: lot.version,
     published_at: lot.publishedAt?.toISOString() ?? null,
     created_at: lot.createdAt.toISOString(),
@@ -258,6 +301,10 @@ export interface LotResponse {
   description: string | null;
   category: string | null;
   base_price_minor: number;
+  /** «Знижка до закриття» (PRD 6, FR-CD-09); pending agreement with the B2C module. */
+  closing_discount_percent: number | null;
+  next_price_minor: number | null;
+  next_price_at: string | null;
   currency: 'UAH';
   quantity: number;
   pickup_from: string;
@@ -284,6 +331,7 @@ export function toLotResponse(lot: FeedLotRecord): LotResponse {
     description: lot.description,
     category: lot.category,
     base_price_minor: lot.basePriceMinor,
+    ...closingFields(lot),
     currency: 'UAH',
     quantity: lot.quantity,
     pickup_from: lot.pickupFrom.toISOString(),

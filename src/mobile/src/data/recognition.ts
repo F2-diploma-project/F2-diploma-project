@@ -70,6 +70,20 @@ export interface RecognitionService {
 }
 
 /** Межі з API: JPEG або PNG, не більше 10 485 760 байт. */
+/** Поріг упевненості, з якого сервер сам створює чернетку (SRS-FUN-07); нижче — позиція йде в «Перевірте». */
+export const AUTO_ACCEPT_CONFIDENCE = 0.7;
+
+/**
+ * Чому позицію треба перевірити (рішення Марії 2026-12-29): впевнено впізнана страва поза меню — «Немає в меню» з проханням
+ * вказати ціну; невпевнена — «Не впевнені · N %», а якщо її ще й немає в меню — просимо й ціну.
+ */
+export function reviewReason(item: Pick<RecognitionItem, 'confidence' | 'menu_item_id'>): { icon: 'menu_book' | 'help'; label: string; hint: string } {
+  const notInMenu = item.menu_item_id === null;
+  if (item.confidence >= AUTO_ACCEPT_CONFIDENCE && notInMenu) return { icon: 'menu_book', label: 'Немає в меню', hint: 'Перевірте назву й вкажіть ціну' };
+  const label = `Не впевнені · ${Math.round(item.confidence * 100)} %`;
+  return { icon: 'help', label, hint: notInMenu ? 'Перевірте назву, кількість і вкажіть ціну' : 'Перевірте назву й кількість' };
+}
+
 export const MAX_IMAGE_BYTES = 10_485_760;
 const ALLOWED = ['image/jpeg', 'image/png'];
 

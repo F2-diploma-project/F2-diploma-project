@@ -132,7 +132,7 @@ export const surpriseRepository = {
   async markSurprise(client: PoolClient, lotId: string, marks: SurpriseMarks): Promise<void> {
     await client.query(
       `UPDATE lots SET is_surprise = true, estimated_value_minor = $2, surprise_hint = $3,
-         estimated_value_manual = $4, price_manual = $5
+         estimated_value_manual = $4, price_manual = $5, reference_price_minor = NULL
        WHERE id = $1`,
       [lotId, marks.estimatedValueMinor, marks.surpriseHint, marks.estimatedValueManual, marks.priceManual],
     );

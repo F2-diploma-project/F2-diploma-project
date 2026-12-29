@@ -17,7 +17,22 @@ export interface PosEnv {
   POSTER_API_BASE_URL: string | undefined;
 }
 
-export interface Env extends StorageEnv, PosEnv {
+/** Fiscal receipts through a ПРРО (PRD 6), shared by the API and the Worker. */
+export interface FiscalEnv {
+  /** The switch of the whole module (FR-FIS-17); off unless exactly `true`. */
+  FISCAL_RECEIPTS_ENABLED: boolean;
+  /** `checkbox` calls Checkbox; `fake` (default) never leaves the process, for tests, CI and offline demos. */
+  FISCAL_PROVIDER: FiscalProviderName;
+  /** Checkbox API base without a trailing slash. Only from the environment, never from users. */
+  CHECKBOX_API_URL: string;
+  /** Base64 of exactly 32 bytes; required when the module is on and never the POS key. Never logged. */
+  FISCAL_KEY_ENCRYPTION_KEY: string | undefined;
+}
+
+export const FISCAL_PROVIDERS = ['checkbox', 'fake'] as const;
+export type FiscalProviderName = (typeof FISCAL_PROVIDERS)[number];
+
+export interface Env extends StorageEnv, PosEnv, FiscalEnv {
   PORT: number;
   DATABASE_URL: string;
   DB_SCHEMA: string;
@@ -36,7 +51,7 @@ export const VISION_PROVIDERS = ['fake', 'gemini'] as const;
 export type VisionProvider = (typeof VISION_PROVIDERS)[number];
 
 /** The recognition Worker: no JWT keys, but storage and the Vision provider. */
-export interface WorkerEnv extends StorageEnv, PosEnv {
+export interface WorkerEnv extends StorageEnv, PosEnv, FiscalEnv {
   DATABASE_URL: string;
   DB_SCHEMA: string;
   REDIS_URL: string;
@@ -196,6 +211,54 @@ function readPosEnv(raw: Record<string, unknown>): PosEnv {
   };
 }
 
+const DEFAULT_CHECKBOX_API_URL = 'https://api.checkbox.ua';
+
+function parseFiscalEnabled(value: unknown): boolean {
+  if (value === undefined || value === '' || value === 'false') return false;
+  if (value === 'true') return true;
+  throw new Error('Environment variable FISCAL_RECEIPTS_ENABLED must be true or false');
+}
+
+function parseFiscalProvider(value: unknown): FiscalProviderName {
+  if (value === undefined || value === '') return 'fake';
+  const found = FISCAL_PROVIDERS.find((name) => name === value);
+  if (found === undefined) throw new Error(`Environment variable FISCAL_PROVIDER must be one of: ${FISCAL_PROVIDERS.join(', ')}`);
+  return found;
+}
+
+function parseCheckboxUrl(value: unknown): string {
+  const url = optionalString(value) ?? DEFAULT_CHECKBOX_API_URL;
+  if (!URL.canParse(url) || !['http:', 'https:'].includes(new URL(url).protocol)) {
+    throw new Error('Environment variable CHECKBOX_API_URL must be an http(s) URL');
+  }
+  return url.replace(/\/+$/, '');
+}
+
+/** The key must decode to exactly 32 bytes and differ from the POS key; the message never contains the value. */
+function parseFiscalKey(raw: Record<string, unknown>, enabled: boolean, posKey: string): string | undefined {
+  const value = optionalString(raw.FISCAL_KEY_ENCRYPTION_KEY)?.trim();
+  if (value === undefined) {
+    if (enabled) throw new Error('Environment variable FISCAL_KEY_ENCRYPTION_KEY is required when FISCAL_RECEIPTS_ENABLED is true');
+    return undefined;
+  }
+  const bytes = BASE64_PATTERN.test(value) ? Buffer.from(value, 'base64') : Buffer.alloc(0);
+  if (bytes.length !== POS_KEY_BYTES || bytes.toString('base64') !== value) {
+    throw new Error(`Environment variable FISCAL_KEY_ENCRYPTION_KEY must be base64 of exactly ${String(POS_KEY_BYTES)} bytes`);
+  }
+  if (value === posKey) throw new Error('Environment variable FISCAL_KEY_ENCRYPTION_KEY must differ from POS_TOKEN_ENCRYPTION_KEY');
+  return value;
+}
+
+function readFiscalEnv(raw: Record<string, unknown>, posKey: string): FiscalEnv {
+  const enabled = parseFiscalEnabled(raw.FISCAL_RECEIPTS_ENABLED);
+  return {
+    FISCAL_RECEIPTS_ENABLED: enabled,
+    FISCAL_PROVIDER: parseFiscalProvider(raw.FISCAL_PROVIDER),
+    CHECKBOX_API_URL: parseCheckboxUrl(raw.CHECKBOX_API_URL),
+    FISCAL_KEY_ENCRYPTION_KEY: parseFiscalKey(raw, enabled, posKey),
+  };
+}
+
 /** The database part of the environment, for command-line tools that do not sign tokens. */
 export function readDatabaseEnv(raw: Record<string, unknown>): Pick<Env, 'DATABASE_URL' | 'DB_SCHEMA'> {
   return { DATABASE_URL: requireString(raw, 'DATABASE_URL'), DB_SCHEMA: parseSchema(raw.DB_SCHEMA) };
@@ -223,6 +286,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     ...readStorageEnv(raw),
     ...readPosEnv(raw),
     POSTER_APPLICATION_SECRET: optionalString(raw.POSTER_APPLICATION_SECRET),
+    ...readFiscalEnv(raw, parsePosKey(raw)),
   };
 }
 
@@ -238,6 +302,7 @@ export function validateWorkerEnv(raw: Record<string, unknown>): WorkerEnv {
     REDIS_URL: requireString(raw, 'REDIS_URL'),
     ...readStorageEnv(raw),
     ...readPosEnv(raw),
+    ...readFiscalEnv(raw, parsePosKey(raw)),
     VISION_PROVIDER: provider,
     GEMINI_API_KEY: provider === 'gemini' ? requireString(raw, 'GEMINI_API_KEY') : undefined,
     GEMINI_DAILY_LIMIT: geminiDailyLimit,

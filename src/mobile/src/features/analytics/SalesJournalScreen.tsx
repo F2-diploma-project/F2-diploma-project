@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, FilterChip, SegmentTabs, Tag, TopBar } from '../../components/ui';
 import type { AnalyticsService, SaleRecord, SaleState, SalesJournal } from '../../data/analytics';
 import { formatMoney, formatTime, plural } from '../../data/format';
+import { receiptTag } from '../../data/orders';
 import { useTheme } from '../../theme';
 import { dayTitle, LEDGER_PERIODS, ledgerRange, Thumb, type LedgerPeriod } from './ledger';
 import { MetricCard } from './MetricCard';
@@ -15,6 +16,7 @@ const STATES: { value: SaleState | 'all'; label: string }[] = [
   { value: 'awaiting', label: 'Очікують' },
   { value: 'not_picked_up', label: 'Не забрали' },
   { value: 'redeemed', label: 'Видано' },
+  { value: 'refunded', label: 'Повернено' },
 ];
 
 const SOLD_LABEL: Record<LedgerPeriod, string> = { today: 'Продано сьогодні', yesterday: 'Продано вчора', week: 'Продано за 7 днів', month: 'Продано за 30 днів' };
@@ -26,17 +28,25 @@ const systemNow = () => new Date();
 
 /** Стан продажу = колір + іконка + текст (правила дизайну). */
 function SaleTag({ sale }: { sale: SaleRecord }) {
+  if (sale.state === 'refunded') return <Tag tone="neutral" icon="cached" label="Повернено" />;
   if (sale.state === 'redeemed') return <Tag tone="info" icon="check_circle" label={sale.redeemed_at ? `Видано о ${formatTime(sale.redeemed_at)}` : 'Видано'} />;
   if (sale.state === 'not_picked_up') return <Tag tone="warning" icon="warning" label="Не забрали" />;
   return <Tag tone="neutral" icon="schedule" label="Очікує видачі" />;
 }
 
-function SaleCard({ sale }: { sale: SaleRecord }) {
+/** Мітка фіскального чека; у поверненого продажу — лише «Повернено». */
+function ReceiptTag({ sale }: { sale: SaleRecord }) {
+  if (!sale.fiscal_receipt || sale.state === 'refunded') return null;
+  const tag = receiptTag(sale.fiscal_receipt);
+  return <Tag tone={tag.tone} icon={tag.icon} label={tag.label} />;
+}
+
+function SaleCard({ sale, onOpen }: { sale: SaleRecord; onOpen?: (orderId: string) => void }) {
   const t = useTheme();
   const c = t.colors;
   const details = `× ${sale.quantity} · ${formatMoney(sale.unit_price_minor)} · куплено о ${formatTime(sale.purchased_at)}`;
   return (
-    <View testID="sale-card" accessible accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
+    <Pressable testID="sale-card" accessible accessibilityRole={onOpen ? 'button' : undefined} onPress={onOpen ? () => onOpen(sale.order_id) : undefined} accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Thumb photo={sale.photo_url} size={t.size.thumbLg} />
       <View style={[styles.flex, { gap: t.space.sm }]}>
         <View style={[styles.top, { gap: t.space.md }]}>
@@ -44,16 +54,17 @@ function SaleCard({ sale }: { sale: SaleRecord }) {
           <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{formatMoney(sale.total_minor)}</Text>
         </View>
         <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{details}</Text>
-        <View style={styles.start}>
+        <View style={[styles.start, { gap: t.space.sm }]}>
           <SaleTag sale={sale} />
+          <ReceiptTag sale={sale} />
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 /** «Журнал продажів» адміністратора: кожен продаж за період, за днями, з фільтром за станом видачі (рішення Марії 2026-12-21). */
-export function SalesJournalScreen({ service, onBack, onClose, now = systemNow }: { service: AnalyticsService; onBack: () => void; onClose: () => void; now?: () => Date }) {
+export function SalesJournalScreen({ service, onBack, onClose, onOpenOrder, now = systemNow }: { service: AnalyticsService; onBack: () => void; onClose: () => void; onOpenOrder?: (orderId: string) => void; now?: () => Date }) {
   const t = useTheme();
   const c = t.colors;
   const [period, setPeriod] = useState<LedgerPeriod>('today');
@@ -185,7 +196,7 @@ export function SalesJournalScreen({ service, onBack, onClose, now = systemNow }
               {item.title}
             </Text>
           ) : (
-            <SaleCard sale={item.sale} />
+            <SaleCard sale={item.sale} onOpen={onOpenOrder} />
           )
         }
         ListEmptyComponent={<Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, paddingTop: t.space.sm }]}>Немає продажів у цьому стані.</Text>}
@@ -210,7 +221,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   top: { flexDirection: 'row', alignItems: 'flex-start' },
   stretch: { alignItems: 'stretch' },
-  start: { alignItems: 'flex-start' },
+  start: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
   retry: { textAlign: 'center', minHeight: 48, textAlignVertical: 'center' },
 });

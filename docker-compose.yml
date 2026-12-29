@@ -1,4 +1,20 @@
 services:
+  # Mock of the B2B API for the B2C app (contracts/mock/README.md). Starts only when named: docker compose up mock
+  mock:
+    image: node:24-alpine
+    profiles: [mock]
+    working_dir: /repo
+    command: ["node", "contracts/mock/server.mjs"]
+    environment:
+      PORT: "4010"
+      MOCK_API_KEY: "${MOCK_API_KEY:-mock-b2c-key}"
+      PUBLIC_URL: "${MOCK_PUBLIC_URL:-http://localhost:4010}"
+    ports:
+      - "${MOCK_PORT:-4010}:4010"
+    volumes:
+      - ./contracts:/repo/contracts:ro
+      - ./src/mobile/assets/photos:/repo/src/mobile/assets/photos:ro
+
   postgres:
     image: postgres:18-alpine
     environment:

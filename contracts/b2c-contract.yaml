@@ -112,6 +112,13 @@ paths:
         Базова ціна (`base_price_minor`) — вхідні дані для ціноутворення Теми 1;
         B2B її не змінює після публікації без оновлення лота у фіді.
 
+        [ДО УЗГОДЖЕННЯ з Темою 1] «Знижка до закриття»: заклад може задати
+        вечірній розклад знижки (напр. 20:00 −30 %, 21:00 −50 % від ціни меню).
+        Коли настає крок, B2B сама знижує `base_price_minor`, і лот знову
+        потрапляє у фід. Price Decay Теми 1 рахується від поточної базової ціни.
+        `next_price_minor` і `next_price_at` — лише інформація для покупця
+        (наступна ціна й час); вони не змінюють ціну замовлення.
+
         Опитування фіду — це обмін між бекендами. Оновлення лотів кінцевим
         клієнтам Тема 1 транслює сама, через власний WebSocket-канал; у цьому
         контракті такого виклику немає.
@@ -165,6 +172,9 @@ paths:
                         description: Свіжа випічка сьогоднішнього дня.
                         category: Випічка
                         base_price_minor: 4500
+                        closing_discount_percent: null
+                        next_price_minor: 3500
+                        next_price_at: '2026-10-10T20:00:00+03:00'
                         currency: UAH
                         quantity: 5
                         pickup_from: '2026-10-10T19:00:00+03:00'
@@ -690,7 +700,29 @@ components:
         base_price_minor:
           type: integer
           minimum: 1
-          description: Базова ціна за одиницю в копійках. Тема 1 рахує від неї динамічну ціну.
+          description: |
+            Базова ціна за одиницю в копійках. Тема 1 рахує від неї динамічну ціну.
+            Може знижуватися за розкладом закладу («Знижка до закриття»); зміна приходить у фіді.
+        closing_discount_percent:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 70
+          description: |
+            [ДО УЗГОДЖЕННЯ з Темою 1] Застосований крок «Знижки до закриття», % від ціни
+            меню; `null` — крок не застосовано.
+          x-agreement-status: pending
+        next_price_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: |
+            [ДО УЗГОДЖЕННЯ з Темою 1] Наступна нижча базова ціна за розкладом закладу;
+            `null` — наступного кроку немає (або він пізніше кінця видачі).
+          x-agreement-status: pending
+        next_price_at:
+          type: [string, 'null']
+          format: date-time
+          description: '[ДО УЗГОДЖЕННЯ з Темою 1] Коли настане `next_price_minor`.'
+          x-agreement-status: pending
         currency:
           $ref: '#/components/schemas/Currency'
         quantity:
@@ -828,9 +860,52 @@ components:
           type: string
           description: Шлях, за яким отримати QR (крок 5).
 
+    FiscalReceiptState:
+      type: object
+      x-agreement-status: pending
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at]
+      properties:
+        status:
+          type: string
+          description: '`pending` — чек ще формується; `issued` — чек видано, він є в податковій.'
+          enum: [pending, issued]
+        fiscal_number:
+          type: [string, 'null']
+          description: Фіскальний номер; лише для `issued`.
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+          description: Посилання, за яким покупець відкриває чек; лише для `issued`.
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+    BuyerFiscalReceipt:
+      type: object
+      x-agreement-status: pending
+      additionalProperties: false
+      required: [status, fiscal_number, receipt_url, issued_at, refund]
+      description: Фіскальний чек продажу (ДО УЗГОДЖЕННЯ).
+      properties:
+        status:
+          type: string
+          enum: [pending, issued]
+        fiscal_number:
+          type: [string, 'null']
+        receipt_url:
+          type: [string, 'null']
+          format: uri
+        issued_at:
+          type: [string, 'null']
+          format: date-time
+        refund:
+          description: Чек повернення; `null`, якщо повернення не було.
+          oneOf:
+            - $ref: '#/components/schemas/FiscalReceiptState'
+            - type: 'null'
     OrderQr:
       type: object
-      required: [order_id, confirmation_code, status, qr_image, pickup_from, pickup_to, venue]
+      required: [order_id, confirmation_code, status, fiscal_receipt, qr_image, pickup_from, pickup_to, venue]
       properties:
         order_id:
           type: string
@@ -843,7 +918,14 @@ components:
           description: |
             - `awaiting_pickup` — клієнт ще не забрав замовлення.
             - `picked_up` — касир підтвердив видачу.
-          enum: [awaiting_pickup, picked_up]
+            - `refunded` — заклад оформив повернення; замовлення недійсне (ДО УЗГОДЖЕННЯ).
+          enum: [awaiting_pickup, picked_up, refunded]
+        fiscal_receipt:
+          x-agreement-status: pending
+          description: Фіскальний чек (ДО УЗГОДЖЕННЯ); `null`, якщо заклад не видає чеки.
+          oneOf:
+            - $ref: '#/components/schemas/BuyerFiscalReceipt'
+            - type: 'null'
         qr_image:
           type: object
           required: [mime_type, data_base64]

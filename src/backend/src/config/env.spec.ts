@@ -136,6 +136,70 @@ describe('validateEnv', () => {
   });
 });
 
+describe('fiscal receipt settings (PRD 6, NFR-FIS)', () => {
+  const fiscalKey = randomBytes(32).toString('base64');
+
+  it('keeps the module off and the provider fake by default, with no key needed', () => {
+    const env = validateEnv(valid);
+
+    expect(env.FISCAL_RECEIPTS_ENABLED).toBe(false);
+    expect(env.FISCAL_PROVIDER).toBe('fake');
+    expect(env.CHECKBOX_API_URL).toBe('https://api.checkbox.ua');
+    expect(env.FISCAL_KEY_ENCRYPTION_KEY).toBeUndefined();
+  });
+
+  it('turns the module on only with the exact value true and a 32-byte key', () => {
+    const env = validateEnv({ ...valid, FISCAL_RECEIPTS_ENABLED: 'true', FISCAL_KEY_ENCRYPTION_KEY: fiscalKey });
+
+    expect(env.FISCAL_RECEIPTS_ENABLED).toBe(true);
+    expect(env.FISCAL_KEY_ENCRYPTION_KEY).toBe(fiscalKey);
+  });
+
+  it.each(['TRUE', '1', 'yes', 'on'])('rejects FISCAL_RECEIPTS_ENABLED=%s instead of guessing', (value) => {
+    expect(() => validateEnv({ ...valid, FISCAL_RECEIPTS_ENABLED: value })).toThrow('FISCAL_RECEIPTS_ENABLED');
+  });
+
+  it('needs FISCAL_KEY_ENCRYPTION_KEY when the module is on and never prints a bad value', () => {
+    expect(() => validateEnv({ ...valid, FISCAL_RECEIPTS_ENABLED: 'true' })).toThrow('FISCAL_KEY_ENCRYPTION_KEY');
+    const bad = randomBytes(16).toString('base64');
+    expect(() => validateEnv({ ...valid, FISCAL_RECEIPTS_ENABLED: 'true', FISCAL_KEY_ENCRYPTION_KEY: bad })).toThrow(
+      'FISCAL_KEY_ENCRYPTION_KEY',
+    );
+    expect(() => validateEnv({ ...valid, FISCAL_RECEIPTS_ENABLED: 'true', FISCAL_KEY_ENCRYPTION_KEY: bad })).not.toThrow(bad);
+  });
+
+  it('refuses the POS key as the fiscal key (each module has its own key)', () => {
+    expect(() =>
+      validateEnv({ ...valid, FISCAL_RECEIPTS_ENABLED: 'true', FISCAL_KEY_ENCRYPTION_KEY: valid.POS_TOKEN_ENCRYPTION_KEY }),
+    ).toThrow('FISCAL_KEY_ENCRYPTION_KEY');
+  });
+
+  it('accepts only checkbox or fake as FISCAL_PROVIDER and only an http(s) CHECKBOX_API_URL', () => {
+    expect(validateEnv({ ...valid, FISCAL_PROVIDER: 'checkbox' }).FISCAL_PROVIDER).toBe('checkbox');
+    expect(() => validateEnv({ ...valid, FISCAL_PROVIDER: 'vchasno' })).toThrow('FISCAL_PROVIDER');
+    expect(() => validateEnv({ ...valid, CHECKBOX_API_URL: 'ftp://api.checkbox.ua' })).toThrow('CHECKBOX_API_URL');
+    expect(validateEnv({ ...valid, CHECKBOX_API_URL: 'https://dev-api.checkbox.ua/' }).CHECKBOX_API_URL).toBe(
+      'https://dev-api.checkbox.ua',
+    );
+  });
+
+  it('reads the same fiscal settings for the Worker', () => {
+    const env = validateWorkerEnv({
+      DATABASE_URL: valid.DATABASE_URL,
+      REDIS_URL: valid.REDIS_URL,
+      S3_ENDPOINT: valid.S3_ENDPOINT,
+      S3_BUCKET: valid.S3_BUCKET,
+      S3_ACCESS_KEY_ID: valid.S3_ACCESS_KEY_ID,
+      S3_SECRET_ACCESS_KEY: valid.S3_SECRET_ACCESS_KEY,
+      POS_TOKEN_ENCRYPTION_KEY: valid.POS_TOKEN_ENCRYPTION_KEY,
+      FISCAL_RECEIPTS_ENABLED: 'true',
+      FISCAL_KEY_ENCRYPTION_KEY: fiscalKey,
+    });
+
+    expect(env).toMatchObject({ FISCAL_RECEIPTS_ENABLED: true, FISCAL_PROVIDER: 'fake', FISCAL_KEY_ENCRYPTION_KEY: fiscalKey });
+  });
+});
+
 describe('validateWorkerEnv', () => {
   const worker = {
     DATABASE_URL: valid.DATABASE_URL,
