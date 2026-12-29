@@ -47,9 +47,9 @@ function journalHint(today: Today | null): string {
 }
 
 function shiftHint(today: Today | null): string {
-  if (!today || today.offered === 0) return 'Виставлено, продано, списано за день';
+  if (!today || today.offered === 0) return 'Виставлено, продано й не продано за день';
   if (today.unsold === 0) return `Сьогодні виставлено ${today.offered} шт · списань немає`;
-  return `Сьогодні списано ${today.unsold} шт · ${formatMoney(today.unsoldMinor)}`;
+  return `Сьогодні не продано ${today.unsold} шт · ${formatMoney(today.unsoldMinor)}`;
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
