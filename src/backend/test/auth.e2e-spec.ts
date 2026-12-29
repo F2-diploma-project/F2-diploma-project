@@ -214,6 +214,15 @@ describe('Staff authentication', () => {
       expect(retryAfter).toBeLessThanOrEqual(60);
       expect((response.body as ErrorBody).details?.retry_after_seconds).toBe(retryAfter);
     });
+
+    it('keeps the auth limit apart from other anonymous routes of the same IP: buyers loading photos do not block sign-in', async () => {
+      const unknownPhoto = '/v1/media/lots/00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000001.jpg';
+      for (let request = 1; request <= 31; request += 1) {
+        await t.http().get(unknownPhoto).expect(404);
+      }
+
+      await t.http().post('/v1/auth/login').send({ login: 'cashier.olena', password: TEST_PASSWORD }).expect(200);
+    });
   });
 
   describe('POST /v1/auth/refresh', () => {

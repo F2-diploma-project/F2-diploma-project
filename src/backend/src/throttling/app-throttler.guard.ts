@@ -6,7 +6,9 @@ import { ApiError } from '../common/api-error';
 
 /**
  * Rate limit per signed-in user (`rl:u:{user_id}`), per B2C API key (`rl:k:{key_id}`) or, on anonymous routes,
- * per client IP (`rl:ip:{ip}`). Runs after JwtAuthGuard and ApiKeyGuard, so the caller is already known.
+ * per client IP and controller (`rl:ip:{controller}:{ip}`): each anonymous route group has its own limit
+ * (sign-in 30, photos 120, Poster webhook 60 a minute), so traffic to one cannot use up another's.
+ * Runs after JwtAuthGuard and ApiKeyGuard, so the caller is already known.
  */
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {
@@ -20,8 +22,9 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     return Promise.resolve(`ip:${typeof req.ip === 'string' ? req.ip : 'unknown'}`);
   }
 
-  protected override generateKey(_context: ExecutionContext, tracker: string, name: string): string {
-    return name === 'default' ? `rl:${tracker}` : `rl:${name}:${tracker}`;
+  protected override generateKey(context: ExecutionContext, tracker: string, name: string): string {
+    const scoped = tracker.startsWith('ip:') ? `ip:${context.getClass().name}:${tracker.slice(3)}` : tracker;
+    return name === 'default' ? `rl:${scoped}` : `rl:${name}:${scoped}`;
   }
 
   protected override throwThrottlingException(
