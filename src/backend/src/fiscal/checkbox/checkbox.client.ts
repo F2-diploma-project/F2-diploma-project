@@ -1,5 +1,5 @@
 import { APP_VERSION } from '../../app-version';
-import { FiscalProviderError, type FiscalErrorCode } from '../fiscal-error-codes';
+import { type FiscalErrorCode, FiscalProviderError, FiscalSessionRejectedError } from '../fiscal-error-codes';
 import type {
   FiscalCredentials,
   FiscalProvider,
@@ -109,7 +109,7 @@ export class CheckboxClient implements FiscalProvider {
   async ensureShift(session: FiscalSession, credentials: FiscalCredentials): Promise<void> {
     if ((await this.shiftStatus(session)) === 'OPENED') return;
     const opened = await this.call('POST', '/api/v1/shifts', { session, licenseKey: credentials.licenseKey, body: {} });
-    if (opened.status === 401) throw new FiscalProviderError('credentials_rejected');
+    if (opened.status === 401) throw new FiscalSessionRejectedError();
     if (opened.status === 400 || opened.status === 403 || opened.status === 422) throw new FiscalProviderError('shift_open_failed');
     this.expectOk(opened);
     for (let waited = 0; waited <= this.pollTimeoutMs; waited += this.pollIntervalMs) {
@@ -139,7 +139,7 @@ export class CheckboxClient implements FiscalProvider {
         ...(request.refundOf === undefined ? {} : { related_receipt_id: request.refundOf }),
       },
     });
-    if (response.status === 401) throw new FiscalProviderError('credentials_rejected');
+    if (response.status === 401) throw new FiscalSessionRejectedError();
     if (response.status === 400 || response.status === 403 || response.status === 422) {
       throw new FiscalProviderError(this.isShiftError(response.body) ? 'shift_open_failed' : 'provider_rejected');
     }
@@ -156,14 +156,14 @@ export class CheckboxClient implements FiscalProvider {
   async getReceipt(session: FiscalSession, receiptId: string): Promise<FiscalProviderReceipt | null> {
     const response = await this.call('GET', `/api/v1/receipts/${encodeURIComponent(receiptId)}`, { session });
     if (response.status === 404) return null;
-    if (response.status === 401) throw new FiscalProviderError('credentials_rejected');
+    if (response.status === 401) throw new FiscalSessionRejectedError();
     this.expectOk(response);
     return toReceipt(response.body);
   }
 
   private async shiftStatus(session: FiscalSession): Promise<string | null> {
     const response = await this.call('GET', '/api/v1/cashier/shift', { session });
-    if (response.status === 401) throw new FiscalProviderError('credentials_rejected');
+    if (response.status === 401) throw new FiscalSessionRejectedError();
     if (response.status === 404) return null;
     this.expectOk(response);
     return isObject(response.body) && typeof response.body.status === 'string' ? response.body.status : null;

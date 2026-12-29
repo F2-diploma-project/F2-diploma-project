@@ -219,14 +219,14 @@ export const fiscalRepository = {
   },
 
   /** pending → sending in one UPDATE (one Worker wins); counts the attempt. Null if the receipt is not pending. */
-  async claim(db: Db, receiptId: string): Promise<ClaimedReceipt | null> {
+  async claim(db: Db, receiptId: string, maxAttempts: number): Promise<ClaimedReceipt | null> {
     const result = await db.query<ClaimedRow>(
       `UPDATE fiscal_receipts
        SET status = 'sending', attempts = attempts + 1, claimed_at = clock_timestamp(), updated_at = clock_timestamp()
-       WHERE id = $1 AND status = 'pending'
+       WHERE id = $1 AND status = 'pending' AND attempts < $2
        RETURNING id, venue_id, order_id, kind, related_receipt_id, attempts, submitted_at, item_code, item_name,
                  quantity, unit_price_minor, total_minor`,
-      [receiptId],
+      [receiptId, maxAttempts],
     );
     const row = result.rows[0];
     if (!row) return null;
@@ -266,6 +266,77 @@ export const fiscalRepository = {
       [receiptId, receipt.fiscalCode, receipt.serial, receipt.taxUrl, receipt.isTest, receipt.fiscalDate],
     );
     return (result.rowCount ?? 0) > 0;
+  },
+
+  /** Status of the receipt's order; the fiscal module reads the orders table, never its repository. */
+  async orderStatus(db: Db, orderId: string, lock: '' | 'FOR SHARE' = ''): Promise<string | null> {
+    const result = await db.query<{ status: string }>(`SELECT status::text AS status FROM orders WHERE order_id = $1 ${lock}`, [orderId]);
+    return result.rows[0]?.status ?? null;
+  },
+
+  /** A pending refund receipt for an issued sale receipt; a repeat does nothing. Returns the new receipt id. */
+  async insertPendingRefund(db: Db, saleReceiptId: string): Promise<string | null> {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO fiscal_receipts (venue_id, order_id, kind, related_receipt_id, item_code, item_name, quantity,
+                                    unit_price_minor, total_minor)
+       SELECT venue_id, order_id, 'refund', id, item_code, item_name, quantity, unit_price_minor, total_minor
+       FROM fiscal_receipts WHERE id = $1 AND kind = 'sale' AND status = 'issued'
+       ON CONFLICT (order_id, kind) DO NOTHING
+       RETURNING id`,
+      [saleReceiptId],
+    );
+    return result.rows[0]?.id ?? null;
+  },
+
+  /** A sale receipt that never reached the tax service, of an order refunded meanwhile (U1). */
+  async markCancelled(db: Db, receiptId: string): Promise<void> {
+    await db.query(
+      `UPDATE fiscal_receipts SET status = 'cancelled', claimed_at = NULL, error_code = NULL, updated_at = clock_timestamp()
+       WHERE id = $1 AND status IN ('pending', 'sending', 'failed')`,
+      [receiptId],
+    );
+  },
+
+  /** The provider refused the stored keys: the admin has to connect the cash register again. */
+  async markConnectionError(db: Db, venueId: string, code: FiscalErrorCode): Promise<void> {
+    await db.query(
+      `UPDATE fiscal_connections SET status = 'error', last_error_code = $2, updated_at = clock_timestamp() WHERE venue_id = $1`,
+      [venueId, code],
+    );
+  },
+
+  /**
+   * Maintenance pass (FR-FIS-07): with the module off every waiting receipt fails as `disabled`; otherwise a
+   * receipt stuck in `sending` for 5 minutes goes back to `pending` (or fails when its attempts are spent) and the
+   * ids of `pending` receipts older than a minute are returned to be queued again. `cancelled` is never touched.
+   */
+  async sweep(db: Db, moduleEnabled: boolean, maxAttempts: number): Promise<string[]> {
+    if (!moduleEnabled) {
+      await db.query(
+        `UPDATE fiscal_receipts SET status = 'failed', error_code = 'disabled', claimed_at = NULL, updated_at = clock_timestamp()
+         WHERE status IN ('pending', 'sending')`,
+      );
+      return [];
+    }
+    await db.query(
+      `UPDATE fiscal_receipts
+       SET status = CASE WHEN attempts >= $1 THEN 'failed'::fiscal_receipt_status ELSE 'pending'::fiscal_receipt_status END,
+           error_code = CASE WHEN attempts >= $1 THEN 'provider_unavailable' ELSE NULL END,
+           claimed_at = NULL, updated_at = clock_timestamp()
+       WHERE status = 'sending' AND claimed_at < clock_timestamp() - interval '5 minutes'`,
+      [maxAttempts],
+    );
+    await db.query(
+      `UPDATE fiscal_receipts SET status = 'failed', error_code = 'provider_unavailable', updated_at = clock_timestamp()
+       WHERE status = 'pending' AND attempts >= $1`,
+      [maxAttempts],
+    );
+    const result = await db.query<{ id: string }>(
+      `SELECT id FROM fiscal_receipts
+       WHERE status = 'pending' AND (created_at < clock_timestamp() - interval '60 seconds' OR updated_at < clock_timestamp() - interval '60 seconds')
+       ORDER BY created_at LIMIT 500`,
+    );
+    return result.rows.map((row) => row.id);
   },
 
   /** sending → pending: the next attempt claims it again. */

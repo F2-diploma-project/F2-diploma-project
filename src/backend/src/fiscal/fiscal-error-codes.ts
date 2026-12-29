@@ -32,3 +32,14 @@ export class FiscalProviderError extends Error {
     this.name = 'FiscalProviderError';
   }
 }
+
+/**
+ * The provider refused the access token of an authenticated call (HTTP 401): the cached cashier session is stale.
+ * The Worker signs in again once; a second refusal stays credentials_rejected.
+ */
+export class FiscalSessionRejectedError extends FiscalProviderError {
+  constructor() {
+    super('credentials_rejected');
+    this.name = 'FiscalSessionRejectedError';
+  }
+}
