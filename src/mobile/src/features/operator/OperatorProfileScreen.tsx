@@ -33,14 +33,11 @@ export function OperatorProfileScreen({ login, roleLabel = 'Оператор п�
             <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{roleLabel}</Text>
           </View>
         </View>
-        <View style={[card, { paddingHorizontal: t.space.lg, paddingVertical: t.space.md, gap: t.space.md }]}>
-          <View style={[styles.row, { gap: t.space.md }]}>
-            <View style={[styles.avatar, { width: t.size.plate, height: t.size.plate, backgroundColor: c.primaryContainer, borderRadius: t.radius.plate }]}>
-              <Icon name="dark_mode" color={c.primary} size={t.size.iconSm} />
-            </View>
-            <Text style={[t.type.bodyLarge, { color: c.onSurface }]}>Тема</Text>
+        <View style={[card, { paddingVertical: t.space.xs }]}>
+          <SettingsRow icon="dark_mode" title="Тема" />
+          <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.md }}>
+            <SegmentTabs items={themes} value={t.preference} onChange={t.setPreference} />
           </View>
-          <SegmentTabs items={themes} value={t.preference} onChange={t.setPreference} />
         </View>
         <View style={[card, { paddingVertical: t.space.xs }]}>
           <SettingsRow icon="logout" title="Вийти" tone="error" onPress={onSignOut} />

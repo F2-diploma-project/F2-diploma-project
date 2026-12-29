@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../theme';
 import { colors } from '../../../theme/tokens';
 import { Banner } from '../Banner';
-import { BottomNav } from '../BottomNav';
+import { BottomNav, navWidth } from '../BottomNav';
 import { CameraFab } from '../CameraFab';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Toggle } from '../Toggle';
@@ -27,14 +27,15 @@ describe('LotCard', () => {
   it('показує назву, ціну, стару ціну й знижку', async () => {
     await wrap(<LotCard lot={{ ...lot, quantity: 3 }} />);
     expect(screen.getByText('Кіш зі шпинатом')).toBeOnTheScreen();
-    expect(screen.getByText('60 ₴')).toBeOnTheScreen();
-    expect(screen.getByText('120 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('60,00 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('120,00 ₴')).toBeOnTheScreen();
     expect(screen.getByText('−50 %')).toBeOnTheScreen();
     expect(screen.queryByTestId('low-stock')).toBeNull();
   });
-  it('«Лишився останній» — позначка з іконкою, а не лише колір', async () => {
+  it('«Лишився останній» — позначка з іконкою поруч із часом видачі, час не зникає (П15)', async () => {
     await wrap(<LotCard lot={lot} />);
     expect(screen.getByTestId('low-stock')).toHaveTextContent('Лишився останній');
+    expect(screen.getByText('1 шт · до 21:00')).toBeOnTheScreen();
     expect(screen.getByTestId('icon-timer', { includeHiddenElements: true })).toBeOnTheScreen();
   });
   it('мітка «Сюрприз» — лише коли її ввімкнено, з іконкою пакунка (TC-14.1, TC-14.2)', async () => {
@@ -44,10 +45,10 @@ describe('LotCard', () => {
   });
   it('сюрприз показує орієнтовну вартість «~» і знижку від неї, як у макеті «Лоти · сюрприз»', async () => {
     await wrap(<LotCard lot={{ ...lot, name: 'Сюрприз · Випічка', base_price_minor: 13000, regular_price_minor: null, estimated_value_minor: 26000, is_surprise: true, quantity: 5 }} showSurpriseTag />);
-    expect(screen.getByText('130 ₴')).toBeOnTheScreen();
-    expect(screen.getByText('~260 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('130,00 ₴')).toBeOnTheScreen();
+    expect(screen.getByText('~260,00 ₴')).toBeOnTheScreen();
     expect(screen.getByText('−50 %')).toBeOnTheScreen();
-    expect(screen.getByLabelText(/Сюрприз · Випічка, 130 ₴, орієнтовна вартість 260 ₴/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Сюрприз · Випічка, 130,00 ₴, орієнтовна вартість 260,00 ₴/)).toBeOnTheScreen();
   });
   it('без властивості мітки «Сюрприз» немає — звичайний лот і набір (TC-14.4)', async () => {
     await wrap(<LotCard lot={{ ...lot, quantity: 5 }} />);
@@ -55,7 +56,16 @@ describe('LotCard', () => {
   });
   it('доступна назва для читача екрана', async () => {
     await wrap(<LotCard lot={lot} />);
-    expect(screen.getByLabelText('Кіш зі шпинатом, 60 ₴ замість 120 ₴, Лишився останній')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Кіш зі шпинатом, 60,00 ₴ замість 120,00 ₴, 1 шт · до 21:00, Лишився останній')).toBeOnTheScreen();
+  });
+  it('чернетка з ціною, не нижчою за звичайну, — мітка «Перевірте ціну» (П20)', async () => {
+    await wrap(<LotCard lot={{ ...lot, status: 'draft', quantity: 2, base_price_minor: 13000 }} />);
+    expect(screen.getByTestId('check-price')).toHaveTextContent('Перевірте ціну');
+    expect(screen.getByTestId('icon-warning', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+  it('дубль чернетки — мітка «Така чернетка вже є» (П9)', async () => {
+    await wrap(<LotCard lot={{ ...lot, status: 'draft', quantity: 2 }} duplicate />);
+    expect(screen.getByTestId('duplicate')).toHaveTextContent('Така чернетка вже є');
   });
 });
 
@@ -67,6 +77,22 @@ describe('SegmentTabs', () => {
     expect(screen.getByRole('tab', { name: 'Активні · 4' })).toBeSelected();
     await user.press(screen.getByRole('tab', { name: 'Чернетки · 2' }));
     expect(onChange).toHaveBeenCalledWith('b');
+  });
+
+  it('зона натискання ≥ 48, підпис переноситься без обрізання (Д2, П17)', async () => {
+    await wrap(<SegmentTabs value="a" onChange={jest.fn()} items={[{ value: 'a', label: 'Світла' }, { value: 'b', label: 'Як у системі' }]} />);
+    const tab = screen.getByRole('tab', { name: 'Як у системі' });
+    expect(tab).toHaveStyle({ minHeight: 44 });
+    expect(tab.props.hitSlop).toEqual({ top: 4, bottom: 4, left: 0, right: 0 });
+    expect(screen.getByText('Як у системі')).not.toHaveProp('numberOfLines');
+  });
+});
+
+describe('navWidth (П22)', () => {
+  it('не ширша за екран мінус відступи 12 з боків', () => {
+    expect(navWidth(5, 375)).toBe(351);
+    expect(navWidth(5, 430)).toBe(388);
+    expect(navWidth(3, 375)).toBe(264);
   });
 });
 

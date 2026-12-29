@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
+import { AppButton, Banner, FieldHint, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
 import { formatMoney, formatPrice, formatTime, toMinor } from '../../data/format';
 import type { MenuItem, MenuService } from '../../data/menu';
 import { LotError, type LotsService, type PhotoFile, type StaffLot, type SurpriseQuote } from '../../data/types';
@@ -275,7 +275,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                     />
                   );
                 })}
-                {touched[1] && stepOneErrors.menuItemIds ? <Text style={[t.type.bodySmall, { color: c.error }]}>{stepOneErrors.menuItemIds}</Text> : null}
+                <FieldHint type="error">{touched[1] ? stepOneErrors.menuItemIds : null}</FieldHint>
               </View>
               {quote && quote.allergens.length > 0 ? (
                 <View style={{ gap: t.space.xs }}>

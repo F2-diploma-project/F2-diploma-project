@@ -74,9 +74,9 @@ export function VenueCard({ venue, service, onPress, action }: { venue: Platform
       >
         <VenuePhoto source={photo} size={t.size.thumb} suspended={venue.status === 'suspended'} />
         <View style={[styles.flex, { gap: 2 }]}>
-          <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={1}>{venue.name}</Text>
-          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]} numberOfLines={1}>{venue.address}</Text>
-          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]} numberOfLines={1}>{action ? (venue.status === 'suspended' ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)) : venueCounts(venue)}</Text>
+          <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{venue.name}</Text>
+          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{venue.address}</Text>
+          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{action ? (venue.status === 'suspended' ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)) : venueCounts(venue)}</Text>
           {action ? null : (
             <View style={{ marginTop: t.space.xs }}>
               <VenueStatusLabel status={venue.status} />

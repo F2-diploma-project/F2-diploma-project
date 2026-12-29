@@ -15,17 +15,31 @@ const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMo
 
 describe('Експорт для бухгалтера', () => {
   it('7 днів: таблиця з усіма колонками й рядками файла', async () => {
-    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} onClose={jest.fn()} share={jest.fn()} />);
+    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} share={jest.fn()} />);
     expect(await screen.findByText('15–21 грудня · 29 рядків')).toBeOnTheScreen();
     const head = screen.getByTestId('table-head');
     for (const col of ['Дата', 'Час', 'Тип', 'Позиція', 'Кількість', 'Ціна, ₴', 'Сума, ₴', 'Видано']) expect(within(head).getByText(col)).toBeOnTheScreen();
     expect(screen.getAllByTestId('table-row')).toHaveLength(29);
+    // П11: дати як у застосунку, а не «2026-12-21»; праворуч — затінення, що таблиця гортається
+    expect(within(screen.getAllByTestId('table-row')[0]).getByText(/^\d{1,2} груд\.$/)).toBeOnTheScreen();
+    expect(screen.queryByText(/^2026-12-/)).toBeNull();
+    expect(screen.getByTestId('table-fade')).toBeOnTheScreen();
+    // П25: лише стрілка «Назад»
+    expect(screen.queryByRole('button', { name: 'Закрити' })).toBeNull();
+  });
+
+  it('період «Вчора» (П11)', async () => {
+    const user = userEvent.setup();
+    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} share={jest.fn()} />);
+    await screen.findByText('15–21 грудня · 29 рядків');
+    await user.press(screen.getByRole('tab', { name: 'Вчора' }));
+    expect(await screen.findByText(/^20 грудня · \d+ рядк/)).toBeOnTheScreen();
   });
 
   it('«Поділитися файлом» віддає той самий файл з назвою за період', async () => {
     const share = jest.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
-    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} onClose={jest.fn()} share={share} />);
+    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} share={share} />);
     await screen.findAllByTestId('table-row');
     await user.press(screen.getByRole('button', { name: 'Поділитися файлом' }));
     expect(share).toHaveBeenCalledWith('sales-2026-12-15-2026-12-21.csv', expect.stringContaining('Дата;Час;Тип;Позиція'));
@@ -33,14 +47,14 @@ describe('Експорт для бухгалтера', () => {
 
   it('не вдалося поділитися — банер, файл лишається', async () => {
     const user = userEvent.setup();
-    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} onClose={jest.fn()} share={jest.fn().mockRejectedValue(new Error('x'))} />);
+    await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} share={jest.fn().mockRejectedValue(new Error('x'))} />);
     await screen.findAllByTestId('table-row');
     await user.press(screen.getByRole('button', { name: 'Поділитися файлом' }));
     expect(await screen.findByText('Не вдалося поділитися файлом. Спробуйте ще раз.')).toBeOnTheScreen();
   });
 
   it('немає продажів — порожній стан без кнопки', async () => {
-    await wrap(<ExportScreen service={service({ sales: 'none' })} now={now} onBack={jest.fn()} onClose={jest.fn()} share={jest.fn()} />);
+    await wrap(<ExportScreen service={service({ sales: 'none' })} now={now} onBack={jest.fn()} share={jest.fn()} />);
     expect(await screen.findByRole('header', { name: 'Немає що вивантажити' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Поділитися файлом' })).toBeNull();
   });

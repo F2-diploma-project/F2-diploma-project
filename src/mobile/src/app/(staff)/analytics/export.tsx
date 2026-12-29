@@ -8,5 +8,5 @@ export default function AccountantExport() {
   const router = useRouter();
   const { session } = useAuth();
   if (session?.role !== 'admin') return <Redirect href="/lots" />;
-  return <ExportScreen service={analyticsService} onBack={() => router.back()} onClose={() => router.dismissTo('/analytics')} />;
+  return <ExportScreen service={analyticsService} onBack={() => router.back()} />;
 }

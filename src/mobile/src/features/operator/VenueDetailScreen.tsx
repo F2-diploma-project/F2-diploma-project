@@ -84,7 +84,7 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
           <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
             <VenuePhoto source={photo} size={t.size.thumbLg} suspended={suspended} />
             <View style={[styles.flex, { gap: 2 }]}>
-              <Text style={[t.type.titleSmall, { color: c.onSurface }]}>{venue.name}</Text>
+              <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{venue.name}</Text>
               <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{suspended ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)}</Text>
               <View style={{ marginTop: t.space.xs }}>
                 <VenueStatusLabel status={venue.status} />
@@ -96,7 +96,7 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
           <SettingsDivider />
           <SettingsRow icon="schedule" title="Часовий пояс" subtitle={timezoneLabel(venue.timezone)} />
         </View>
-        <Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface, marginTop: t.space.lg, marginBottom: t.space.xs }]}>Адміністратори</Text>
+        <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface, marginTop: t.space.lg, marginBottom: t.space.xs }]}>Адміністратори</Text>
         {venue.admins.map((a) => (
           <StaffCard
             key={a.id}

@@ -5202,6 +5202,7 @@ components:
         - estimated_value_manual
         - price_manual
         - photo_url
+        - regular_price_minor
         - status
         - source
         - below_cost
@@ -5274,7 +5275,15 @@ components:
           description: Ціну введено вручну (інакше — підказка системи).
         photo_url:
           type: [string, 'null']
-          description: Службова адреса фото пакунка (з токеном персоналу); `null` — фото немає (звичайні лоти завжди).
+          description: |
+            Фото лота. Сюрприз — службова адреса фото пакунка (з токеном персоналу). Лот з позиції меню — фото
+            цієї позиції (`MenuItem.photo_url`). `null` — фото немає (набір, лот поза меню, позиція без фото).
+        regular_price_minor:
+          type: [integer, 'null']
+          minimum: 1
+          description: |
+            «Звичайна ціна» (закреслена поруч з ціною лота), у копійках. Лот з позиції меню — поточна ціна позиції;
+            набір — його повна ціна (`regular_price_minor` під час створення). `null` — лот поза меню, сюрприз.
         status:
           $ref: '#/components/schemas/VenueLotStatus'
         source:
@@ -6233,7 +6242,8 @@ components:
           type: [string, 'null']
           format: uri
           description: |
-            Публічне посилання на фото лота. Для лота-сюрпризу — фото пакунка на хості цього API
+            Публічне посилання на фото лота. Лот з позиції меню — фото цієї позиції (`null`, якщо в позиції фото немає);
+            набір і лот поза меню — `null`. Для лота-сюрпризу — фото пакунка на хості цього API
             (`/v1/media/lots/{lotId}/{fileId}.jpg`, без токена, кешується назавжди: нове фото — нова адреса);
             `null`, якщо фото немає.
         is_surprise:

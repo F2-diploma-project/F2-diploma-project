@@ -40,6 +40,9 @@ export interface LotRecord {
   fromPos: boolean;
   /** Cost price of the linked menu item; null without a link or a known cost. */
   menuCostPriceMinor: number | null;
+  /** Price and photo of the linked menu item: the lot's «звичайна ціна» and photo; null without a link. */
+  menuPriceMinor: number | null;
+  menuPhotoUrl: string | null;
   /** The venue's minimum markup over the cost (PRD 4.12). */
   minMarkupPercent: number;
   /** «Знижка до закриття» (PRD 6): the menu price the steps are taken off; null for a surprise. */
@@ -129,6 +132,8 @@ interface LotRow {
   position_at: string;
   from_pos: boolean;
   menu_cost_price_minor: number | null;
+  menu_price_minor: number | null;
+  menu_photo_url: string | null;
   min_markup_percent: number;
   reference_price_minor: number | null;
   closing_discount: boolean;
@@ -156,6 +161,10 @@ function lotColumns(status: string): string {
   l.pos_import_date IS NOT NULL AS from_pos,
   (SELECT m.cost_price_minor FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
     AS menu_cost_price_minor,
+  (SELECT m.base_price_minor FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
+    AS menu_price_minor,
+  (SELECT m.photo_url FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
+    AS menu_photo_url,
   (SELECT pv.min_markup_percent FROM venues pv WHERE pv.id = l.venue_id) AS min_markup_percent,
   l.reference_price_minor, l.closing_discount, l.closing_discount_percent, l.is_surprise,
   (SELECT pv.timezone FROM venues pv WHERE pv.id = l.venue_id) AS venue_timezone,
@@ -228,6 +237,8 @@ function toRecord(row: LotRow): LotRecord {
     position: { at: row.position_at, id: row.id },
     fromPos: row.from_pos,
     menuCostPriceMinor: row.menu_cost_price_minor,
+    menuPriceMinor: row.menu_price_minor,
+    menuPhotoUrl: row.menu_photo_url,
     minMarkupPercent: row.min_markup_percent,
     referencePriceMinor: row.reference_price_minor,
     closingDiscount: row.closing_discount,

@@ -31,10 +31,10 @@ export function MenuItemCard({ item, onPress }: { item: MenuItem; onPress: () =>
         {item.photo !== null ? <Image source={imageSource(item.photo)} style={styles.photo} /> : <Icon name="image" color={c.outline} />}
       </View>
       <View style={[styles.text, { gap: t.space.xs }]}>
-        <Text style={[t.type.titleMedium, { color: c.onSurface }]} numberOfLines={2}>{item.name}</Text>
+        <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{item.name}</Text>
         <SourceLabel source={item.source} />
       </View>
-      <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{price}</Text>
+      <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{price}</Text>
       <Icon name="chevron_right" color={c.onSurfaceVariant} />
     </Pressable>
   );

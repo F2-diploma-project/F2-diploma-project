@@ -50,10 +50,11 @@ export const parseRange = (v: string): [string, string] | null => {
   return TIME.test(from) && TIME.test(to) ? [from, to] : null;
 };
 
-const validate = (f: Form, isNew: boolean) => {
+/** `regularMinor` — звичайна ціна: введена (новий лот) чи з лота (чернетка з фото) — перевірка однакова для всіх (П1). */
+const validate = (f: Form, isNew: boolean, regularMinor: number | null) => {
   const qty = Number(f.quantity);
   const price = toMinor(f.price);
-  const regular = toMinor(f.regular);
+  const regular = isNew ? toMinor(f.regular) : regularMinor;
   const range = parseRange(f.pickup);
   let pickup: string | null;
   if (isNew) pickup = !range ? 'Час у форматі 19:00 – 21:00' : minutes(range[1]) <= minutes(range[0]) ? 'Кінець раніше за початок' : null;
@@ -63,7 +64,7 @@ const validate = (f: Form, isNew: boolean) => {
     quantity: Number.isInteger(qty) && qty >= 1 ? null : 'Щонайменше 1',
     pickup,
     regular: !isNew || !f.regular.trim() ? null : regular === null || regular < 1 ? 'Вкажіть ціну, наприклад 95' : null,
-    price: price === null || price < 1 ? 'Вкажіть ціну' : isNew && regular !== null && regular > 0 && price >= regular ? 'Нова ціна має бути нижчою за звичайну' : null,
+    price: price === null || price < 1 ? 'Вкажіть ціну' : regular !== null && regular > 0 && price >= regular ? 'Нова ціна має бути нижчою за звичайну' : null,
   };
 };
 
@@ -146,7 +147,8 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   /** Адміністратор бачить поріг «Не в збиток» із сумою. */
   admin?: boolean;
   onBack: () => void;
-  onSaved: () => void;
+  /** Статус збереженого лота: опублікований повертає на «Активні», чернетка — на «Чернетки». */
+  onSaved: (status: StaffLot['status']) => void;
   onPublished: (lotId: string) => void;
 }) {
   const t = useTheme();
@@ -198,7 +200,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
 
   const dirty = photo !== null || (initial !== null && fingerprint(form) !== initial);
   const leave = () => (dirty ? setConfirmExit(true) : onBack());
-  const errors = validate(form, isNew);
+  const errors = validate(form, isNew, lot.regular_price_minor);
   const show = (k: keyof typeof errors) => (touched ? errors[k] : null);
   const priceMinor = toMinor(form.price) ?? 0;
   const regularMinor = isNew ? toMinor(form.regular) : lot.regular_price_minor;
@@ -252,7 +254,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
         await service.publish(updated.id);
         onPublished(updated.id);
       } else {
-        onSaved();
+        onSaved(updated.status);
       }
     } catch (e) {
       const code = e instanceof LotError ? e.code : 'NETWORK';
@@ -273,7 +275,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
-      {isNew ? <TopBar title="Нова чернетка" onClose={leave} /> : <TopBar title="Чернетка лота" onBack={leave} />}
+      {isNew ? <TopBar title="Нова чернетка" onClose={leave} /> : <TopBar title={isDraft ? 'Чернетка лота' : 'Лот'} onBack={leave} />}
       <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цьому лоті не збережуться." confirmLabel="Вийти без збереження" cancelLabel="Лишитися" destructive onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
@@ -282,7 +284,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
           <View testID="draft-fields" style={{ gap: t.space.sm }}>
           <TextField {...field('Назва', 'name')} value={form.name} onChangeText={(name) => set({ name })} />
           <View style={[styles.row, styles.top, { gap: t.space.md }]}>
-            <TextField {...field('Кількість', 'quantity')} containerStyle={styles.flex} value={form.quantity} onChangeText={(quantity) => set({ quantity })} keyboardType="number-pad" />
+            <TextField {...field(isNew || isDraft ? 'Кількість' : 'Залишок', 'quantity')} containerStyle={styles.flex} value={form.quantity} onChangeText={(quantity) => set({ quantity })} keyboardType="number-pad" />
             <TextField {...field(isNew ? 'Час видачі' : 'Забрати до', 'pickup')} containerStyle={styles.flex} value={form.pickup} onChangeText={(pickup) => set({ pickup })} keyboardType="numbers-and-punctuation" />
           </View>
           {isNew ? (
@@ -299,7 +301,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
             </View>
           ) : (
             <TextField
-              {...field('Нова ціна, ₴', 'price')}
+              {...field(isDraft ? 'Нова ціна, ₴' : 'Ціна, ₴', 'price')}
               hint={belowCost ?? (lot.regular_price_minor ? `Звичайна ціна ${formatPrice(lot.regular_price_minor)}${discount ? ` · знижка ${discount.replace('−', '')}` : ''}`.replace(/ /g, ' ') : null)}
               value={form.price}
               onChangeText={(price) => set({ price })}

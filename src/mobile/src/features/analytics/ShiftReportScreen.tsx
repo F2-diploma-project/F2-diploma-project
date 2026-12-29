@@ -77,7 +77,7 @@ function ItemCard({ item }: { item: ShiftReportItem }) {
 }
 
 /** «Звіт за зміну»: що виставили на продаж за день закладу і що з цим сталося (рішення Марії 2026-12-15 і 2026-12-20). */
-export function ShiftReportScreen({ service, onBack, onClose, now = systemNow }: { service: AnalyticsService; onBack: () => void; onClose: () => void; now?: () => Date }) {
+export function ShiftReportScreen({ service, onBack, now = systemNow }: { service: AnalyticsService; onBack: () => void; now?: () => Date }) {
   const t = useTheme();
   const c = t.colors;
   const [day, setDay] = useState<Day>('today');
@@ -120,13 +120,16 @@ export function ShiftReportScreen({ service, onBack, onClose, now = systemNow }:
   } else {
     const { report } = load;
     const s = report.totals;
+    // Продане = видано + чекає видачі + не забрали; «чекає» показуємо, щоб числа сходились (П5 експертної оцінки).
+    const awaiting = Math.max(0, s.sold - s.redeemed - s.not_picked_up);
+    const soldParts = [`${s.sold} шт`, `видано ${s.redeemed}`, ...(awaiting > 0 ? [`чекає ${awaiting}`] : []), `не забрали ${s.not_picked_up}`];
     body = (
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl, gap: t.space.sm }}>
         <View style={[styles.row, styles.stretch, { gap: t.space.md, marginBottom: t.space.sm }]}>
-          <MetricCard icon="paid" label="Продано" value={formatMoney(s.sold_minor)} delta={`${s.sold} шт · видано ${s.redeemed} · не забрали ${s.not_picked_up}`} tone="muted" />
-          <MetricCard icon="inventory_2" label="Списано" value={formatMoney(s.unsold_minor)} delta={`${s.unsold} шт · ще в продажу ${s.on_sale}`} tone="muted" />
+          <MetricCard icon="paid" label="Продано" value={formatMoney(s.sold_minor)} delta={soldParts.join(' · ')} tone="muted" />
+          <MetricCard icon="inventory_2" label="Не продано" value={formatMoney(s.unsold_minor)} delta={`${s.unsold} шт · ще в продажу ${s.on_sale}`} tone="muted" />
         </View>
-        <Text style={[t.type.labelLarge, { color: c.onSurfaceVariant }]}>{`Позиції · ${weekdayName(report.date)}, ${dayMonth(report.date)} · виставлено ${s.offered} шт`}</Text>
+        <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>{`Позиції · ${weekdayName(report.date)}, ${dayMonth(report.date)} · виставлено ${s.offered} шт`}</Text>
         {report.items.map((item) => (
           <ItemCard key={item.lot_id} item={item} />
         ))}
@@ -136,7 +139,7 @@ export function ShiftReportScreen({ service, onBack, onClose, now = systemNow }:
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
-      <TopBar title="Звіт за зміну" onBack={onBack} onClose={onClose} />
+      <TopBar title="Звіт за зміну" onBack={onBack} />
       <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
         <SegmentTabs
           items={DAYS}

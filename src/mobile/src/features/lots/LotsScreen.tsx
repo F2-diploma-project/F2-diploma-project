@@ -32,6 +32,11 @@ const EMPTY_TEXT: Record<Tab, [string, string]> = {
   sold_out: ['Розпроданих лотів немає', 'Тут будуть лоти, які вже купили повністю.'],
 };
 
+const nameKey = (name: string) => name.trim().toLocaleLowerCase('uk');
+
+/** Скільки тримається повідомлення з «Скасувати»: 10 с — касир із зайнятими руками встигне (П12, WCAG 2.2.1). */
+export const UNDO_MS = 10_000;
+
 export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onNewSurprise, onOpenSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
   const navInset = useBottomNavInset();
   const bottomInset = bottomInsetProp ?? navInset;
@@ -83,7 +88,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
       setToastFor(undefined);
       setBulkToast(false);
       setUndoProblem(null);
-    }, 5000);
+    }, UNDO_MS);
     return () => clearTimeout(timer);
   }, [toastFor, bulkToast, undoProblem]);
 
@@ -101,10 +106,11 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
     reload();
   };
 
-  // Сюрприз — у майстрі сюрпризу (чернетка й опублікований, PRD 4.13.7); звичайний лот — як раніше, лише чернетка.
+  // Сюрприз — у майстрі сюрпризу (чернетка й опублікований, PRD 4.13.7); звичайний лот — у редакторі лота
+  // (чернетка й опублікований: деталі й «Знижувати до закриття», рішення Марії 2026-12-29).
   const openHandler = (lot: StaffLot) => {
     if (lot.is_surprise) return onOpenSurprise && (lot.status === 'draft' || lot.status === 'active') ? () => onOpenSurprise(lot.id) : undefined;
-    return lot.status === 'draft' && onOpenLot ? () => onOpenLot(lot.id) : undefined;
+    return (lot.status === 'draft' || lot.status === 'active') && onOpenLot ? () => onOpenLot(lot.id) : undefined;
   };
 
   // Кнопка дизайн-системи «Button» (Outlined, «+»), як «Додати позицію вручну» в «Меню»; на «Розпроданих» її немає.
@@ -117,6 +123,10 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
     { value: 'draft' as const, label: label('Чернетки', counts?.draft) },
     { value: 'sold_out' as const, label: label('Розпродані', counts?.sold_out) },
   ];
+
+  // П9: дві чернетки з однаковою назвою (стара й нова з фото) — позначаємо обидві, щоб касир помітив дубль.
+  const draftNames = load.state === 'ready' ? load.lots.filter((l) => l.status === 'draft').map((l) => nameKey(l.name)) : [];
+  const duplicateNames = new Set(draftNames.filter((n, i) => draftNames.indexOf(n) !== i));
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
@@ -132,7 +142,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
       {load.state === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator color={c.primary} size="large" />
-          <Text style={[t.type.bodyLarge, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Завантажуємо лоти…</Text>
+          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Завантажуємо лоти…</Text>
         </View>
       ) : load.state === 'error' ? (
         <View style={styles.center}>
@@ -142,7 +152,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         <FlatList
           data={shown}
           keyExtractor={(l) => l.id}
-          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} onPress={openHandler(item)} />}
+          renderItem={({ item }) => <LotCard lot={item} showSurpriseTag={item.is_surprise === true} duplicate={item.status === 'draft' && duplicateNames.has(nameKey(item.name))} onPress={openHandler(item)} />}
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
             tab === 'draft' && load.lots.length > 0 && !searching ? (

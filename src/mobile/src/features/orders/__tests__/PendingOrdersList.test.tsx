@@ -19,7 +19,7 @@ describe('Очікують видачі', () => {
     const user = userEvent.setup();
     await wrap(<PendingOrdersList orders={[order('a'), order('b')]} loaded onOpen={onOpen} bottomInset={0} />);
     expect(screen.getByText('Лот a × 2')).toBeOnTheScreen();
-    expect(screen.getAllByText('138 ₴')).toHaveLength(2);
+    expect(screen.getAllByText('138,00 ₴')).toHaveLength(2);
     await user.press(screen.getByRole('button', { name: /^Лот b × 2/ }));
     expect(onOpen).toHaveBeenCalledWith('b');
   });

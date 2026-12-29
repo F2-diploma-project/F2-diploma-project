@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../theme';
 import { createMockLotsService, FIXTURE_LOTS } from '../../../data/mockLots';
-import { LotsScreen } from '../LotsScreen';
+import { LotsScreen, UNDO_MS } from '../LotsScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 
@@ -90,6 +90,16 @@ describe('Екран «Лоти» касира', () => {
       await user.press(await screen.findByLabelText(/^Сюрприз · Випічка/));
       expect(onOpenSurprise).toHaveBeenCalledTimes(1);
       expect(onOpenLot).not.toHaveBeenCalled();
+    });
+
+    it('активний звичайний лот відкривається в редакторі лота', async () => {
+      const user = userEvent.setup();
+      const service = createMockLotsService({ delayMs: 0 });
+      const [active] = await service.list('active');
+      const onOpenLot = jest.fn();
+      await render(<ThemeProvider><LotsScreen service={service} onOpenLot={onOpenLot} /></ThemeProvider>);
+      await user.press(await screen.findByLabelText(new RegExp(`^${active.name}`)));
+      expect(onOpenLot).toHaveBeenCalledWith(active.id);
     });
 
     it('без обробника кнопки немає', async () => {
@@ -190,5 +200,19 @@ describe('Екран «Лоти» касира', () => {
       await user.press(screen.getByRole('tab', { name: 'Чернетки · 2' }));
       expect(await screen.findByText('Сирник із родзинками')).toBeOnTheScreen();
     });
+  });
+});
+
+describe('Лоти: знахідки UX-оцінки', () => {
+  it('дві чернетки з однаковою назвою — обидві з міткою «Така чернетка вже є» (П9)', async () => {
+    const service = createMockLotsService({ delayMs: 0 });
+    const [draft] = await service.list('draft');
+    await service.create({ name: ` ${draft.name.toUpperCase()} `, base_price_minor: 3000, quantity: 1, pickup_from: draft.pickup_to, pickup_to: draft.pickup_to, allergens: [] });
+    await render(<ThemeProvider><LotsScreen service={service} initialTab="draft" /></ThemeProvider>);
+    await waitFor(() => expect(screen.getAllByTestId('duplicate')).toHaveLength(2));
+  });
+
+  it('повідомлення з «Скасувати» тримається 10 с (П12)', () => {
+    expect(UNDO_MS).toBe(10_000);
   });
 });

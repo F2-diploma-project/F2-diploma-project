@@ -1,6 +1,6 @@
 import { Slot, router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { act, userEvent } from '@testing-library/react-native';
+import { act, userEvent, within } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme';
 import { AuthProvider } from '../data/auth';
 import { MOCK_ACCOUNTS } from '../data/mockAuth';
@@ -163,6 +163,8 @@ describe('Профіль', () => {
     expect(await screen.findByText('Як видати замовлення')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Назад' }));
     await user.press(await screen.findByRole('button', { name: 'Вийти' }));
+    // П21: вихід — після підтвердження в діалозі
+    await user.press(within(await screen.findByTestId('sign-out-dialog')).getByRole('button', { name: 'Вийти' }));
     expect(await screen.findByRole('header', { name: 'Вхід для персоналу' })).toBeOnTheScreen();
   });
 });
@@ -244,10 +246,10 @@ describe('Історія екранів після збереження й пу�
     expect(router.canGoBack()).toBe(false);
   }, 30000);
 
-  it('«Зберегти» у «Знайдено на фото» повертає на наявні «Лоти», без зайвих екранів позаду', async () => {
+  it('«Готово» у «Знайдено на фото» повертає на наявні «Лоти», без зайвих екранів позаду', async () => {
     const user = userEvent.setup();
     await openResults(user);
-    await user.press(await screen.findByRole('button', { name: 'Зберегти' }));
+    await user.press(await screen.findByRole('button', { name: 'Готово' }));
     expect(await screen.findByRole('header', { name: 'Лоти' }, { timeout: 5000 })).toBeOnTheScreen();
     expect(router.canGoBack()).toBe(false);
   }, 30000);
