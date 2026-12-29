@@ -82,4 +82,12 @@ describe('типографіка', () => {
   it('title/medium — 16/20: назви на двох рядках не розходяться (рішення Марії)', () => {
     expect(typeScale.titleMedium).toMatchObject({ fontSize: 16, lineHeight: 20 });
   });
+
+  it('щільніші інтервали й міжлітерний 0, як у Figma (рішення Марії 2026-12-29)', () => {
+    expect(typeScale.titleLarge).toMatchObject({ fontSize: 22, lineHeight: 26 });
+    expect(typeScale.titleSmall).toMatchObject({ fontSize: 14, lineHeight: 18 });
+    expect(typeScale.labelLarge).toMatchObject({ fontSize: 14, lineHeight: 18 });
+    expect(typeScale.bodyLarge).toMatchObject({ fontSize: 16, lineHeight: 20 });
+    for (const style of Object.values(typeScale)) expect(style.letterSpacing).toBe(0);
+  });
 });
