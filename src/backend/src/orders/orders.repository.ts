@@ -15,6 +15,8 @@ export interface OrderRecord {
   confirmationCode: string;
   remainingQuantity: number;
   status: OrderStatus;
+  /** The B2C API key that confirmed the order; null for an old order whose creator is unknown. */
+  apiKeyId: string | null;
 }
 
 export interface NewOrder extends Omit<OrderRecord, 'status'> {
@@ -33,6 +35,7 @@ interface OrderRow {
   confirmation_code: string;
   remaining_quantity: number;
   status: OrderStatus;
+  api_key_id: string | null;
 }
 
 function toRecord(row: OrderRow): OrderRecord {
@@ -47,6 +50,7 @@ function toRecord(row: OrderRow): OrderRecord {
     confirmationCode: row.confirmation_code,
     remainingQuantity: row.remaining_quantity,
     status: row.status,
+    apiKeyId: row.api_key_id,
   };
 }
 
@@ -127,7 +131,7 @@ export const ordersRepository = {
   async find(db: Db, orderId: string): Promise<OrderRecord | null> {
     const result = await db.query<OrderRow>(
       `SELECT order_id, venue_id, lot_id, quantity, unit_price_minor, currency, request_hash,
-              confirmation_code, remaining_quantity, status
+              confirmation_code, remaining_quantity, status, api_key_id
        FROM orders WHERE order_id = $1`,
       [orderId],
     );
@@ -139,8 +143,8 @@ export const ordersRepository = {
   async insert(client: PoolClient, order: NewOrder): Promise<void> {
     await client.query(
       `INSERT INTO orders (order_id, venue_id, lot_id, quantity, unit_price_minor, currency, purchased_at,
-                           request_hash, confirmation_code, remaining_quantity)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                           request_hash, confirmation_code, remaining_quantity, api_key_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         order.orderId,
         order.venueId,
@@ -152,6 +156,7 @@ export const ordersRepository = {
         order.requestHash,
         order.confirmationCode,
         order.remainingQuantity,
+        order.apiKeyId,
       ],
     );
     await client.query('INSERT INTO qr_tokens (order_id, token_hash) VALUES ($1, $2)', [order.orderId, order.tokenHash]);

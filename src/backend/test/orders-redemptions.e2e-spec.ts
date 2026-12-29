@@ -226,6 +226,19 @@ describe('Orders (B2C) and redemptions (staff)', () => {
       expect((await lotQuantity(lotId)).quantity).toBe(3);
     });
 
+    it('answers a repeat of the same order from another B2C key with 409 ORDER_ID_CONFLICT, without its code', async () => {
+      const lotId = await activeLot();
+      const body = orderBody(lotId);
+      await confirm(body).expect(201);
+      const otherKey = (await createApiKey(t.pool, 'other-partner')).key;
+
+      const response = await t.http().post('/v1/orders').set('X-API-Key', otherKey).send(body).expect(409);
+
+      expect(response.body).toMatchObject({ code: 'ORDER_ID_CONFLICT', details: { order_id: body.order_id } });
+      expect(JSON.stringify(response.body)).not.toContain('confirmation_code');
+      expect((await lotQuantity(lotId)).quantity).toBe(3);
+    });
+
     it('rejects the same order_id with other data with 409 ORDER_ID_CONFLICT', async () => {
       const lotId = await activeLot();
       const body = orderBody(lotId);
@@ -341,6 +354,28 @@ describe('Orders (B2C) and redemptions (staff)', () => {
       });
       expect(Buffer.from(qr.qr_image.data_base64, 'base64').subarray(0, 8)).toEqual(PNG_SIGNATURE);
       expect(second.body).toEqual(first.body);
+    });
+
+    it('answers 404 ORDER_NOT_FOUND to another B2C key, exactly as for an unknown order', async () => {
+      const lotId = await activeLot();
+      const body = orderBody(lotId);
+      await confirm(body).expect(201);
+      const otherKey = (await createApiKey(t.pool, 'other-partner')).key;
+
+      const response = await t.http().get(`/v1/orders/${body.order_id as string}/qr`).set('X-API-Key', otherKey).expect(404);
+
+      expect(response.body).toMatchObject({ code: 'ORDER_NOT_FOUND', details: { order_id: body.order_id } });
+      await t.http().get(`/v1/orders/${body.order_id as string}/qr`).set(...withKey()).expect(200);
+    });
+
+    it('answers 404 to every key for an old order that no key was recorded for', async () => {
+      const lotId = await activeLot();
+      const body = orderBody(lotId);
+      await confirm(body).expect(201);
+      await t.pool.query('UPDATE orders SET api_key_id = NULL WHERE order_id = $1', [body.order_id]);
+
+      await t.http().get(`/v1/orders/${body.order_id as string}/qr`).set(...withKey()).expect(404);
+      await confirm(body).expect(409);
     });
 
     it('answers an unknown order with 404 ORDER_NOT_FOUND', async () => {
