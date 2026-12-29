@@ -233,9 +233,9 @@ describe('Замовлення', () => {
     expect(redeem).toHaveBeenCalledTimes(1);
   });
 
-  it('немає зв’язку — пояснення й повтор', async () => {
+  it('немає звʼязку — пояснення й повтор', async () => {
     await wrap(<OrderScreen service={createMockBackend({ delayMs: 0, fail: true }).pickup} pickupRef={{ confirmation_code: FIXTURE_ORDERS.awaiting.code }} {...handlers()} />);
-    expect(await screen.findByText('Немає зв’язку')).toBeOnTheScreen();
+    expect(await screen.findByText('Немає звʼязку')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
   });
 });

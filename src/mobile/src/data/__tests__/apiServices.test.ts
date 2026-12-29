@@ -31,7 +31,7 @@ describe('вхід через бекенд', () => {
     ['401 → невірний логін або пароль', json(401, { code: 'INVALID_CREDENTIALS', message: 'x' }), { code: 'INVALID_CREDENTIALS' }],
     ['423 → заблоковано, з часом', json(423, { code: 'ACCOUNT_LOCKED', message: 'x', details: { locked_until: '2026-12-07T12:15:00.000Z' } }), { code: 'ACCOUNT_LOCKED', lockedUntil: '2026-12-07T12:15:00.000Z' }],
     ['429 → забагато спроб', json(429, { code: 'RATE_LIMITED', message: 'x', details: { retry_after_seconds: 30 } }), { code: 'TOO_MANY_REQUESTS' }],
-    ['немає зв’язку', 'offline' as const, { code: 'NETWORK' }],
+    ['немає звʼязку', 'offline' as const, { code: 'NETWORK' }],
     ['збій сервера', json(500, { code: 'INTERNAL_ERROR', message: 'x' }), { code: 'NETWORK' }],
   ])('%s', async (_name, reply, expected) => {
     const t = setup({ 'POST /v1/auth/login': [reply] });
@@ -48,7 +48,7 @@ describe('вхід через бекенд', () => {
     expect(t.storage.dump()).toEqual({});
   });
 
-  it('вихід без зв’язку однаково стирає вхід з телефона', async () => {
+  it('вихід без звʼязку однаково стирає вхід з телефона', async () => {
     const t = setup({ 'POST /v1/auth/login': [json(200, tokenPair(1))], 'GET /v1/venue/me': [json(200, ME_ADMIN)], 'POST /v1/auth/logout': ['offline'] });
     await t.auth.login('admin.maria', 'correct-horse-battery');
     await expect(t.auth.logout!()).resolves.toBeUndefined();

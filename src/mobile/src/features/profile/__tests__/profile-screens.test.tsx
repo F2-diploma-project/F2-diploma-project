@@ -18,7 +18,7 @@ const wrap = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
 const handlers = () => ({ onNotifications: jest.fn(), onHelp: jest.fn(), onSignOut: jest.fn() });
 
 describe('Профіль касира', () => {
-  it('картка працівника: ініціали, ім’я, роль, заклад', async () => {
+  it('картка працівника: ініціали, імʼя, роль, заклад', async () => {
     await wrap(<ProfileScreen login="cashier.olena" service={createMockBackend({ delayMs: 0 }).profile} {...handlers()} />);
     expect(await screen.findByText('Олена Коваль')).toBeOnTheScreen();
     expect(screen.getByText('ОК')).toBeOnTheScreen();
@@ -67,7 +67,7 @@ describe('Профіль касира', () => {
     expect(await screen.findByText(/^Версія \d+\.\d+/)).toBeOnTheScreen();
   });
 
-  it('немає зв’язку — пояснення й повтор; налаштування й «Вийти» доступні', async () => {
+  it('немає звʼязку — пояснення й повтор; налаштування й «Вийти» доступні', async () => {
     await wrap(<ProfileScreen login="cashier.olena" service={createMockBackend({ delayMs: 0, fail: true }).profile} {...handlers()} />);
     expect(await screen.findByText('Не вдалося завантажити профіль')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
@@ -264,7 +264,7 @@ describe('Ціни лотів (TC-12.6)', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('немає зв’язку при завантаженні — «Спробувати ще раз»', async () => {
+  it('немає звʼязку при завантаженні — «Спробувати ще раз»', async () => {
     const backend = createMockBackend({ delayMs: 0 });
     jest.spyOn(backend.pricing, 'get').mockRejectedValueOnce(new PricingError('NETWORK'));
     await wrap(<PricingSettingsScreen service={backend.pricing} onBack={jest.fn()} onSaved={jest.fn()} />);

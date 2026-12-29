@@ -42,7 +42,7 @@ export function dateRange(from: string, to: string): string {
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Заголовок дня в журналі: «Сьогодні, неділя 21 грудня», «Вчора, субота 20 грудня», «П’ятниця, 19 грудня». */
+/** Заголовок дня в журналі: «Сьогодні, неділя 21 грудня», «Вчора, субота 20 грудня», «Пʼятниця, 19 грудня». */
 export function dayTitle(date: string, today: string): string {
   if (date === today) return `Сьогодні, ${weekdayName(date)} ${dayMonth(date)}`;
   if (date === addDays(today, -1)) return `Вчора, ${weekdayName(date)} ${dayMonth(date)}`;

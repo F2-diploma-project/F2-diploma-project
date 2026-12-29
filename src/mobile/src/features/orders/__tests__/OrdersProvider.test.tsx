@@ -85,7 +85,7 @@ describe('опитування нових замовлень', () => {
     expect(result.current.pendingCount).toBe(2);
   });
 
-  it('видане замовлення зникає, нового не з’являється', async () => {
+  it('видане замовлення зникає, нового не зʼявляється', async () => {
     const { result, set } = await setup([order('a'), order('b')]);
     await flush();
     set([order('b')]);
