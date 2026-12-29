@@ -7,13 +7,14 @@ import { AppButton, Banner, EmptyState, Tag, TopBar } from '../../components/ui'
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { nameBesideSurpriseTag } from '../../data/surprise';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../../data/pickup';
+import { useConnection } from '../../data/offline/connection';
 import { size, space, useTheme } from '../../theme';
 
 type Load =
   | { state: 'loading' }
   | { state: 'ready'; order: OrderPreview }
   | { state: 'not_found' }
-  | { state: 'error'; code: 'NETWORK' | 'RATE_LIMITED' };
+  | { state: 'error'; code: 'NETWORK' | 'RATE_LIMITED' | 'OFFLINE_NO_DATA' | 'OFFLINE_AMBIGUOUS' };
 
 interface Props {
   service: PickupService;
@@ -26,6 +27,19 @@ interface Props {
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
+function lookupErrorCode(e: unknown): Extract<Load, { state: 'error' }>['code'] {
+  if (e instanceof PickupError && (e.code === 'RATE_LIMITED' || e.code === 'OFFLINE_NO_DATA' || e.code === 'OFFLINE_AMBIGUOUS')) return e.code;
+  return 'NETWORK';
+}
+
+/** Тексти помилок перегляду; `OFFLINE_*` — без звʼязку (PRD 8, FR-8.23). */
+const ERROR_TEXT: Record<Extract<Load, { state: 'error' }>['code'], { icon: IconName; title: string; text: string }> = {
+  NETWORK: { icon: 'cloud_off', title: 'Немає звʼязку', text: 'Не вдалося перевірити замовлення. Перевірте інтернет і спробуйте ще раз.' },
+  RATE_LIMITED: { icon: 'timer', title: 'Забагато спроб', text: 'Код вводили надто часто. Зачекайте хвилину й спробуйте ще раз.' },
+  OFFLINE_NO_DATA: { icon: 'cloud_off', title: 'Немає замовлень на сьогодні', text: 'Підключіться до інтернету, щоб завантажити замовлення.' },
+  OFFLINE_AMBIGUOUS: { icon: 'cloud_off', title: 'Не вдалося перевірити код', text: 'Код підходить до кількох замовлень. Дочекайтеся звʼязку.' },
+};
+
 function ActionButton({ label, onPress, mode, icon, busy }: { label: string; onPress: () => void; mode: 'filled' | 'outlined'; icon?: IconName; busy: boolean }) {
   return <AppButton variant={mode} label={label} onPress={onPress} icon={icon} disabled={busy} loading={busy && mode === 'filled'} />;
 }
@@ -35,6 +49,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
   const t = useTheme();
   const c = t.colors;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const { state: network } = useConnection();
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState(false);
   // Захист від подвійної видачі: другий натиск під час запиту ігнорується ще до оновлення стану.
@@ -50,7 +65,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
       (e: unknown) => {
         if (!alive) return;
         if (e instanceof PickupError && e.code === 'TOKEN_NOT_FOUND') setLoad({ state: 'not_found' });
-        else setLoad({ state: 'error', code: e instanceof PickupError && e.code === 'RATE_LIMITED' ? 'RATE_LIMITED' : 'NETWORK' });
+        else setLoad({ state: 'error', code: lookupErrorCode(e) });
       },
     );
     return () => {
@@ -96,7 +111,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
           icon="error"
           tone="error"
           title="Код не знайдено"
-          text="Такого замовлення в цьому закладі немає. Перевірте, чи покупець показує код саме вашого закладу."
+          text={network === 'offline' ? 'Серед збережених замовлень на сьогодні такого коду немає. Перевірте код або дочекайтеся звʼязку.' : 'Такого замовлення в цьому закладі немає. Перевірте, чи покупець показує код саме вашого закладу.'}
           actions={
             <>
               <ActionButton label="Сканувати ще раз" onPress={onScan} mode="filled" icon="qr_code_scanner" busy={busy} />
@@ -107,13 +122,13 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
       </View>
     );
   } else if (load.state === 'error') {
-    const limited = load.code === 'RATE_LIMITED';
+    const shown = ERROR_TEXT[load.code];
     body = (
       <View style={styles.center}>
         <EmptyState
-          icon={limited ? 'timer' : 'cloud_off'}
-          title={limited ? 'Забагато спроб' : 'Немає звʼязку'}
-          text={limited ? 'Код вводили надто часто. Зачекайте хвилину й спробуйте ще раз.' : 'Не вдалося перевірити замовлення. Перевірте інтернет і спробуйте ще раз.'}
+          icon={shown.icon}
+          title={shown.title}
+          text={shown.text}
           actions={
             <>
               <ActionButton label="Спробувати ще раз" onPress={reload} mode="filled" busy={busy} />
@@ -164,7 +179,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
         {banner}
         <View style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
           <View style={styles.row}>
-            <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>Код {order.confirmation_code}</Text>
+            <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{order.confirmation_code === '' ? 'Замовлення за QR-кодом' : `Код ${order.confirmation_code}`}</Text>
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>
           </View>
           <View style={[styles.row, { gap: t.space.md }]}>
@@ -177,6 +192,12 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
               {order.is_surprise ? (
                 <View style={styles.tagRow}>
                   <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" />
+                </View>
+              ) : null}
+              {/* Знайдено за копією без звʼязку (PRD 8, FR-8.8): остаточно код перевірить сервер. */}
+              {order.offline === true ? (
+                <View style={styles.tagRow}>
+                  <Tag testID="offline-tag" icon="cloud_off" label="Перевірено без звʼязку" tone="neutral" />
                 </View>
               ) : null}
             </View>

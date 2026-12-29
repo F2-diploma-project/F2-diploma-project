@@ -21,6 +21,8 @@ export interface OrderPreview {
   pickup_to: string;
   status: OrderStatus;
   redeemed_at: string | null;
+  /** Знайдено без звʼязку — за відбитком у копії замовлень (PRD 8); остаточно код перевірить сервер. */
+  offline?: boolean;
 }
 
 /** `POST /v1/venue/redemptions` → `Redemption`. */
@@ -36,7 +38,8 @@ export interface Redemption {
 /** Замовлення визначається QR-токеном або кодом підтвердження (рівно одне). */
 export type PickupRef = { token: string } | { confirmation_code: string };
 
-export type PickupErrorCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED' | 'RATE_LIMITED' | 'NETWORK';
+/** `OFFLINE_*` — без звʼязку (PRD 8): немає сьогоднішньої копії замовлень / код підійшов до кількох замовлень. */
+export type PickupErrorCode = 'TOKEN_NOT_FOUND' | 'TOKEN_ALREADY_USED' | 'TOKEN_EXPIRED' | 'ORDER_REFUNDED' | 'RATE_LIMITED' | 'NETWORK' | 'OFFLINE_NO_DATA' | 'OFFLINE_AMBIGUOUS';
 
 export class PickupError extends Error {
   constructor(

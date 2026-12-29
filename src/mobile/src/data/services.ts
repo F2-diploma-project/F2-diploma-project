@@ -34,6 +34,7 @@ import type { RecognitionService } from './recognition';
 import type { StaffService } from './staff';
 import type { LotsService } from './types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createOfflineLookup, withOfflineLookup } from './offline/check';
 import { connection } from './offline/connection';
 import { createSnapshotStore, withOffline } from './offline/snapshot';
 
@@ -85,12 +86,12 @@ function build(): Services {
       // Копія даних належить парі (людина, заклад): заклад відомий після профілю.
       async me(login) {
         const me = await profile.me(login);
-        offlineSnapshots.setScope({ login: me.staff.login, venueId: me.venue.id });
+        offlineSnapshots.setScope({ login: me.staff.login, venueId: me.venue.id, timezone: me.venue.timezone });
         return me;
       },
     },
     lots: withOffline(createApiLotsService(client), { list: (status) => `lots.list.${status}`, counts: () => 'lots.counts' }, offline),
-    pickup: createApiPickupService(client),
+    pickup: withOfflineLookup(createApiPickupService(client), createOfflineLookup({ snapshots: offlineSnapshots, storage: AsyncStorage }), connection),
     orders: withOffline(createApiOrdersService(client), { list: () => 'orders.list' }, { ...offline, strip: ['fiscal_receipt'] }),
     staff: createApiStaffService(client),
     menu: withOffline(createApiMenuService(client), { categories: () => 'menu.categories', list: (categoryId) => `menu.list.${categoryId ?? 'all'}` }, offline),

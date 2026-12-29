@@ -15,6 +15,8 @@ export interface SnapshotStorage {
 export interface SnapshotScope {
   login: string;
   venueId: string;
+  /** Часовий пояс закладу: «сьогодні» для видачі без звʼязку рахується за ним (FR-8.23). */
+  timezone?: string;
 }
 
 export interface Snapshot<T> {
