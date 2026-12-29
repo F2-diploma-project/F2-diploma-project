@@ -8,5 +8,5 @@ export default function SalesJournal() {
   const router = useRouter();
   const { session } = useAuth();
   if (session?.role !== 'admin') return <Redirect href="/lots" />;
-  return <SalesJournalScreen service={analyticsService} onBack={() => router.back()} onClose={() => router.dismissTo('/analytics')} />;
+  return <SalesJournalScreen service={analyticsService} onBack={() => router.back()} onClose={() => router.dismissTo('/analytics')} onOpenOrder={(id) => router.push(`/orders/${id}`)} />;
 }

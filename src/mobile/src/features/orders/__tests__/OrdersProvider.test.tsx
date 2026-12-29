@@ -30,7 +30,7 @@ function fakeService(initial: VenueOrder[]) {
     if (current instanceof Error) throw current;
     return current;
   });
-  const service: OrdersService = { list, get: async () => order('x') };
+  const service: OrdersService = { list, get: async () => order('x'), retryReceipt: jest.fn(), refund: jest.fn() };
   return { service, list, set: (next: VenueOrder[] | Error) => (current = next) };
 }
 

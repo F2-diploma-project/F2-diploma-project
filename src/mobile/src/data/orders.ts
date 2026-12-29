@@ -25,9 +25,33 @@ export interface VenueOrder {
   today: boolean;
   /** Вікно видачі вже закінчилося. */
   expired: boolean;
+  /** Лише для адміністратора: фіскальний чек (`FiscalReceipt`); у касира ключа немає. */
+  fiscal_receipt?: OrderReceipt | null;
 }
 
-export type OrdersErrorCode = 'NOT_FOUND' | 'NETWORK';
+/** Стан чека для персоналу (`FiscalReceiptState`): `pending` — формується. */
+export interface ReceiptState {
+  status: 'pending' | 'issued' | 'failed';
+  fiscal_number: string | null;
+  receipt_url: string | null;
+  issued_at: string | null;
+  error_code: string | null;
+}
+
+/** Чек продажу з чеком повернення (`FiscalReceipt`). */
+export interface OrderReceipt extends ReceiptState {
+  refund: ReceiptState | null;
+}
+
+/** Мітка чека: колір + іконка + текст (правила дизайну). */
+export function receiptTag(receipt: ReceiptState, kind: 'sale' | 'refund' = 'sale'): { label: string; icon: 'receipt_long' | 'schedule' | 'error'; tone: 'info' | 'neutral' | 'error' } {
+  const prefix = kind === 'sale' ? 'Чек' : 'Чек повернення';
+  if (receipt.status === 'issued') return { label: `${prefix} видано`, icon: 'receipt_long', tone: 'info' };
+  if (receipt.status === 'failed') return { label: `${prefix} не видано`, icon: 'error', tone: 'error' };
+  return { label: `${prefix} формується`, icon: 'schedule', tone: 'neutral' };
+}
+
+export type OrdersErrorCode = 'NOT_FOUND' | 'NOT_RETRYABLE' | 'ALREADY_REFUNDED' | 'FORBIDDEN' | 'NETWORK';
 
 export class OrdersError extends Error {
   constructor(public readonly code: OrdersErrorCode) {
@@ -40,6 +64,10 @@ export interface OrdersService {
   list(): Promise<VenueOrder[]>;
   /** Одне замовлення свого закладу в будь-якому статусі. */
   get(orderId: string): Promise<VenueOrder>;
+  /** «Спробувати ще раз» для чека, який не видано (лише адміністратор). */
+  retryReceipt(orderId: string): Promise<OrderReceipt>;
+  /** «Оформити повернення» (лише адміністратор). */
+  refund(orderId: string): Promise<VenueOrder>;
   /** Лише заглушка в режимі розробки: додати нове замовлення, щоб побачити картку без сервера. */
   simulateNew?(): Promise<void>;
 }

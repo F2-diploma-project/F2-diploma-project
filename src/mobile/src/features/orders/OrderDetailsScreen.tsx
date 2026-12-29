@@ -5,6 +5,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { AppButton, Banner, EmptyState, Tag, TopBar, type TagTone } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { OrdersError, type OrdersService, type VenueOrder } from '../../data/orders';
+import { FiscalReceiptBlock } from './FiscalReceiptBlock';
 import { size, space, useTheme } from '../../theme';
 
 type Load = { state: 'loading' } | { state: 'ready'; order: VenueOrder } | { state: 'not_found' } | { state: 'error' };
@@ -19,6 +20,7 @@ interface Props {
 
 /** Статус — колір + іконка + текст (не лише колір). */
 export function orderStatus(order: VenueOrder): { label: string; icon: IconName; tone: TagTone } {
+  if (order.status === 'refunded') return { label: 'Повернено', icon: 'cached', tone: 'neutral' };
   if (order.status === 'picked_up') return { label: 'Видано', icon: 'check_circle', tone: 'neutral' };
   if (order.expired) return { label: 'Вікно минуло', icon: 'error', tone: 'error' };
   return { label: 'Очікує видачі', icon: 'schedule', tone: 'info' };
@@ -107,6 +109,7 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
             </Text>
           </View>
         </View>
+        {order.fiscal_receipt ? <FiscalReceiptBlock receipt={order.fiscal_receipt} onRetry={() => service.retryReceipt(order.order_id)} /> : null}
       </ScrollView>
     );
   }

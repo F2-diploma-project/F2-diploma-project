@@ -1,7 +1,7 @@
 import type { PhotoSource } from './types';
 /** Типи й правила «Видачі» — відповідають `docs/api/openapi.yaml` (Redemptions). */
 
-export type OrderStatus = 'awaiting_pickup' | 'picked_up';
+export type OrderStatus = 'awaiting_pickup' | 'picked_up' | 'refunded';
 
 /** `POST /v1/venue/redemptions/lookup` → `OrderPreview`. */
 export interface OrderPreview {

@@ -1,4 +1,4 @@
-import { render, screen, userEvent, within } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import type { AnalyticsService } from '../../../data/analytics';
 import { createMockBackend } from '../../../data/mockStore';
@@ -56,5 +56,45 @@ describe('Журнал продажів', () => {
   it('немає зв’язку — повтор', async () => {
     await open(service({ fail: true }));
     expect(await screen.findByRole('button', { name: 'Спробувати ще раз' })).toBeOnTheScreen();
+  });
+});
+
+describe('Журнал продажів: чеки й повернення', () => {
+  const receipt = (status: 'pending' | 'issued' | 'failed') => ({ status, fiscal_number: null, receipt_url: null, issued_at: null, error_code: null, refund: null });
+
+  it('мітка чека поруч зі станом видачі; повернений продаж — «Повернено»; картка відкриває замовлення', async () => {
+    const base = service();
+    const s: AnalyticsService = {
+      ...base,
+      sales: async (query) => {
+        const journal = await base.sales(query);
+        const marks = [receipt('issued'), receipt('pending'), receipt('failed'), null];
+        return {
+          ...journal,
+          items: journal.items.map((item, i) => ({ ...item, ...(i === 3 ? { state: 'refunded' as const } : {}), fiscal_receipt: marks[i] ?? null })),
+        };
+      },
+    };
+    const onOpenOrder = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<SalesJournalScreen service={s} now={now} onBack={jest.fn()} onClose={jest.fn()} onOpenOrder={onOpenOrder} />);
+
+    const cards = await screen.findAllByTestId('sale-card');
+    expect(within(cards[0]).getByText('Чек видано')).toBeOnTheScreen();
+    expect(within(cards[1]).getByText('Чек формується')).toBeOnTheScreen();
+    expect(within(cards[2]).getByText('Чек не видано')).toBeOnTheScreen();
+    expect(within(cards[3]).getByText('Повернено')).toBeOnTheScreen();
+    expect(within(cards[3]).queryByText(/^Чек /)).toBeNull();
+    await user.press(cards[0]);
+    expect(onOpenOrder).toHaveBeenCalledWith(expect.any(String));
+  });
+
+  it('фільтр «Повернено»', async () => {
+    const user = userEvent.setup();
+    await open();
+    await screen.findAllByTestId('sale-card');
+    expect(screen.getByRole('radio', { name: 'Повернено' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('radio', { name: 'Повернено' }));
+    await waitFor(() => expect(screen.queryAllByTestId('sale-card')).toHaveLength(0));
   });
 });
