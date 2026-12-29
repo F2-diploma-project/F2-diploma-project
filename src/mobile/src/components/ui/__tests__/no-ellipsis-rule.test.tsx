@@ -44,7 +44,7 @@ describe('Правило тексту: без обрізання трьома к
     expect(bad).toEqual([]);
   });
 
-  it('графік за 30 днів: п’ять дат за звичайного шрифту', async () => {
+  it('графік за 30 днів: пʼять дат за звичайного шрифту', async () => {
     mockFontScale = 1;
     await render(<ThemeProvider><SalesChart points={month} period="month" /></ThemeProvider>);
     expect(screen.getAllByTestId('chart-date', { includeHiddenElements: true })).toHaveLength(5);
