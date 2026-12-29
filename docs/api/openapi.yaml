@@ -62,6 +62,8 @@ tags:
     description: Підключення закладів і ключі API (роль `operator`).
   - name: POS
     description: Підключення каси Poster та імпорт меню (роль `admin`).
+  - name: Fiscal
+    description: Фіскальні чеки через програмний РРО Checkbox (роль `admin`); модуль вимикається змінною `FISCAL_RECEIPTS_ENABLED`.
   - name: Lots
     description: Лоти для B2C-модуля.
   - name: Orders
@@ -1608,6 +1610,91 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/venue/fiscal-connection:
+    get:
+      tags: [Fiscal]
+      operationId: getFiscalConnection
+      summary: Стан каси Checkbox закладу
+      description: 'Роль: `admin`; заклад — з JWT. Ключ ліцензії й PIN-код ніколи не повертаються. Модуль вимкнено (`FISCAL_RECEIPTS_ENABLED=false`) — `404`.'
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: 'Каса закладу (або `connected: false`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalConnection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Fiscal]
+      operationId: putFiscalConnection
+      summary: Підключення каси Checkbox або перемикач «Видавати чеки»
+      description: |
+        Роль: `admin`; заклад — з JWT. Тіло — один із двох варіантів:
+
+        - **Ключі** (`license_key` + `pin_code`, необов'язково `enabled`, типово `true`): система входить касиром у
+          Checkbox; Checkbox відхилив ключі — `400 VALIDATION_ERROR` з `details.fields: [{ field: pin_code, issue:
+          credentials_rejected }]`, нічого не збережено; Checkbox недоступний — `503`. Ключі шифруються (AES-256-GCM)
+          окремим ключем `FISCAL_KEY_ENCRYPTION_KEY`. Повторний виклик замінює ключі. Не більше 5 спроб за 10 хвилин на
+          адміністратора — далі `429`.
+        - **Перемикач** (`enabled` без ключів): каси немає — `404`. `enabled: false` переводить чеки в черзі у `failed`
+          (`disabled`).
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiscalConnectionInput'
+      responses:
+        '200':
+          description: Касу підключено або перемикач змінено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiscalConnection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Fiscal]
+      operationId: deleteFiscalConnection
+      summary: Відключити касу
+      description: 'Роль: `admin`. Ключі видаляються, видані чеки лишаються; чеки в черзі отримують `failed` (`not_connected`). Повтор — теж `204`.'
+      x-required-roles: [admin]
+      responses:
+        '204':
+          description: Касу відключено.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/venue/pos-connection/imports:
     get:
       tags: [POS]
@@ -3911,6 +3998,46 @@ components:
           type: [string, 'null']
           format: date-time
 
+    FiscalConnection:
+      type: object
+      required: [connected, provider, enabled, status, last_error_code, connected_at]
+      additionalProperties: false
+      properties:
+        connected:
+          type: boolean
+        provider:
+          type: [string, 'null']
+          enum: [checkbox, fake, null]
+          description: '`fake` — демо-провайдер без мережі (тести, CI).'
+        enabled:
+          type: boolean
+          description: Перемикач «Видавати чеки».
+        status:
+          type: [string, 'null']
+          enum: [connected, error, null]
+          description: '`error` — Checkbox відхилив збережені ключі; потрібно підключити касу знову.'
+        last_error_code:
+          type: [string, 'null']
+          enum: [credentials_rejected, key_mismatch, provider_rejected, internal_error, null]
+        connected_at:
+          type: [string, 'null']
+          format: date-time
+    FiscalConnectionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        license_key:
+          type: string
+          minLength: 8
+          maxLength: 128
+          pattern: '^\S+$'
+          description: Ключ ліцензії каси Checkbox.
+        pin_code:
+          type: string
+          pattern: '^[0-9]{4,16}$'
+          description: PIN-код касира Checkbox.
+        enabled:
+          type: boolean
     PosConnection:
       type: object
       required:

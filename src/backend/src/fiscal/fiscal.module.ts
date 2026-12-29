@@ -3,10 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { SALE_RECEIPTS_WRITER } from '../common/sale-receipts.port';
 import type { Env } from '../config/env';
 import { DatabaseModule } from '../database/database.module';
+import { RedisModule } from '../redis/redis.module';
+import { FiscalConnectionService } from './fiscal-connection.service';
 import { fiscalCoreProviders } from './fiscal-settings';
 import { FiscalQueue } from './fiscal.queue';
 import { FISCAL_QUEUE } from './fiscal.tokens';
 import { SaleReceiptsAdapter } from './sale-receipts.adapter';
+import { VenueFiscalController } from './venue-fiscal.controller';
 
 /**
  * Fiscal receipts through a ПРРО (PRD 6), API side. Global, so the orders module can take SALE_RECEIPTS_WRITER as an
@@ -14,9 +17,11 @@ import { SaleReceiptsAdapter } from './sale-receipts.adapter';
  */
 @Global()
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, RedisModule],
+  controllers: [VenueFiscalController],
   providers: [
     ...fiscalCoreProviders,
+    FiscalConnectionService,
     SaleReceiptsAdapter,
     { provide: SALE_RECEIPTS_WRITER, useExisting: SaleReceiptsAdapter },
     {

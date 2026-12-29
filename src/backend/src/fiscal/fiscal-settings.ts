@@ -2,13 +2,13 @@ import type { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretCipher } from '../common/secret-cipher';
 import type { FiscalEnv } from '../config/env';
+import { CheckboxClient } from './checkbox/checkbox.client';
 import { FakeFiscalProvider } from './fake/fake-fiscal.provider';
 import type { FiscalProvider } from './fiscal-provider.port';
 import { FISCAL_CIPHER, FISCAL_PROVIDER, FISCAL_SETTINGS, type FiscalSettings } from './fiscal.tokens';
 
 export function createFiscalProvider(settings: FiscalSettings): FiscalProvider {
-  if (settings.provider === 'fake') return new FakeFiscalProvider();
-  throw new Error('The Checkbox provider is not available in this build');
+  return settings.provider === 'checkbox' ? new CheckboxClient(settings.checkboxApiUrl) : new FakeFiscalProvider();
 }
 
 /** Settings, cipher and provider: the same for the API and the Worker. */

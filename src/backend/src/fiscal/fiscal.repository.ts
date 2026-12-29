@@ -142,6 +142,28 @@ export const fiscalRepository = {
     return row ? toConnection(row) : null;
   },
 
+  async setEnabled(db: Db, venueId: string, enabled: boolean): Promise<boolean> {
+    const result = await db.query(
+      `UPDATE fiscal_connections SET enabled = $2, updated_at = clock_timestamp() WHERE venue_id = $1`,
+      [venueId, enabled],
+    );
+    return (result.rowCount ?? 0) > 0;
+  },
+
+  async deleteConnection(db: Db, venueId: string): Promise<void> {
+    await db.query('DELETE FROM fiscal_connections WHERE venue_id = $1', [venueId]);
+  },
+
+  /** The venue's receipts still waiting for the Worker fail with `code`; one already being sent is left to it. */
+  async failWaitingOfVenue(db: Db, venueId: string, code: FiscalErrorCode): Promise<number> {
+    const result = await db.query(
+      `UPDATE fiscal_receipts SET status = 'failed', error_code = $2, updated_at = clock_timestamp()
+       WHERE venue_id = $1 AND status = 'pending'`,
+      [venueId, code],
+    );
+    return result.rowCount ?? 0;
+  },
+
   /** The decrypted keys of the venue's cash register and the version they belong to; null without a connection. */
   async readCredentials(
     db: Db,
