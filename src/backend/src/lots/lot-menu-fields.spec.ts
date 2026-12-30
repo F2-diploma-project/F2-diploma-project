@@ -28,6 +28,7 @@ const lot = (overrides: Partial<LotRecord> = {}): LotRecord => ({
   menuPhotoUrl: 'https://img.example.com/croissant.jpg',
   minMarkupPercent: 0,
   referencePriceMinor: 9000,
+  ownRegularPriceMinor: null,
   closingDiscount: false,
   closingDiscountPercent: null,
   isSurprise: false,
@@ -81,7 +82,9 @@ describe('photo from the menu item (B2C Lot)', () => {
     expect(withFeedSurpriseFields(toLotResponse(feedLot()), undefined, 'https://b2b.example.com').photo_url).toBe('https://img.example.com/croissant.jpg');
   });
 
-  it('adds no regular price to the B2C contract', () => {
-    expect(toLotResponse(feedLot())).not.toHaveProperty('regular_price_minor');
+  it('gives the B2C module the regular price (pending field): the menu price, or the venue\'s own outside the menu', () => {
+    expect(toLotResponse(feedLot()).regular_price_minor).toBe(9000);
+    expect(toLotResponse(feedLot({ menuItemId: null, menuPriceMinor: null, ownRegularPriceMinor: 9500 })).regular_price_minor).toBe(9500);
+    expect(toLotResponse(feedLot({ menuItemId: null, menuPriceMinor: null })).regular_price_minor).toBeNull();
   });
 });

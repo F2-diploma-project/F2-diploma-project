@@ -6,7 +6,8 @@ import { ThemeProvider } from '../../../theme';
 import { SurpriseWizardScreen } from '../SurpriseWizardScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })) }));
+const mockPick = jest.fn((_options?: object) => Promise.resolve<{ canceled: boolean; assets: { uri: string; mimeType: string; fileSize: number }[] | null }>({ canceled: true, assets: null }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (o: object) => mockPick(o) }));
 
 function setup(lots?: (base: LotsService) => LotsService) {
   const backend = createMockBackend({ delayMs: 0 });
@@ -24,6 +25,16 @@ async function fillStepOne(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Майстер «Новий сюрприз»', () => {
+  it('фото пакунка понад 5 МБ відхиляється ще до надсилання; галерея стискає фото', async () => {
+    mockPick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///big.jpg', mimeType: 'image/jpeg', fileSize: 6_000_000 }] });
+    const t = setup();
+    await t.show();
+    await t.user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    expect(await screen.findByText('Фото завелике — до 5 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+    expect(mockPick).toHaveBeenCalledWith(expect.objectContaining({ quality: 0.7 }));
+    expect(screen.queryByRole('button', { name: 'Змінити фото' })).toBeNull();
+  });
+
   it('1/2: категорія дає назву, галочки — «Може містити»; без позицій «Далі» пояснює чому (TC-1.1 – TC-1.4, П10, П14)', async () => {
     const t = setup();
     await t.show();

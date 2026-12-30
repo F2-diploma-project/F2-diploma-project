@@ -1,5 +1,5 @@
 import { createMockBackend } from '../mockStore';
-import { checkImage, cropLayout, MAX_IMAGE_BYTES, reviewReason } from '../recognition';
+import { checkImage, cropLayout, LOT_PHOTO_MAX_BYTES, MAX_IMAGE_BYTES, reviewReason } from '../recognition';
 
 describe('перевірка фото перед завантаженням', () => {
   it('приймає JPEG і PNG до 10 МБ', () => {
@@ -13,6 +13,11 @@ describe('перевірка фото перед завантаженням', ()
   });
   it('відхиляє файли понад 10 МБ', () => {
     expect(checkImage({ uri: 'a', mimeType: 'image/jpeg', fileSize: MAX_IMAGE_BYTES + 1 })).toBe('SIZE');
+  });
+  it('фото лота — та сама межа 5 МБ, що й на сервері', () => {
+    expect(LOT_PHOTO_MAX_BYTES).toBe(5_242_880);
+    expect(checkImage({ uri: 'a', mimeType: 'image/jpeg', fileSize: LOT_PHOTO_MAX_BYTES }, LOT_PHOTO_MAX_BYTES)).toBeNull();
+    expect(checkImage({ uri: 'a', mimeType: 'image/jpeg', fileSize: LOT_PHOTO_MAX_BYTES + 1 }, LOT_PHOTO_MAX_BYTES)).toBe('SIZE');
   });
 });
 

@@ -249,7 +249,7 @@ export function closingFields(
 /** The menu price of a lot made from a menu item, the full price of a bundle; a lot outside the menu has none. */
 function regularPrice(lot: LotRecord): number | null {
   if (lot.menuItemId !== null) return lot.menuPriceMinor;
-  return lot.isBundle ? lot.referencePriceMinor : null;
+  return lot.isBundle ? lot.referencePriceMinor : lot.ownRegularPriceMinor;
 }
 
 /** Built per role: a cashier never sees the cost floor (PRD 4.13). */
@@ -313,6 +313,8 @@ export interface LotResponse {
   description: string | null;
   category: string | null;
   base_price_minor: number;
+  /** «Звичайна ціна», struck through next to the price: menu price, full bundle price or the venue's own; pending agreement. */
+  regular_price_minor: number | null;
   /** «Знижка до закриття» (PRD 6, FR-CD-09); pending agreement with the B2C module. */
   closing_discount_percent: number | null;
   next_price_minor: number | null;
@@ -343,6 +345,7 @@ export function toLotResponse(lot: FeedLotRecord): LotResponse {
     description: lot.description,
     category: lot.category,
     base_price_minor: lot.basePriceMinor,
+    regular_price_minor: regularPrice(lot),
     ...closingFields(lot),
     currency: 'UAH',
     quantity: lot.quantity,

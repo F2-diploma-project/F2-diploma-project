@@ -115,7 +115,7 @@ describe('Surprise lots: the pack photo (Slice 5)', () => {
     await t.http().get(second.photo_url ?? '').set(...bearer()).expect(200);
   });
 
-  it('takes a photo for a draft or active surprise only (TC-4.10, TC-4.11)', async () => {
+  it('takes a photo for a draft or active lot, not for a lot from the menu (TC-4.10, TC-4.11, audit В1)', async () => {
     const lot = await surprise();
     await t.http().post(`/v1/venue/lots/${lot.id}/publish`).set(...bearer()).expect(200);
     await upload(lot.id, jpeg).expect(200);
@@ -131,7 +131,17 @@ describe('Surprise lots: the pack photo (Slice 5)', () => {
         .expect(201)
     ).body as Lot;
     expect(plain.photo_url).toBeNull();
-    await upload(plain.id, jpeg).expect(409);
+    // A lot outside the menu has its own photo (audit В1); a lot from the menu keeps the menu item's photo.
+    await upload(plain.id, jpeg).expect(200);
+    const fromMenu = (
+      await t
+        .http()
+        .post('/v1/venue/lots')
+        .set(...bearer())
+        .send({ menu_item_id: menuItemId, name: 'Круасан', base_price_minor: 4500, quantity: 2, pickup_from: inHours(1), pickup_to: inHours(3) })
+        .expect(201)
+    ).body as Lot;
+    await upload(fromMenu.id, jpeg).expect(409);
   });
 
   it('keeps photos to their own venue (TC-9.3, TC-9.8, TC-15.19)', async () => {
