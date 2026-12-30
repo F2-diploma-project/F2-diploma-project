@@ -3,7 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, LotCard, SegmentTabs, Tag, TextField, TopBar, type SegmentItem } from '../../components/ui';
+import { AppButton, ButtonRow, Banner, ConfirmDialog, LotCard, SegmentTabs, Tag, TextField, TopBar, type SegmentItem } from '../../components/ui';
 import { formatDiscount, formatPrice, imageSource, plural, toMinor } from '../../data/format';
 import { cropLayout, reviewReason, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
 import type { MenuService } from '../../data/menu';
@@ -381,10 +381,10 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
           </ScrollView>
         </>
       )}
-      <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <AppButton variant="outlined" label="Готово" onPress={onSaved} style={styles.flex} />
-        <AppButton label="Опублікувати всі" onPress={publishAll} loading={busy} disabled={busy || n === 0} style={styles.flex} />
-      </View>
+      <ButtonRow style={{ padding: t.space.lg }}>
+        <AppButton variant="outlined" label="Готово" onPress={onSaved} />
+        <AppButton label="Опублікувати всі" onPress={publishAll} loading={busy} disabled={busy || n === 0} />
+      </ButtonRow>
     </SafeAreaView>
   );
 }

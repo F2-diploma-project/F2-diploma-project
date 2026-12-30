@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Sc
 import { Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, TextField, TopBar } from '../../components/ui';
+import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, MenuOption, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource, toMinor } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
@@ -165,10 +165,10 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
       }
     >
       {categories.map((cat) => (
-        <Menu.Item
+        <MenuOption
           key={cat.id}
           title={cat.name}
-          titleStyle={[t.type.titleMedium, { color: c.onSurface }]}
+          titleStyle={t.type.titleMedium}
           onPress={() => {
             set({ categoryId: cat.id });
             setMenuOpen(false);
