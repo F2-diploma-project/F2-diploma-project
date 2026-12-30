@@ -118,6 +118,7 @@ describe('Access policy (deny by default)', () => {
       'POST /v1/platform/venues/:venueId/suspend',
       'POST /v1/platform/venues/:venueId/resume',
       'POST /v1/platform/venues/:venueId/admins',
+      'PATCH /v1/platform/venues/:venueId/admins/:userId',
       'POST /v1/platform/venues/:venueId/admins/:userId/password',
       'GET /v1/platform/api-keys',
       'POST /v1/platform/api-keys',
@@ -135,7 +136,7 @@ describe('Access policy (deny by default)', () => {
       expect({ route, roles: byRoute.get(route)?.roles }).toEqual({ route, roles: ['operator'] });
     }
     const platformRoutes = [...byRoute.keys()].filter((route) => route.includes(' /v1/platform/'));
-    expect(platformRoutes).toHaveLength(22);
+    expect(platformRoutes).toHaveLength(23);
     // Network owner routes (PRD 7): owner access only, no role list, nothing else.
     const ownerRoutes = [...byRoute.entries()].filter(([, info]) => info.owner).map(([route]) => route).sort();
     expect(ownerRoutes).toEqual([
