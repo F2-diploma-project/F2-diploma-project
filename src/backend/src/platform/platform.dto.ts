@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDefined,
   IsInt,
   IsNumber,
@@ -28,6 +29,12 @@ export class ResetPasswordRequest {
   @IsString()
   @Length(PASSWORD_MIN, PASSWORD_MAX)
   password!: string;
+}
+
+/** `SetAdminActiveRequest`: switch a venue's admin off (`false`) or back on (`true`). */
+export class SetAdminActiveRequest {
+  @IsBoolean()
+  is_active!: boolean;
 }
 
 /** `CreateApiKeyRequest`: a name that says who uses the key. */

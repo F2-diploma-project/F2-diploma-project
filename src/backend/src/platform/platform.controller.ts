@@ -26,6 +26,7 @@ import {
   CreateVenueRequest,
   NewAdminRequest,
   ResetPasswordRequest,
+  SetAdminActiveRequest,
   PlatformVenueDetailResponse,
   PlatformVenueResponse,
   toApiKeyResponse,
@@ -121,6 +122,16 @@ export class PlatformController {
     @Body() request: NewAdminRequest,
   ): Promise<StaffResponse> {
     return toStaffResponse(await this.platform.addAdmin(operator, venueId, request));
+  }
+
+  @Patch('venues/:venueId/admins/:userId')
+  async setAdminActive(
+    @CurrentOperator() operator: OperatorUser,
+    @Param('venueId', uuidParam('venueId')) venueId: string,
+    @Param('userId', uuidParam('userId')) userId: string,
+    @Body() request: SetAdminActiveRequest,
+  ): Promise<StaffResponse> {
+    return toStaffResponse(await this.platform.setAdminActive(operator, venueId, userId, request.is_active));
   }
 
   @Post('venues/:venueId/admins/:userId/password')

@@ -215,6 +215,30 @@ export class PlatformService {
     this.securityEvent('platform.admin_password_reset', operator, { venue_id: venueId, admin_id: userId });
   }
 
+  /**
+   * Switches a venue's admin off or back on. Switching off ends every session at once (refresh tokens revoked here,
+   * access tokens refused by JwtAuthGuard). The venue must keep an active admin: the last one gets 409. The venue's
+   * admin rows are locked first, so two parallel switch-offs cannot both pass that check. A cashier, another venue's
+   * admin or an anonymized account is 404.
+   */
+  async setAdminActive(operator: OperatorUser, venueId: string, userId: string, isActive: boolean): Promise<StaffRecord> {
+    const updated = await withTransaction(this.pool, async (client) => {
+      const admins = await client.query<{ id: string; is_active: boolean; anonymized_at: Date | null }>(
+        `SELECT id, is_active, anonymized_at FROM users WHERE venue_id = $1 AND role = 'admin' ORDER BY id FOR UPDATE`,
+        [venueId],
+      );
+      const target = admins.rows.find((row) => row.id === userId && row.anonymized_at === null);
+      if (!target) throw ApiError.notFound();
+      if (!isActive && target.is_active && admins.rows.filter((row) => row.is_active).length <= 1) throw ApiError.lastActiveAdmin();
+      const staff = await usersRepository.update(client, venueId, userId, { isActive });
+      if (!isActive) await refreshTokensRepository.revokeAllForUser(client, userId);
+      return staff;
+    });
+    if (!updated) throw ApiError.notFound();
+    this.securityEvent(isActive ? 'platform.admin_enabled' : 'platform.admin_disabled', operator, { venue_id: venueId, admin_id: userId });
+    return updated;
+  }
+
   listApiKeys(): Promise<ApiKeyInfo[]> {
     return apiKeysRepository.list(this.pool);
   }
