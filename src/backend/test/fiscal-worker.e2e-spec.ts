@@ -220,6 +220,17 @@ describe('fiscal receipts Worker', () => {
     expect(provider.calls.getReceipt).toBe(1);
   });
 
+  it('after a lost answer, a receipt still processing at the provider is waited for, not sold again', async () => {
+    const orderId = await orderWithoutReceipt();
+    provider.loseSellAnswers = 1;
+    provider.createdLookups = 1;
+    await queue.enqueue(await pendingSale(orderId));
+
+    expect(await settled(orderId)).toMatchObject({ status: 'issued', attempts: 3 });
+    expect(provider.calls.sell).toBe(1);
+    expect(provider.calls.getReceipt).toBe(2);
+  });
+
   it('signs in again once when the provider rejects the cached session', async () => {
     const orderId = await orderWithoutReceipt();
     provider.failures.sell = [new FiscalSessionRejectedError()];

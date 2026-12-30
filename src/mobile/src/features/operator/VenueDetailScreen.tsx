@@ -17,9 +17,14 @@ type Load = { state: 'loading' } | { state: 'ready'; venue: PlatformVenueDetail 
  * «Відновити заклад». Єдиного активного адміністратора вимкнути не можна (заклад лишився б без керування): дії немає.
  */
 const LAST_ADMIN_TEXT = 'Це останній активний адміністратор закладу. Спершу додайте або увімкніть іншого.';
-export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin, onResetPassword }: {
+/** Заклад створено, а фото не завантажилося (текст погодила Марія, 2026-12-30). */
+export const VENUE_PHOTO_FAILED_TEXT = 'Заклад створено, але фото не завантажилося. Додайте його ще раз через „Змінити заклад“.';
+
+export function VenueDetailScreen({ service, venueId, photoFailed = false, onBack, onEdit, onAddAdmin, onResetPassword }: {
   service: PlatformService;
   venueId: string;
+  /** Щойно створений заклад, фото якого не завантажилось. */
+  photoFailed?: boolean;
   onBack: () => void;
   onEdit: () => void;
   onAddAdmin: () => void;
@@ -87,7 +92,7 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
           {load.state === 'error' ? (
             <EmptyState icon="cloud_off" tone="error" title="Не вдалося завантажити заклад" text="Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); reload(); }} />
           ) : (
-            <ActivityIndicator color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           )}
         </View>
       </SafeAreaView>
@@ -102,6 +107,7 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
       <TopBar title={venue.name} onBack={onBack} action={{ icon: 'edit', label: 'Змінити заклад', onPress: onEdit }} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }}>
         {suspended ? <Banner kind="warn" icon="pause_circle" text="Заклад призупинено. Працівники не можуть увійти, лоти приховано від покупців." /> : null}
+        {photoFailed ? <Banner kind="warn" icon="photo_camera" text={VENUE_PHOTO_FAILED_TEXT} /> : null}
         {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
         <View style={[card, { paddingVertical: t.space.xs, marginTop: suspended || problem ? t.space.sm : 0 }]}>
           <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>

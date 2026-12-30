@@ -87,7 +87,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
   if (load.state === 'loading') {
     top = (
       <View style={[card, styles.center, { padding: t.space.xl }]}>
-        <ActivityIndicator color={c.primary} />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
       </View>
     );
   } else if (load.state === 'error') {

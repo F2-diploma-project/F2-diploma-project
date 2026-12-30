@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -155,6 +155,8 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   const c = t.colors;
   const isNew = lotId === 'new';
   const [lot, setLot] = useState<StaffLot | null>(() => (isNew ? newLot() : null));
+  // Лот, уже створений із цієї форми: повтор після невдалої публікації оновлює його, а не створює другий.
+  const created = useRef<StaffLot | null>(null);
   const [form, setForm] = useState<Form | null>(() => (isNew ? NEW_FORM : null));
   const [initial, setInitial] = useState<string | null>(() => (isNew ? fingerprint(NEW_FORM) : null));
   const [photo, setPhoto] = useState<string | null>(null);
@@ -191,7 +193,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
               <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => { setError(null); setReloadKey((k) => k + 1); }} />
             </>
           ) : (
-            <ActivityIndicator color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           )}
         </View>
       </SafeAreaView>
@@ -245,7 +247,12 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
       let updated: StaffLot;
       if (isNew) {
         const [from, to] = parseRange(form.pickup)!;
-        updated = await service.create({ ...common, pickup_from: todayAt(from, lot.pickup_to), pickup_to: todayAt(to, lot.pickup_to), regular_price_minor: regularMinor && regularMinor > 0 ? regularMinor : null, photo });
+        const pickup = { pickup_from: todayAt(from, lot.pickup_to), pickup_to: todayAt(to, lot.pickup_to) };
+        const done = created.current;
+        updated = done
+          ? await service.update(done.id, { version: done.version, ...common, ...pickup })
+          : await service.create({ ...common, ...pickup, regular_price_minor: regularMinor && regularMinor > 0 ? regularMinor : null, photo });
+        created.current = updated;
       } else {
         updated = await service.update(lot.id, { version: lot.version, ...common, pickup_to: todayAt(form.pickup, lot.pickup_to) });
       }

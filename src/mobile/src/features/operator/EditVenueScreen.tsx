@@ -89,7 +89,7 @@ export function EditVenueScreen({ service, venueId, onClose, onSaved }: { servic
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title="Змінити заклад" onClose={onClose} />
       {!draft || !venue ? (
-        <View style={[styles.flex, styles.center, { padding: t.space.lg }]}>{problem ? <Banner kind="error" icon="error" text={problem} /> : <ActivityIndicator color={c.primary} />}</View>
+        <View style={[styles.flex, styles.center, { padding: t.space.lg }]}>{problem ? <Banner kind="error" icon="error" text={problem} /> : <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />}</View>
       ) : (
         <>
           <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

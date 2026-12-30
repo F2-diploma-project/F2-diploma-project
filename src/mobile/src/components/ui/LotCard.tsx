@@ -2,7 +2,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDiscount, formatPrice, imageSource, isLowStock, lotSubtitle, needsPriceCheck } from '../../data/format';
 import { nameBesideSurpriseTag } from '../../data/surprise';
 import type { StaffLot } from '../../data/types';
-import { opacity, size, useTheme } from '../../theme';
+import { opacity, size, space, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
 import { Tag } from './Tag';
 
@@ -73,9 +73,9 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: size.thumbLg, height: size.thumbLg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
-  text: { flex: 1, gap: 4, alignItems: 'flex-start' },
+  text: { flex: 1, gap: space.xs, alignItems: 'flex-start' },
   price: { alignItems: 'flex-end' },
   row: { flexDirection: 'row', alignItems: 'center' },
   strike: { textDecorationLine: 'line-through' },
-  discount: { paddingHorizontal: 8, paddingVertical: 2 },
+  discount: { paddingHorizontal: space.sm, paddingVertical: size.tagChipPadY },
 });

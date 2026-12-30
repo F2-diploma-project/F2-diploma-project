@@ -60,6 +60,7 @@ export interface LotPatch {
   name?: string;
   base_price_minor?: number;
   quantity?: number;
+  pickup_from?: string;
   pickup_to?: string;
   allergens?: AllergenCode[];
   closing_discount?: boolean;

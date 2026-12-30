@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { reportError } from './log';
 
 export type StaffRole = 'cashier' | 'admin';
 
@@ -88,7 +89,8 @@ export function AuthProvider({ children, initialSession = null, service }: { chi
 
   const signOut = useCallback(() => {
     setSession(null);
-    void service?.logout?.().catch(() => undefined);
+    // Копію на телефоні вже стерто; якщо сервер не відповів, ключ входу спливе сам (7 днів).
+    void service?.logout?.().catch((error: unknown) => reportError('auth.logout_failed', error));
   }, [service]);
 
   const switchVenue = useCallback(

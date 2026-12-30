@@ -8,7 +8,8 @@ import type { FreshOrders } from './OrdersProvider';
 import { playNewOrderSound } from './orderSound';
 
 /** Скільки висить картка (як «Лот опубліковано»). */
-export const TOAST_MS = 5000;
+/** Як сповіщення «Лоти» (П12, WCAG 2.2.1): сповіщення з дією не зникає, поки його встигають прочитати. */
+export const TOAST_MS = 10_000;
 
 /** Потік видачі: тут список і так оновлюється сам, картка й звук лише заважали б. */
 export function inPickupFlow(pathname: string): boolean {

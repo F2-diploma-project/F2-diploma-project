@@ -99,7 +99,7 @@ export function ShiftReportScreen({ service, onBack, now = systemNow }: { servic
   if (load.state === 'loading') {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator color={c.primary} size="large" />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
       </View>
     );
   } else if (load.state === 'error') {

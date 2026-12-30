@@ -265,7 +265,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
     <View style={{ gap: t.space.sm }}>
       <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface, marginTop: t.space.sm }]}>Останні імпорти</Text>
       {journal.state === 'loading' ? (
-        <ActivityIndicator color={c.primary} />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
       ) : journal.state === 'error' ? (
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{`Не вдалося завантажити журнал імпортів. ${NETWORK_TEXT}`}</Text>
@@ -283,7 +283,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
   if (load.state === 'loading') {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator color={c.primary} />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
       </View>
     );
   } else if (load.state === 'error') {

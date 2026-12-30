@@ -14,7 +14,7 @@ import { PhotoRow, PlaceFields, pickPhoto, type PickedPhoto, type PlaceDraft } f
  * назва, точка на мапі, адреса) → «Далі» → «Крок 2 з 2 · Перший адміністратор» → «Створити заклад».
  * Часового поясу у формі немає: Europe/Kyiv або пояс точки на мапі.
  */
-export function NewVenueScreen({ service, onClose, onCreated }: { service: PlatformService; onClose: () => void; onCreated: (venueId: string) => void }) {
+export function NewVenueScreen({ service, onClose, onCreated }: { service: PlatformService; onClose: () => void; onCreated: (venueId: string, notice?: { photoFailed: true }) => void }) {
   const t = useTheme();
   const c = t.colors;
   const [step, setStep] = useState<1 | 2>(1);
@@ -52,9 +52,10 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
         timezone: place.timezone,
         admin: { display_name: admin.display_name.trim(), login: admin.login.trim(), password: admin.password },
       });
-      // Фото — окремим запитом; якщо не вдалося, заклад уже є, фото можна додати на його картці.
-      if (photo) await service.setVenuePhoto(venue.id, photo).catch(() => undefined);
-      onCreated(venue.id);
+      // Фото — окремим запитом; якщо не вдалося, заклад уже є: картка закладу скаже, що фото треба додати знову.
+      const photoSaved = photo ? await service.setVenuePhoto(venue.id, photo).then(() => true, () => false) : true;
+      if (photoSaved) onCreated(venue.id);
+      else onCreated(venue.id, { photoFailed: true });
     } catch (e) {
       if (e instanceof PlatformError && e.code === 'LOGIN_TAKEN') setTaken(admin.login.trim());
       else setProblem('Не вдалося створити заклад. Перевірте звʼязок і спробуйте ще раз.');

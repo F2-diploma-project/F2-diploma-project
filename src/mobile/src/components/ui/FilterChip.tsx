@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { size, useTheme } from '../../theme';
+import { size, space, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
 
 /**
@@ -26,5 +26,5 @@ export function FilterChip({ label, selected, onPress, role = 'checkbox' }: { la
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, borderWidth: 1 },
 });

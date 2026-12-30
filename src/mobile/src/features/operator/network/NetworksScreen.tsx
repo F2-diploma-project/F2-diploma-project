@@ -34,7 +34,7 @@ export function NetworksScreen({ service, onAdd, onOpen }: { service: OperatorNe
   if (load.state === 'loading') {
     return (
       <View style={[styles.flex, styles.center]}>
-        <ActivityIndicator color={c.primary} />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
       </View>
     );
   }

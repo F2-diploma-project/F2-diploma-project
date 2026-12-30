@@ -3,7 +3,7 @@ import { render, screen, act, waitFor, fireEvent } from '@testing-library/react-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemeProvider, useTheme } from '../ThemeProvider';
 import { colors } from '../tokens';
-import { buildPaperTheme } from '../paperTheme';
+import { buildPaperTheme, withAlpha } from '../paperTheme';
 
 const mockScheme = { value: 'light' as 'light' | 'dark' | null };
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
@@ -77,6 +77,15 @@ describe('тема React Native Paper', () => {
     expect(dark.colors.primaryContainer).toBe(colors.dark.primaryContainer);
     expect(light.colors.background).toBe(colors.light.screen);
     expect(light.roundness).toBe(4);
+  });
+
+  it('вимкнені кнопки й поля — з нашого onSurface (12 % і 38 %, як у Material 3), а не з фіолетової бази', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const t = buildPaperTheme(scheme);
+      expect(t.colors.surfaceDisabled).toBe(withAlpha(colors[scheme].onSurface, 0.12));
+      expect(t.colors.onSurfaceDisabled).toBe(withAlpha(colors[scheme].onSurface, 0.38));
+    }
+    expect(withAlpha('#1A1C1C', 0.12)).toBe('rgba(26, 28, 28, 0.12)');
   });
 
   it('використовує шрифт Onest', () => {
