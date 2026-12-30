@@ -128,6 +128,69 @@ describe('Заклад', () => {
     await user.press(await screen.findByRole('button', { name: 'Скинути пароль: Тарас Бойко' }));
     expect(onResetPassword).toHaveBeenCalledWith('adm-taras', 'Тарас Бойко');
   });
+
+  const detail = (svc = service(), venueId = 'venue-zhyto') =>
+    wrap(<VenueDetailScreen service={svc} venueId={venueId} onBack={jest.fn()} onEdit={jest.fn()} onAddAdmin={jest.fn()} onResetPassword={jest.fn()} />);
+
+  it('«Вимкнути» адміністратора — після підтвердження; потім стан «Вимкнений» і «Увімкнути»', async () => {
+    const user = userEvent.setup();
+    const svc = service();
+    const spy = jest.spyOn(svc, 'setAdminActive');
+    await detail(svc);
+    await user.press(await screen.findByRole('button', { name: 'Вимкнути: Тарас Бойко' }));
+    expect(screen.getByText('Вимкнути адміністратора?')).toBeOnTheScreen();
+    expect(screen.getByText(/Тарас Бойко не зможе увійти в застосунок/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Вимкнути' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('venue-zhyto', 'adm-taras', false));
+    expect(await screen.findByRole('button', { name: 'Увімкнути: Тарас Бойко' })).toBeOnTheScreen();
+    expect(screen.getByText('Вимкнений')).toBeOnTheScreen();
+    // Пароль вимкненого не скидають; останнього активного не вимикають — дії немає.
+    expect(screen.queryByRole('button', { name: 'Скинути пароль: Тарас Бойко' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Вимкнути: Марія Гнатюк' })).toBeNull();
+  });
+
+  it('«Скасувати» лишає адміністратора активним', async () => {
+    const user = userEvent.setup();
+    const svc = service();
+    const spy = jest.spyOn(svc, 'setAdminActive');
+    await detail(svc);
+    await user.press(await screen.findByRole('button', { name: 'Вимкнути: Тарас Бойко' }));
+    await user.press(screen.getByRole('button', { name: 'Скасувати' }));
+    expect(spy).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Вимкнути: Тарас Бойко' })).toBeOnTheScreen();
+  });
+
+  it('«Увімкнути» — одразу, без діалогу', async () => {
+    const user = userEvent.setup();
+    const svc = service();
+    await svc.setAdminActive('venue-zhyto', 'adm-taras', false);
+    await detail(svc);
+    await user.press(await screen.findByRole('button', { name: 'Увімкнути: Тарас Бойко' }));
+    expect(await screen.findByRole('button', { name: 'Вимкнути: Тарас Бойко' })).toBeOnTheScreen();
+    expect(screen.queryByText('Вимкнути адміністратора?')).toBeNull();
+  });
+
+  it('єдиного активного адміністратора вимкнути не можна — дії немає', async () => {
+    await detail(service(), 'venue-zerno');
+    expect(await screen.findByText('Іван Дорош')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Вимкнути: Іван Дорош' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Скинути пароль: Іван Дорош' })).toBeOnTheScreen();
+  });
+
+  it('відмова сервера чи збій звʼязку — пояснення в банері', async () => {
+    const user = userEvent.setup();
+    const svc = service();
+    jest.spyOn(svc, 'setAdminActive')
+      .mockRejectedValueOnce(new PlatformError('LAST_ACTIVE_ADMIN'))
+      .mockRejectedValueOnce(new PlatformError('NETWORK'));
+    await detail(svc);
+    await user.press(await screen.findByRole('button', { name: 'Вимкнути: Тарас Бойко' }));
+    await user.press(screen.getByRole('button', { name: 'Вимкнути' }));
+    expect(await screen.findByText('Це останній активний адміністратор закладу. Спершу додайте або увімкніть іншого.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Вимкнути: Тарас Бойко' }));
+    await user.press(screen.getByRole('button', { name: 'Вимкнути' }));
+    expect(await screen.findByText('Не вдалося вимкнути адміністратора. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+  });
 });
 
 describe('Змінити заклад', () => {

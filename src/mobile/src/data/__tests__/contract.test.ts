@@ -344,6 +344,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
       API_KEY_LIMIT_REACHED: true,
       INVALID_IMAGE: true,
       IMAGE_TOO_LARGE: true,
+      LAST_ACTIVE_ADMIN: true,
     };
     const codes = [...Object.keys(pickup), ...Object.keys(auth), ...Object.keys(staff), ...Object.keys(lots), ...Object.keys(menu), ...Object.keys(platform)];
     expect(codes.filter((c) => !API_ERROR_CODES.includes(c))).toEqual([]);

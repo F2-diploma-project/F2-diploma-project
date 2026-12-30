@@ -3,7 +3,7 @@ import { PlatformError, type ApiKey, type CreatedApiKey, type PlatformService, t
 import type { Staff } from '../staff';
 import { ApiRequestError, type ApiClient } from './client';
 
-const PLATFORM_CODES = ['LOGIN_TAKEN', 'VERSION_CONFLICT', 'API_KEY_LIMIT_REACHED', 'INVALID_IMAGE', 'IMAGE_TOO_LARGE'] as const;
+const PLATFORM_CODES = ['LOGIN_TAKEN', 'VERSION_CONFLICT', 'API_KEY_LIMIT_REACHED', 'INVALID_IMAGE', 'IMAGE_TOO_LARGE', 'LAST_ACTIVE_ADMIN'] as const;
 
 function toPlatformError(e: unknown): PlatformError {
   if (e instanceof ApiRequestError) {
@@ -45,6 +45,8 @@ export function createApiPlatformService(client: ApiClient): PlatformService {
       call(async () => {
         await client.request<unknown>('POST', `${venuePath(venueId)}/admins/${encodeURIComponent(adminId)}/password`, { password });
       }),
+    setAdminActive: (venueId, adminId, active) =>
+      call(() => client.request<Staff>('PATCH', `${venuePath(venueId)}/admins/${encodeURIComponent(adminId)}`, { is_active: active })),
     listApiKeys: () => call(async () => (await client.get<{ items: ApiKey[] }>('/v1/platform/api-keys')).items),
     createApiKey: (name) => call(() => client.request<CreatedApiKey>('POST', '/v1/platform/api-keys', { name })),
     revokeApiKey: (id) => call(() => client.request<ApiKey>('POST', `/v1/platform/api-keys/${encodeURIComponent(id)}/revoke`)),

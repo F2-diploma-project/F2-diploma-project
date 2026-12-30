@@ -3287,6 +3287,64 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/platform/venues/{venueId}/admins/{userId}:
+    patch:
+      tags: [Platform]
+      operationId: setPlatformVenueAdminActive
+      summary: Вимкнення чи увімкнення адміністратора закладу
+      description: 'Роль: `operator`. Вимкнення закриває всі сесії адміністратора одразу; увімкнений знову входить зі своїм паролем. Останнього активного адміністратора закладу вимкнути не можна — `409 LAST_ACTIVE_ADMIN`. Касир, адміністратор іншого закладу чи знеособлений обліковий запис — `404`.'
+      x-required-roles: [operator]
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+        - name: userId
+          in: path
+          required: true
+          description: Ідентифікатор адміністратора.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_active]
+              additionalProperties: false
+              properties:
+                is_active:
+                  type: boolean
+            example:
+              is_active: false
+      responses:
+        '200':
+          description: Стан адміністратора змінено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Це останній активний адміністратор закладу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: LAST_ACTIVE_ADMIN
+                message: 'This is the last active admin of the venue: switch another admin on or add one first.'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/platform/venues/{venueId}/admins/{userId}/password:
     post:
       tags: [Platform]
@@ -4102,6 +4160,7 @@ components:
             - API_KEY_LIMIT_REACHED
             - CATEGORY_NAME_TAKEN
             - CATEGORY_NOT_EMPTY
+            - LAST_ACTIVE_ADMIN
             - INVALID_IMAGE
             - IMAGE_TOO_LARGE
             - ITEM_ALREADY_REVIEWED

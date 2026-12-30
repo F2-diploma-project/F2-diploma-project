@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'VERSION_CONFLICT'
   | 'CATEGORY_NAME_TAKEN'
   | 'CATEGORY_NOT_EMPTY'
+  | 'LAST_ACTIVE_ADMIN'
   | 'INVALID_STATE_TRANSITION'
   | 'LOT_HAS_ORDERS'
   | 'LOT_NOT_FOUND'
@@ -187,6 +188,13 @@ export class ApiError extends HttpException {
     return new ApiError(HttpStatus.CONFLICT, {
       code: 'CATEGORY_NAME_TAKEN',
       message: 'Category name is already in use.',
+    });
+  }
+
+  static lastActiveAdmin(): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'LAST_ACTIVE_ADMIN',
+      message: 'This is the last active admin of the venue: switch another admin on or add one first.',
     });
   }
 
