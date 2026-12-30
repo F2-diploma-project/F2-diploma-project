@@ -143,7 +143,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
 
       {load.state === 'loading' ? (
         <View style={styles.center}>
-          <ActivityIndicator color={c.primary} size="large" />
+          <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
           <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Завантажуємо лоти…</Text>
         </View>
       ) : load.state === 'error' ? (

@@ -103,7 +103,7 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
         ) : null}
         {sending ? (
           <View style={[styles.sending, { backgroundColor: c.cameraOnBg, borderRadius: t.radius.full, gap: t.space.sm, paddingVertical: t.space.sm, paddingHorizontal: t.space.lg }]}>
-            <ActivityIndicator size="small" color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" size="small" color={c.primary} />
             <Text style={[t.type.labelLarge, { color: c.cameraBg }]}>Надсилаємо фото…</Text>
           </View>
         ) : null}

@@ -61,7 +61,7 @@ export function SwitchVenueScreen({
   if (load.state === 'loading') {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator color={c.primary} size="large" />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
       </View>
     );
   } else if (load.state === 'error') {
@@ -81,7 +81,7 @@ export function SwitchVenueScreen({
         {load.venues.map((venue) => (
           <SelectRow key={venue.id} title={venue.name} selected={currentId === venue.id} onPress={() => void pick(venue)} accessibilityLabel={`${venue.name}, ${venue.address}`} testID="switch-point" />
         ))}
-        {busy ? <ActivityIndicator color={c.primary} /> : null}
+        {busy ? <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} /> : null}
       </ScrollView>
     );
   }

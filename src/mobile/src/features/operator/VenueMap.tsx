@@ -64,12 +64,15 @@ export function VenueMap({ venues = [], selectedId, onSelect, point, onPick, tes
             // Вибрана точка більша — маркер має перемалюватись.
             tracksViewChanges
           >
-            <VenuePhoto source={v.photo} size={v.id === selectedId ? 52 : 44} round suspended={v.status === 'suspended'} />
+            {/* Прозора рамка навколо фото: зона натискання не менша за мінімум Android (48). */}
+            <View style={{ minWidth: t.size.touchMin, minHeight: t.size.touchMin, alignItems: 'center', justifyContent: 'center' }}>
+              <VenuePhoto source={v.photo} size={v.id === selectedId ? 52 : 44} round suspended={v.status === 'suspended'} />
+            </View>
           </Marker>
         ))}
         {point ? (
           <Marker coordinate={point} accessibilityLabel="Точка закладу">
-            <VenuePhoto source={null} size={48} round />
+            <VenuePhoto source={null} size={t.size.touchMin} round />
           </Marker>
         ) : null}
       </MapView>

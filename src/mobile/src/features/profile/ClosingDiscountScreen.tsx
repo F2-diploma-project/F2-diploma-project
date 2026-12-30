@@ -62,7 +62,7 @@ export function ClosingDiscountScreen({ service, onBack, onSaved }: { service: C
         <TopBar title={TITLE} onBack={onBack} />
         <View style={[styles.flex, styles.center]}>
           {load.state === 'loading' ? (
-            <ActivityIndicator color={c.primary} size="large" />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
           ) : (
             <EmptyState
               icon={forbidden ? 'error' : 'cloud_off'}

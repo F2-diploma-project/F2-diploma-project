@@ -54,7 +54,7 @@ export function FiscalScreen({ service, onBack }: { service: FiscalService; onBa
         <TopBar title="Фіскальні чеки" onBack={onBack} />
         <View style={[styles.flex, styles.center]}>
           {load.state === 'loading' ? (
-            <ActivityIndicator color={c.primary} size="large" />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
           ) : (
             <EmptyState
               icon={forbidden ? 'error' : 'cloud_off'}

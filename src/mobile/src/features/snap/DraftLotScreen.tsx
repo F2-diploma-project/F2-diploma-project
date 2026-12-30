@@ -193,7 +193,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
               <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => { setError(null); setReloadKey((k) => k + 1); }} />
             </>
           ) : (
-            <ActivityIndicator color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           )}
         </View>
       </SafeAreaView>

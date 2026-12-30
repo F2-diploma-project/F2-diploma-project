@@ -92,7 +92,7 @@ export function VenueDetailScreen({ service, venueId, photoFailed = false, onBac
           {load.state === 'error' ? (
             <EmptyState icon="cloud_off" tone="error" title="Не вдалося завантажити заклад" text="Перевірте звʼязок і спробуйте ще раз." actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); reload(); }} />
           ) : (
-            <ActivityIndicator color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           )}
         </View>
       </SafeAreaView>

@@ -46,7 +46,7 @@ export function AddNetworkVenueScreen({ service, networkId, onClose, onAdded }: 
   if (load.state === 'loading') {
     body = (
       <View style={[styles.flex, styles.center]}>
-        <ActivityIndicator color={c.primary} />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
       </View>
     );
   } else if (load.state === 'error') {
@@ -80,7 +80,7 @@ export function AddNetworkVenueScreen({ service, networkId, onClose, onAdded }: 
             <SettingsRow icon="storefront" title={venue.name} subtitle={venue.address} onPress={() => void add(venue)} />
           </View>
         ))}
-        {busy ? <ActivityIndicator color={c.primary} /> : null}
+        {busy ? <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} /> : null}
       </ScrollView>
     );
   }
