@@ -101,13 +101,13 @@ export const surpriseRepository = {
     client: PoolClient,
     venueId: string,
     lotId: string,
-  ): Promise<{ isSurprise: boolean; status: string; photoKey: string | null } | null> {
-    const result = await client.query<{ is_surprise: boolean; status: string; photo_key: string | null }>(
-      'SELECT is_surprise, status, photo_key FROM lots WHERE venue_id = $1 AND id = $2 FOR UPDATE',
+  ): Promise<{ isSurprise: boolean; fromMenu: boolean; status: string; photoKey: string | null } | null> {
+    const result = await client.query<{ is_surprise: boolean; from_menu: boolean; status: string; photo_key: string | null }>(
+      'SELECT is_surprise, menu_item_id IS NOT NULL AS from_menu, status, photo_key FROM lots WHERE venue_id = $1 AND id = $2 FOR UPDATE',
       [venueId, lotId],
     );
     const row = result.rows[0];
-    return row ? { isSurprise: row.is_surprise, status: row.status, photoKey: row.photo_key } : null;
+    return row ? { isSurprise: row.is_surprise, fromMenu: row.from_menu, status: row.status, photoKey: row.photo_key } : null;
   },
 
   /** A new photo is a change the B2C module must see, so `updated_at` moves; the version does not (no field edit). */
@@ -120,10 +120,10 @@ export const surpriseRepository = {
     return result.rows[0]?.photo_key ?? null;
   },
 
-  /** The photo of a lot the B2C module can see (not a draft, see `lotsRepository.findPublished`), surprises only. */
+  /** The own photo of a lot the B2C module can see (not a draft, see `lotsRepository.findPublished`). */
   async publicPhotoKeyOf(db: Db, lotId: string): Promise<string | null> {
     const result = await db.query<{ photo_key: string | null }>(
-      "SELECT photo_key FROM lots WHERE id = $1 AND is_surprise AND status <> 'draft'",
+      "SELECT photo_key FROM lots WHERE id = $1 AND status <> 'draft'",
       [lotId],
     );
     return result.rows[0]?.photo_key ?? null;

@@ -61,6 +61,7 @@ const FEED_LOT_KEYS = [
   'pickup_from',
   'pickup_to',
   'quantity',
+  'regular_price_minor',
   'status',
   'surprise_hint',
   'updated_at',

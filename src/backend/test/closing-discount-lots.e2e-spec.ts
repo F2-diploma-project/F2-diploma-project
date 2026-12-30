@@ -67,10 +67,12 @@ describe('Lots and «Знижка до закриття» (PRD 6, FR-CD-03/05/06
     expect(await reference(own.id)).toBe(7000);
   });
 
-  it('rejects a full bundle price below the bundle price or on a single lot', async () => {
+  it('rejects a full bundle price below the bundle price or on a lot from the menu; a lot outside the menu takes its own', async () => {
     const items = [{ name: 'Круасан', quantity: 1 }, { name: 'Кава', quantity: 1 }];
     await t.http().post('/v1/venue/lots').set(...bearer()).send(plain({ base_price_minor: 12000, regular_price_minor: 11000, bundle_items: items })).expect(400);
-    await t.http().post('/v1/venue/lots').set(...bearer()).send(plain({ regular_price_minor: 11000 })).expect(400);
+    await t.http().post('/v1/venue/lots').set(...bearer()).send(plain({ regular_price_minor: 11000, menu_item_id: menuItemId })).expect(400);
+    const own = await create(plain({ regular_price_minor: 11000 }));
+    expect(await reference(own.id)).toBe(11000);
   });
 
   it('shows the switch on by default and no step or next price while the venue has no schedule', async () => {

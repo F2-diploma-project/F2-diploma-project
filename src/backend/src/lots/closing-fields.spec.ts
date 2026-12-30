@@ -27,6 +27,7 @@ const lot = (overrides: Partial<LotRecord> = {}): LotRecord => ({
   menuPhotoUrl: null,
   minMarkupPercent: 0,
   referencePriceMinor: 10000,
+  ownRegularPriceMinor: null,
   closingDiscount: true,
   closingDiscountPercent: null,
   isSurprise: false,

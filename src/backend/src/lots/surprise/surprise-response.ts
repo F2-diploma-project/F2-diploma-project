@@ -35,7 +35,8 @@ export function withVenueSurpriseFields(lot: VenueLotResponse, fields: SurpriseF
     menu_item_ids: fields?.menuItemIds ?? [],
     estimated_value_manual: fields?.estimatedValueManual ?? false,
     price_manual: fields?.priceManual ?? false,
-    photo_url: fields?.isSurprise ? staffLotPhotoUrl(lot.id, fields.photoKey) : lot.photo_url,
+    // Own photo (a surprise's pack, a lot outside the menu); otherwise the menu item's photo.
+    photo_url: fields?.isSurprise || fields?.photoKey ? staffLotPhotoUrl(lot.id, fields.photoKey) : lot.photo_url,
   };
 }
 
@@ -43,7 +44,7 @@ export function withVenueSurpriseFields(lot: VenueLotResponse, fields: SurpriseF
 export function withFeedSurpriseFields(lot: LotResponse, fields: FeedSurpriseFields | undefined, baseUrl: string): LotWithSurprise {
   return {
     ...lot,
-    photo_url: fields?.isSurprise ? publicLotPhotoUrl(baseUrl, lot.id, fields.photoKey) : lot.photo_url,
+    photo_url: fields?.isSurprise || fields?.photoKey ? publicLotPhotoUrl(baseUrl, lot.id, fields.photoKey) : lot.photo_url,
     is_surprise: fields?.isSurprise ?? false,
     estimated_value_minor: fields?.estimatedValueMinor ?? null,
     surprise_hint: fields?.surpriseHint ?? null,
