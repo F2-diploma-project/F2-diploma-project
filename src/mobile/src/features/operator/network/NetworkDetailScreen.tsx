@@ -82,7 +82,7 @@ export function NetworkDetailScreen({
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl, gap: t.space.lg }}>
         {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
         <View style={{ gap: t.space.md }}>
-          <Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface }]}>Точки</Text>
+          <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Точки</Text>
           {network.venues.length > 0 ? (
             <View style={card}>
               {network.venues.map((venue, i) => (
@@ -101,7 +101,7 @@ export function NetworkDetailScreen({
           <AppButton variant="outlined" icon="add" label="Додати точку" onPress={onAddVenue} />
         </View>
         <View style={{ gap: t.space.md }}>
-          <Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface }]}>Власники</Text>
+          <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Власники</Text>
           {network.owners.length > 0 ? (
             <View style={card}>
               {network.owners.map((owner, i) => (

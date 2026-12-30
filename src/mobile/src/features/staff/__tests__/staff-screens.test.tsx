@@ -44,6 +44,8 @@ describe('Персонал', () => {
     await act(async () => { fireEvent(sw, 'valueChange', false); });
     expect(screen.getByText('Вимкнути обліковий запис?')).toBeOnTheScreen();
     expect(screen.getByText(/Олена Коваль не зможе увійти в застосунок/)).toBeOnTheScreen();
+    // Для вимкнення людини — та сама іконка, що в інших діалогах (рішення Марії).
+    expect(within(screen.getByTestId('confirm-dialog-icon')).getByTestId('icon-person_off', { includeHiddenElements: true })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Вимкнути' }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith('staff-cashier.olena', { is_active: false }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Олена Коваль може входити' })).not.toBeChecked());

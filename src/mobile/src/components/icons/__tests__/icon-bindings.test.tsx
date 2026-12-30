@@ -26,7 +26,7 @@ describe('Іконки: розміри з токенів і прості фор�
 
   it('стан касира — компонент «Мітка» з іконкою 14 з токена', async () => {
     await wrap(<StatusPill status="off" />);
-    expect(screen.getByTestId('icon-block', { includeHiddenElements: true })).toHaveStyle({ width: size.iconChip, height: size.iconChip });
+    expect(screen.getByTestId('icon-person_off', { includeHiddenElements: true })).toHaveStyle({ width: size.iconChip, height: size.iconChip });
     expect(screen.getByTestId('staff-status-off')).toHaveStyle({ paddingLeft: size.tagChipPadLeft, paddingRight: size.tagChipPadRight });
   });
 

@@ -136,7 +136,7 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
         visible={Boolean(confirm)}
         title="Вимкнути обліковий запис?"
         emphasis={confirm?.display_name}
-        icon="block"
+        icon="person_off"
         destructive
         text={confirm ? `${confirm.display_name} не зможе увійти в застосунок, доки ви знову не ввімкнете обліковий запис. Історія видач збережеться.` : ''}
         confirmLabel="Вимкнути"
