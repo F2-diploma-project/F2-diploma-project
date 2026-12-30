@@ -3,6 +3,7 @@
  * дії — повтор сервер зарахує один раз. Відмова сервера переносить видачу в «Потребують уваги», тож черга
  * ніколи не зависає; мережа, 5xx і сплила сесія лишають дію в черзі; 429 відкладає відправку.
  */
+import { reportError } from '../log';
 import type { AttentionLog, AttentionReason } from './attention';
 import type { ConnectionStore } from './connection';
 import type { OfflineQueue, QueuedRedeem } from './queue';
@@ -82,9 +83,11 @@ export function createSync(deps: {
 
   const run = () => {
     running ??= drain()
-      .catch(() => {
-        // Збій сховища: дії лишаються в черзі, спробуємо наступного разу.
-        set({ phase: 'idle', pending: 0 });
+      .catch(async (error: unknown) => {
+        // Збій сховища чи журналу: дії лишаються в черзі, спробуємо наступного разу; банер показує, скільки їх.
+        reportError('offline.sync_failed', error);
+        const pending = await deps.queue.list().then((left) => left.length, () => 0);
+        set({ phase: 'idle', pending });
       })
       .finally(() => {
         running = null;

@@ -9,7 +9,7 @@ import { AdminPasswordScreen } from '../AdminPasswordScreen';
 import { EditVenueScreen } from '../EditVenueScreen';
 import { NewApiKeyScreen } from '../NewApiKeyScreen';
 import { NewVenueScreen } from '../NewVenueScreen';
-import { VenueDetailScreen } from '../VenueDetailScreen';
+import { VENUE_PHOTO_FAILED_TEXT, VenueDetailScreen } from '../VenueDetailScreen';
 import { VenuesScreen } from '../VenuesScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
@@ -334,6 +334,31 @@ describe('Оператор: збої й додаткові дії', () => {
     expect(await screen.findByText('Не вдалося створити заклад. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Створити заклад' }));
     await waitFor(() => expect(setPhoto).toHaveBeenCalledWith(expect.stringMatching(/^venue-new-/), { uri: 'file:///venue.jpg', mimeType: 'image/png' }));
+  });
+
+  it('новий заклад: фото не збереглося — картка закладу дізнається про це, а не мовчить', async () => {
+    const svc = service();
+    jest.spyOn(svc, 'setVenuePhoto').mockRejectedValueOnce(new PlatformError('NETWORK'));
+    picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///venue.jpg', mimeType: 'image/png' }] });
+    const onCreated = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<NewVenueScreen service={svc} onClose={jest.fn()} onCreated={onCreated} />);
+    await user.press(screen.getByRole('button', { name: 'Додати фото' }));
+    expect(await screen.findByRole('button', { name: 'Змінити фото' })).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Назва закладу'), 'Колосок');
+    await act(async () => fireEvent.press(screen.getByTestId('venue-map')));
+    await waitFor(() => expect(screen.getByLabelText('Адреса')).toHaveDisplayValue('вул. Хрещатик, 22, Київ'));
+    await user.press(screen.getByRole('button', { name: 'Далі' }));
+    await user.type(screen.getByLabelText("Імʼя"), 'Ганна');
+    await user.type(screen.getByLabelText('Логін'), 'admin.hanna');
+    await user.type(screen.getByLabelText('Тимчасовий пароль'), 'kolosok-secret-1');
+    await user.press(screen.getByRole('button', { name: 'Створити заклад' }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.stringMatching(/^venue-new-/), { photoFailed: true }));
+  });
+
+  it('картка закладу після невдалого фото пояснює, що його можна додати знову', async () => {
+    await wrap(<VenueDetailScreen service={service()} venueId="venue-zhyto" photoFailed onBack={jest.fn()} onEdit={jest.fn()} onAddAdmin={jest.fn()} onResetPassword={jest.fn()} />);
+    expect(await screen.findByText(VENUE_PHOTO_FAILED_TEXT)).toBeOnTheScreen();
   });
 
   it('введена адреса переносить точку', async () => {
