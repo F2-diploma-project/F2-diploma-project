@@ -1,9 +1,10 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import { ThemeProvider } from '../../../theme';
 import { colors } from '../../../theme/tokens';
 import { AppButton } from '../AppButton';
+import { ButtonRow } from '../ButtonRow';
 import { TextField } from '../TextField';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
@@ -17,38 +18,56 @@ describe('AppButton', () => {
     await user.press(screen.getByRole('button', { name: 'Зберегти' }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
-  it('головна дія — 56, дія в картці — 48', async () => {
+  it('головна дія — 56, дія в картці — 48 (не нижчі; довгий підпис робить кнопку вищою)', async () => {
     await wrap(
       <>
         <AppButton testID="big" label="Опублікувати" onPress={() => {}} />
         <AppButton testID="small" size="medium" variant="outlined" label="Додати" onPress={() => {}} />
       </>,
     );
-    expect(screen.getByTestId('big').children[0]).toHaveStyle({ height: 56 });
-    expect(screen.getByTestId('small').children[0]).toHaveStyle({ height: 48 });
+    expect(screen.getByTestId('big-content')).toHaveStyle({ minHeight: 56 });
+    expect(screen.getByTestId('small-content')).toHaveStyle({ minHeight: 48 });
   });
   it('іконка — з дизайн-системи, 20', async () => {
     await wrap(<AppButton label="Додати касира" icon="add" onPress={() => {}} />);
     const icon = screen.getByTestId('icon-add', { includeHiddenElements: true });
     expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ width: 20, height: 20 });
   });
-  // Paper зсуває іконку на 16 до підпису (у Text — на 8), тож проміжок іконка → підпис = лівий відступ підпису мінус цей зсув; за M3 — 8.
   it.each([
-    ['filled', 24],
-    ['outlined', 24],
-    ['tonal', 24],
-    ['text', 16],
-  ] as const)('%s з іконкою: між іконкою й підписом 8', async (variant, marginLeft) => {
-    await wrap(<AppButton variant={variant} label="Ввести код вручну" icon="keyboard" onPress={() => {}} />);
-    expect(StyleSheet.flatten(screen.getByText('Ввести код вручну').props.style)).toMatchObject({ marginLeft, marginRight: 16 });
+    ['filled', 16],
+    ['outlined', 16],
+    ['tonal', 16],
+    ['text', 12],
+  ] as const)('%s з іконкою: між іконкою й підписом 8, відступи за Material 3', async (variant, paddingLeft) => {
+    await wrap(<AppButton testID="b" variant={variant} label="Ввести код вручну" icon="keyboard" onPress={() => {}} />);
+    expect(screen.getByTestId('b-content')).toHaveStyle({ gap: 8, paddingLeft, paddingRight: 16 });
   });
   it('без іконки — відступи підпису 16 з обох боків', async () => {
-    await wrap(<AppButton label="Зберегти" onPress={() => {}} />);
-    expect(StyleSheet.flatten(screen.getByText('Зберегти').props.style)).toMatchObject({ marginLeft: 16, marginRight: 16 });
+    await wrap(<AppButton testID="b" label="Зберегти" onPress={() => {}} />);
+    expect(screen.getByTestId('b-content')).toHaveStyle({ paddingLeft: 16, paddingRight: 16 });
+  });
+  it('підпис переноситься, а не обрізається «…» (рішення Марії, 2026-12-29)', async () => {
+    await wrap(<AppButton label="Зберегти чернетку й повернутися до списку лотів" onPress={() => {}} />);
+    const text = screen.getByText('Зберегти чернетку й повернутися до списку лотів');
+    expect(text.props.numberOfLines).toBeUndefined();
+    expect(text.props.ellipsizeMode).toBeUndefined();
   });
   it('Outlined має обведення кольору outline', async () => {
     await wrap(<AppButton testID="o" variant="outlined" label="Скасувати" onPress={() => {}} />);
-    expect(screen.getByTestId('o-container')).toHaveStyle({ borderColor: colors.light.outline });
+    expect(screen.getByTestId('o-container')).toHaveStyle({ borderColor: colors.light.outline, borderWidth: 1 });
+  });
+  it('небезпечна заповнена: тло error, підпис on-error', async () => {
+    await wrap(<AppButton testID="d" danger label="Видалити" onPress={() => {}} />);
+    expect(screen.getByTestId('d-container')).toHaveStyle({ backgroundColor: colors.light.error });
+    expect(screen.getByText('Видалити')).toHaveStyle({ color: colors.light.onError });
+  });
+  it('під час завантаження не натискається й показує індикатор', async () => {
+    const onPress = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<AppButton label="Зберегти" loading onPress={onPress} />);
+    await user.press(screen.getByRole('button', { name: 'Зберегти' }));
+    expect(onPress).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Завантажуємо')).toBeOnTheScreen();
   });
   it('вимкнена кнопка не натискається', async () => {
     const onPress = jest.fn();
@@ -59,7 +78,47 @@ describe('AppButton', () => {
   });
 });
 
+describe('ButtonRow', () => {
+  it('дві кнопки поруч однакової ширини; якщо підпис не вміщується в рядок — одна під одною', async () => {
+    await wrap(
+      <ButtonRow>
+        <AppButton variant="outlined" label="Зберегти чернетку" onPress={() => {}} />
+        <AppButton label="Опублікувати" onPress={() => {}} />
+      </ButtonRow>,
+    );
+    expect(screen.getByTestId('button-row')).toHaveStyle({ flexDirection: 'row', gap: 12 });
+    await act(async () => {
+      fireEvent(screen.getByText('Зберегти чернетку'), 'textLayout', { nativeEvent: { lines: [{}, {}] } });
+    });
+    expect(screen.getByTestId('button-row')).toHaveStyle({ flexDirection: 'column' });
+  });
+  it('підпис в один рядок — кнопки лишаються поруч', async () => {
+    await wrap(
+      <ButtonRow>
+        <AppButton variant="outlined" label="Готово" onPress={() => {}} />
+        <AppButton label="Опублікувати всі" onPress={() => {}} />
+      </ButtonRow>,
+    );
+    await act(async () => {
+      fireEvent(screen.getByText('Готово'), 'textLayout', { nativeEvent: { lines: [{}] } });
+    });
+    expect(screen.getByTestId('button-row')).toHaveStyle({ flexDirection: 'row' });
+  });
+});
+
 describe('TextField', () => {
+  it('підпис, що не вміщується в рядок поля, стоїть над полем і переноситься (без «…»)', async () => {
+    await wrap(<TextField label="Звичайна ціна до знижки, ₴" value="" onChangeText={() => {}} />);
+    expect(screen.queryByTestId('text-field-label')).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByTestId('text-field-label-measure', { includeHiddenElements: true }), 'textLayout', { nativeEvent: { lines: [{}, {}] } });
+    });
+    const label = screen.getByTestId('text-field-label');
+    expect(label).toHaveTextContent('Звичайна ціна до знижки, ₴');
+    expect(label.props.numberOfLines).toBeUndefined();
+    expect(screen.getByLabelText('Звичайна ціна до знижки, ₴')).toBeOnTheScreen();
+  });
+
   it('показує помилку текстом під полем та іконкою', async () => {
     await wrap(<TextField label="Назва" value="" onChangeText={() => {}} error="Вкажіть назву" />);
     expect(screen.getByText('Вкажіть назву')).toBeOnTheScreen();

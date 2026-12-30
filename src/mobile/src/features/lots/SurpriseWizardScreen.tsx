@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, FieldHint, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
+import { AppButton, Banner, ButtonRow, FieldHint, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
 import { formatMoney, formatPrice, formatTime, toMinor } from '../../data/format';
 import type { MenuItem, MenuService } from '../../data/menu';
 import { LotError, type LotsService, type PhotoFile, type StaffLot, type SurpriseQuote } from '../../data/types';
@@ -327,14 +327,10 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
             <AppButton label="Далі" onPress={next} />
           </View>
         ) : (
-          <>
-            <View style={styles.flex}>
-              <AppButton variant="outlined" label="Зберегти чернетку" onPress={() => void save(false)} loading={busy === 'draft'} disabled={busy !== null} />
-            </View>
-            <View style={styles.flex}>
-              <AppButton label={original && original.status !== 'draft' ? 'Зберегти' : 'Опублікувати'} onPress={() => void save(true)} loading={busy === 'publish'} disabled={busy !== null} />
-            </View>
-          </>
+          <ButtonRow style={styles.flex}>
+            <AppButton variant="outlined" label="Зберегти чернетку" onPress={() => void save(false)} loading={busy === 'draft'} disabled={busy !== null} />
+            <AppButton label={original && original.status !== 'draft' ? 'Зберегти' : 'Опублікувати'} onPress={() => void save(true)} loading={busy === 'publish'} disabled={busy !== null} />
+          </ButtonRow>
         )}
       </View>
     </SafeAreaView>

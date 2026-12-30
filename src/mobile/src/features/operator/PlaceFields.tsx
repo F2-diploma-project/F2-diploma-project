@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { Menu } from 'react-native-paper';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, FieldHint, TextField } from '../../components/ui';
+import { AppButton, FieldHint, MenuOption, TextField } from '../../components/ui';
 import { placeFromPoint, pointFromAddress } from '../../data/geocode';
 import { TIMEZONES, timezoneLabel, type PlaceErrors } from '../../data/platform';
 import { useTheme } from '../../theme';
@@ -107,12 +107,12 @@ export function PlaceFields({ value, onChange, errors, withTimezone = false, hin
           }
         >
           {TIMEZONES.map((z) => (
-            <Menu.Item
+            <MenuOption
               key={z.id}
               title={z.city}
-              accessibilityState={{ selected: z.id === value.timezone }}
-              trailingIcon={() => <Text style={[t.type.labelMedium, { color: c.onSurfaceVariant }]}>{z.offset}</Text>}
-              leadingIcon={z.id === value.timezone ? () => <Icon name="check" color={c.primary} /> : undefined}
+              selected={z.id === value.timezone}
+              trailing={<Text style={[t.type.labelMedium, { color: c.onSurfaceVariant }]}>{z.offset}</Text>}
+              leading={<View style={{ width: t.size.icon }}>{z.id === value.timezone ? <Icon name="check" color={c.primary} /> : null}</View>}
               onPress={() => {
                 onChange({ timezone: z.id });
                 setMenu(false);
