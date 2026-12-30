@@ -169,7 +169,7 @@ describe('заглушка ↔ docs/api/openapi.yaml', () => {
     expect(mismatches(create, schemaOf('CreateLotRequest'), '', { partial: true })).toEqual([]);
     // Фото в API береться з позиції меню (`menu_item_id`); `regular_price_minor` API приймає для набору (PRD 6).
     expect(extraKeys(create, 'CreateLotRequest', ['photo'])).toEqual([]);
-    const patch: Required<LotPatch> = { version: 1, name: 'Круасан', base_price_minor: 4000, quantity: 1, pickup_to: '2026-11-15T21:00:00+02:00', allergens: [], closing_discount: false };
+    const patch: Required<LotPatch> = { version: 1, name: 'Круасан', base_price_minor: 4000, quantity: 1, pickup_from: '2026-11-15T18:00:00+02:00', pickup_to: '2026-11-15T21:00:00+02:00', allergens: [], closing_discount: false };
     expect(mismatches(patch, schemaOf('UpdateLotRequest'))).toEqual([]);
     expect(extraKeys(patch, 'UpdateLotRequest')).toEqual([]);
   });

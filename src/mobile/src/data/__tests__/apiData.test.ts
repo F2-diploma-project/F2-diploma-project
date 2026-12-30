@@ -194,7 +194,7 @@ describe('лоти через бекенд', () => {
     await expect(t.lots.counts()).resolves.toEqual({ draft: 2, active: 1, sold_out: 0, withdrawn: 1 });
   });
 
-  it('нова чернетка: лише поля контракту (без фото й звичайної ціни)', async () => {
+  it('нова чернетка: звичайна ціна лота поза меню йде на сервер; фото — окремим запитом, не в тілі', async () => {
     const t = await setup({ 'POST /v1/venue/lots': [json(201, venueLot())] });
     const lot = await t.lots.create({
       name: 'Круасан з маслом', base_price_minor: 4500, regular_price_minor: 9000, quantity: 5, photo: 'file://x.jpg',
@@ -203,10 +203,9 @@ describe('лоти через бекенд', () => {
     expect(lot.id).toBe(LOT_ID);
     expect(t.requests()[0]).toMatchObject({
       method: 'POST',
-      body: { name: 'Круасан з маслом', base_price_minor: 4500, quantity: 5, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z', allergens: ['gluten'] },
+      body: { name: 'Круасан з маслом', base_price_minor: 4500, regular_price_minor: 9000, quantity: 5, pickup_from: '2026-12-11T17:00:00.000Z', pickup_to: '2026-12-11T19:00:00.000Z', allergens: ['gluten'] },
     });
     expect(t.requests()[0].body).not.toHaveProperty('photo');
-    expect(t.requests()[0].body).not.toHaveProperty('regular_price_minor');
   });
 
   it('відкрити, змінити (з версією) й опублікувати', async () => {

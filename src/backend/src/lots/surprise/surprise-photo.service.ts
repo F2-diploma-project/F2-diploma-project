@@ -52,7 +52,8 @@ export class SurprisePhotoService {
           this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource: 'lot', id: lotId, user_id: userId }));
           throw ApiError.notFound();
         }
-        if (!lot.isSurprise) throw ApiError.invalidStateTransition(lot.status);
+        // A lot from the menu shows the menu item's photo; a surprise and a lot outside the menu have their own.
+        if (lot.fromMenu) throw ApiError.invalidStateTransition(lot.status);
         if (!PHOTO_STATES.includes(lot.status)) throw ApiError.invalidStateTransition(lot.status);
         await surpriseRepository.setPhoto(client, lotId, key);
         return lot.photoKey;

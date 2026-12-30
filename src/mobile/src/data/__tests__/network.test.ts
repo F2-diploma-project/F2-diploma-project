@@ -44,6 +44,17 @@ describe('власник мережі (PRD 7)', () => {
     await expect(restarted.auth.restore!()).resolves.toEqual({ role: 'owner', login: 'owner.khlib', owner: { venueId: null } });
   });
 
+  it('короткий ключ сплив → перехід у точку спершу оновлює ключі й передає вже новий довгий ключ', async () => {
+    const t = setup({ 'POST /v1/auth/login': [json(200, ownerPair(1, null))] });
+    await t.auth.login('owner.khlib', 'correct-horse-battery');
+    // Новий запуск: короткого ключа в памʼяті немає.
+    const restarted = setup({ 'POST /v1/auth/refresh': [json(200, ownerPair(3, null))], 'POST /v1/auth/switch-venue': [json(200, ownerPair(4, 'p1'))] });
+    for (const [k, v] of Object.entries(t.storage.dump())) await restarted.storage.setItem(k, v);
+    await restarted.client.switchVenue('p1');
+    expect(restarted.calls.map((c) => c.url)).toEqual([`${BASE}/v1/auth/refresh`, `${BASE}/v1/auth/switch-venue`]);
+    expect(restarted.calls.at(-1)).toMatchObject({ body: { refresh_token: tokenPair(3).refresh_token, venue_id: 'p1' } });
+  });
+
   it('недоступна точка → помилка, сесія не змінюється', async () => {
     const t = setup({ 'POST /v1/auth/login': [json(200, ownerPair(1, null))], 'POST /v1/auth/switch-venue': [json(404, { code: 'NOT_FOUND', message: 'x' })] });
     await t.auth.login('owner.khlib', 'correct-horse-battery');

@@ -121,7 +121,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
   if (load.state === 'loading') {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator color={c.primary} size="large" />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
         <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.lg }]}>Рахуємо показники…</Text>
       </View>
     );
@@ -186,7 +186,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
           />
         </View>
       ) : null}
-      {ready?.refreshing ? <ActivityIndicator color={c.primary} style={{ marginBottom: t.space.sm }} /> : null}
+      {ready?.refreshing ? <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} style={{ marginBottom: t.space.sm }} /> : null}
       {body}
     </SafeAreaView>
   );

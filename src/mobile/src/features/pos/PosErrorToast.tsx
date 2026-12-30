@@ -5,7 +5,8 @@ import type { PosConnection } from '../../data/pos';
 import { useTheme } from '../../theme';
 
 /** Скільки висить картка (як «Нове замовлення»). */
-export const POS_TOAST_MS = 5000;
+/** Як сповіщення «Лоти» (П12, WCAG 2.2.1): сповіщення з дією не зникає, поки його встигають прочитати. */
+export const POS_TOAST_MS = 10_000;
 
 type Shown = { id: string; kind: 'failed' | 'warning' };
 

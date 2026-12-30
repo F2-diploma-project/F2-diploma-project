@@ -1,13 +1,13 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ButtonRow, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
-import { checkImage, type ImageProblem } from '../../data/recognition';
-import { LotError, type AllergenCode, type LotsService, type StaffLot } from '../../data/types';
+import { checkImage, LOT_PHOTO_MAX_BYTES, type ImageProblem } from '../../data/recognition';
+import { LotError, type AllergenCode, type LotsService, type PhotoFile, type StaffLot } from '../../data/types';
 import { FORBIDDEN_TEXT } from '../../data/staff';
 import { size, space, useTheme } from '../../theme';
 
@@ -19,7 +19,12 @@ export const DASH = '–';
 /** Пояснення для фото з галереї (Snap & Sell радить камеру застосунку — тут камери немає). */
 const PHOTO_PROBLEM_TEXT: Record<Exclude<ImageProblem, null>, string> = {
   TYPE: 'Підходять лише фото JPEG або PNG.',
-  SIZE: 'Фото завелике — до 10 МБ. Виберіть інше фото.',
+  SIZE: 'Фото завелике — до 5 МБ. Виберіть інше фото.',
+};
+/** Сервер не прийняв фото лота (ті самі тексти, що й у фото сюрпризу). */
+const SERVER_PHOTO_PROBLEM: Partial<Record<LotError['code'], string>> = {
+  INVALID_IMAGE: 'Підходять лише фото JPEG, PNG або WebP.',
+  IMAGE_TOO_LARGE: 'Фото завелике — до 5 МБ. Виберіть інше фото.',
 };
 
 interface Form {
@@ -155,9 +160,11 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   const c = t.colors;
   const isNew = lotId === 'new';
   const [lot, setLot] = useState<StaffLot | null>(() => (isNew ? newLot() : null));
+  // Лот, уже створений із цієї форми: повтор після невдалої публікації оновлює його, а не створює другий.
+  const created = useRef<StaffLot | null>(null);
   const [form, setForm] = useState<Form | null>(() => (isNew ? NEW_FORM : null));
   const [initial, setInitial] = useState<string | null>(() => (isNew ? fingerprint(NEW_FORM) : null));
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<PhotoFile | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmExit, setConfirmExit] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -191,7 +198,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
               <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => { setError(null); setReloadKey((k) => k + 1); }} />
             </>
           ) : (
-            <ActivityIndicator color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           )}
         </View>
       </SafeAreaView>
@@ -213,13 +220,13 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
     if (result.canceled || !result.assets?.length) return;
     const a = result.assets[0];
-    const issue = checkImage({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null });
+    const issue = checkImage({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null }, LOT_PHOTO_MAX_BYTES);
     if (issue) {
       setError(PHOTO_PROBLEM_TEXT[issue]);
       return;
     }
     setError(null);
-    setPhoto(a.uri);
+    setPhoto({ uri: a.uri, mimeType: a.mimeType ?? 'image/jpeg' });
   };
 
   // «Знижка до закриття» (PRD 6): перемикач лота зберігається одразу, як «Публікувати одразу» на екрані «Каса».
@@ -245,7 +252,27 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
       let updated: StaffLot;
       if (isNew) {
         const [from, to] = parseRange(form.pickup)!;
-        updated = await service.create({ ...common, pickup_from: todayAt(from, lot.pickup_to), pickup_to: todayAt(to, lot.pickup_to), regular_price_minor: regularMinor && regularMinor > 0 ? regularMinor : null, photo });
+        const pickup = { pickup_from: todayAt(from, lot.pickup_to), pickup_to: todayAt(to, lot.pickup_to) };
+        const done = created.current;
+        updated = done
+          ? await service.update(done.id, { version: done.version, ...common, ...pickup })
+          : await service.create({ ...common, ...pickup, regular_price_minor: regularMinor && regularMinor > 0 ? regularMinor : null });
+        created.current = updated;
+        if (photo) {
+          // Фото — окремим запитом: лот уже є, тож якщо сервер фото не прийняв, людина вибере інше чи збереже без нього.
+          try {
+            updated = await service.uploadPhoto(updated.id, photo);
+            created.current = updated;
+            setPhoto(null);
+          } catch (e) {
+            const text = e instanceof LotError ? SERVER_PHOTO_PROBLEM[e.code] : undefined;
+            if (!text) throw e;
+            setLot(updated);
+            setPhoto(null);
+            setError(text);
+            return;
+          }
+        }
       } else {
         updated = await service.update(lot.id, { version: lot.version, ...common, pickup_to: todayAt(form.pickup, lot.pickup_to) });
       }
@@ -279,7 +306,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
       <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цьому лоті не збережуться." confirmLabel="Вийти без збереження" cancelLabel="Лишитися" destructive onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
-          <PhotoTile photo={isNew ? photo : lot.photo} status={isDraft ? 'Чернетка' : 'Опубліковано'} onPick={isNew ? pick : undefined} />
+          <PhotoTile photo={isNew ? (photo?.uri ?? lot.photo) : lot.photo} status={isDraft ? 'Чернетка' : 'Опубліковано'} onPick={isNew ? pick : undefined} />
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="draft-fields" style={{ gap: t.space.sm }}>
           <TextField {...field('Назва', 'name')} value={form.name} onChangeText={(name) => set({ name })} />

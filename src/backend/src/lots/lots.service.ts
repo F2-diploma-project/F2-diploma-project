@@ -118,8 +118,8 @@ export class LotsService {
       throw ApiError.validation([{ field: 'menu_item_id', issue: 'a bundle is not linked to a menu item' }]);
     }
     const regularPriceMinor = body.regular_price_minor ?? null;
-    if (regularPriceMinor !== null && bundleItems.length === 0) {
-      throw ApiError.validation([{ field: 'regular_price_minor', issue: 'only a bundle has a full price' }]);
+    if (regularPriceMinor !== null && menuItemId !== null) {
+      throw ApiError.validation([{ field: 'regular_price_minor', issue: 'a lot from the menu has the menu price' }]);
     }
     if (regularPriceMinor !== null && regularPriceMinor < body.base_price_minor) {
       throw ApiError.validation([{ field: 'regular_price_minor', issue: 'must not be below base_price_minor' }]);

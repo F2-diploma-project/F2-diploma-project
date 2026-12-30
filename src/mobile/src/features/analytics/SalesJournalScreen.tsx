@@ -155,7 +155,7 @@ export function SalesJournalScreen({
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: c.screen }]}>
         {header}
         <View style={styles.center}>
-          <ActivityIndicator color={c.primary} size="large" />
+          <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
         </View>
       </SafeAreaView>
     );
@@ -232,7 +232,7 @@ export function SalesJournalScreen({
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           load.more === 'loading' ? (
-            <ActivityIndicator color={c.primary} />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           ) : load.more === 'failed' ? (
             <Text accessibilityRole="button" onPress={() => loadMore(true)} style={[t.type.labelLarge, styles.retry, { color: c.primary }]}>
               Не вдалося завантажити ще. Спробувати ще раз

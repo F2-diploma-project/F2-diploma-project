@@ -47,6 +47,8 @@ export interface LotRecord {
   minMarkupPercent: number;
   /** «Знижка до закриття» (PRD 6): the menu price the steps are taken off; null for a surprise. */
   referencePriceMinor: number | null;
+  /** «Звичайна ціна» of a lot outside the menu, given by the venue; null otherwise (a menu lot has the menu price). */
+  ownRegularPriceMinor: number | null;
   /** The lot's own switch of the evening discount. */
   closingDiscount: boolean;
   /** The step applied by the closing-discount job; null until one is applied. */
@@ -136,6 +138,7 @@ interface LotRow {
   menu_photo_url: string | null;
   min_markup_percent: number;
   reference_price_minor: number | null;
+  regular_price_minor: number | null;
   closing_discount: boolean;
   closing_discount_percent: number | null;
   is_surprise: boolean;
@@ -166,7 +169,7 @@ function lotColumns(status: string): string {
   (SELECT m.photo_url FROM menu_items m WHERE m.venue_id = l.venue_id AND m.id = l.menu_item_id)
     AS menu_photo_url,
   (SELECT pv.min_markup_percent FROM venues pv WHERE pv.id = l.venue_id) AS min_markup_percent,
-  l.reference_price_minor, l.closing_discount, l.closing_discount_percent, l.is_surprise,
+  l.reference_price_minor, l.regular_price_minor, l.closing_discount, l.closing_discount_percent, l.is_surprise,
   (SELECT pv.timezone FROM venues pv WHERE pv.id = l.venue_id) AS venue_timezone,
   COALESCE(
     (SELECT json_agg(json_build_object('startsAt', to_char(s.starts_at, 'HH24:MI'), 'percent', s.percent) ORDER BY s.starts_at)
@@ -241,6 +244,7 @@ function toRecord(row: LotRow): LotRecord {
     menuPhotoUrl: row.menu_photo_url,
     minMarkupPercent: row.min_markup_percent,
     referencePriceMinor: row.reference_price_minor,
+    ownRegularPriceMinor: row.regular_price_minor,
     closingDiscount: row.closing_discount,
     closingDiscountPercent: row.closing_discount_percent,
     isSurprise: row.is_surprise,
@@ -268,8 +272,9 @@ export const lotsRepository = {
   async insert(client: PoolClient, lot: NewLot): Promise<string> {
     const result = await client.query<{ id: string }>(
       `INSERT INTO lots (venue_id, menu_item_id, name, description, base_price_minor, quantity,
-                         pickup_from, pickup_to, allergens, is_bundle, reference_price_minor)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${REFERENCE_PRICE}) RETURNING id`,
+                         pickup_from, pickup_to, allergens, is_bundle, reference_price_minor, regular_price_minor)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${REFERENCE_PRICE}, CASE WHEN $10 THEN NULL ELSE $11::integer END)
+       RETURNING id`,
       [
         lot.venueId,
         lot.menuItemId,

@@ -4,5 +4,5 @@ import { NewVenueScreen } from '../../../features/operator/NewVenueScreen';
 
 export default function NewVenue() {
   const router = useRouter();
-  return <NewVenueScreen service={platformService} onClose={() => router.back()} onCreated={(id) => router.replace(`/venue/${id}`)} />;
+  return <NewVenueScreen service={platformService} onClose={() => router.back()} onCreated={(id, notice) => router.replace(notice?.photoFailed ? `/venue/${id}?photo=failed` : `/venue/${id}`)} />;
 }

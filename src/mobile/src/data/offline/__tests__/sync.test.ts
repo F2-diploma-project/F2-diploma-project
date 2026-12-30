@@ -143,6 +143,20 @@ describe('відправка не змішує людей і заклади (р�
     expect(await attention.list()).toEqual([]);
   });
 
+  it('збій після відправки показує справжню кількість видач у черзі, а не «нічого не чекає»', async () => {
+    const scope = () => ({ login: 'cashier.olena', venueId: 'venue-1' });
+    const queue = createOfflineQueue(createMemoryStorage(), scope);
+    await queue.add(action(1));
+    await queue.add(action(2));
+    jest.spyOn(queue, 'remove').mockRejectedValueOnce(new Error('storage'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sync = createSync({ queue, attention: createAttentionLog(AsyncStorage, scope), connection: createConnectionStore(), send: async () => ({ kind: 'ok' }), scope });
+    await sync.run();
+    expect(warn).toHaveBeenCalledWith('[offline.sync_failed] storage');
+    warn.mockRestore();
+    expect(sync.status()).toEqual({ phase: 'idle', pending: 2 });
+  });
+
   it('збій сховища не лишає «відправляємо» назавжди', async () => {
     const queue = { list: async () => Promise.reject(new Error('storage')) } as unknown as Parameters<typeof createSync>[0]['queue'];
     const sync = createSync({ queue, attention: createAttentionLog(AsyncStorage, () => null), connection: createConnectionStore(), send: async () => ({ kind: 'ok' }) });

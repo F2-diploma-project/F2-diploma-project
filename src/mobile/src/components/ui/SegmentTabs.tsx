@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { space, useTheme } from '../../theme';
 
 export interface SegmentItem<T extends string> {
   value: T;
@@ -34,6 +34,6 @@ export function SegmentTabs<T extends string>({ items, value, onChange }: { item
 
 const styles = StyleSheet.create({
   track: { flexDirection: 'row' },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
   label: { textAlign: 'center' },
 });

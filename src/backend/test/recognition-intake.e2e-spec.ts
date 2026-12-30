@@ -288,6 +288,24 @@ describe('Recognition intake: upload validation, failures and access', () => {
       await post(jpeg, 'image/jpeg', other).expect(202);
     });
 
+    it('parallel uploads cannot pass the limit: exactly 10 accepted, the rest 429', async () => {
+      const statuses = await Promise.all(Array.from({ length: 15 }, () => post(jpeg, 'image/jpeg').then((r) => r.status)));
+      expect(statuses.filter((s) => s === 202)).toHaveLength(10);
+      expect(statuses.filter((s) => s === 429)).toHaveLength(5);
+      expect(await rows()).toBe(10);
+    });
+
+    it('a photo refused for a storage failure does not use up the limit', async () => {
+      const storage = t.app.get<ImageStoragePort>(IMAGE_STORAGE);
+      const spy = jest.spyOn(storage, 'put').mockRejectedValueOnce(new Error('minio down'));
+      try {
+        await post(jpeg, 'image/jpeg').expect(503);
+      } finally {
+        spy.mockRestore();
+      }
+      for (let i = 0; i < 10; i += 1) await post(jpeg, 'image/jpeg').expect(202);
+    });
+
     it('does not count refused photos', async () => {
       for (let i = 0; i < 12; i += 1) await post(Buffer.from('nope'), 'image/jpeg').expect(400);
       await post(jpeg, 'image/jpeg').expect(202);
@@ -346,11 +364,12 @@ describe('Recognition intake: upload validation, failures and access', () => {
       expect(events.some((line) => line.includes('recognition.orphan_delete_failed'))).toBe(true);
     });
 
-    it('answers 503 but keeps the queued row when enqueue fails', async () => {
+    it('accepts the photo (202) and keeps the queued row for maintenance when enqueue fails, so a retry does not duplicate it', async () => {
       const queue = t.app.get<RecognitionQueue>(RECOGNITION_QUEUE);
       const spy = jest.spyOn(queue, 'enqueue').mockRejectedValueOnce(new Error('redis down'));
       try {
-        await post(jpeg, 'image/jpeg').expect(503);
+        const response = await post(jpeg, 'image/jpeg').expect(202);
+        expect((response.body as { job_id: string }).job_id).toEqual(expect.any(String));
       } finally {
         spy.mockRestore();
       }

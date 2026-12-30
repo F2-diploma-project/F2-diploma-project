@@ -248,17 +248,18 @@ describe('Нова чернетка (лот вручну)', () => {
     expect(screen.queryByRole('button', { name: 'Змінити фото' })).toBeNull();
   });
 
-  it('фото з галереї: завелике відхиляється', async () => {
-    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///x.jpg', mimeType: 'image/jpeg', fileSize: 20_000_000 }] });
+  it('фото з галереї: завелике відхиляється — межа 5 МБ, як на сервері', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///x.jpg', mimeType: 'image/jpeg', fileSize: 6_000_000 }] });
     const { user } = await setupNew();
     await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
-    expect(await screen.findByText('Фото завелике — до 10 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+    expect(await screen.findByText('Фото завелике — до 5 МБ. Виберіть інше фото.')).toBeOnTheScreen();
   });
 
   it('зберігає чернетку з фото, часом видачі й звичайною ціною', async () => {
     mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///croissant.jpg', mimeType: 'image/jpeg', fileSize: 1000 }] });
     const { user, backend, onSaved } = await setupNew();
     const spy = jest.spyOn(backend.lots, 'create');
+    const upload = jest.spyOn(backend.lots, 'uploadPhoto');
     await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
     expect(await screen.findByRole('button', { name: 'Змінити фото' })).toBeOnTheScreen();
     expect(screen.getByText('Чернетка')).toBeOnTheScreen();
@@ -266,9 +267,47 @@ describe('Нова чернетка (лот вручну)', () => {
     await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     const arg = spy.mock.calls[0][0];
-    expect(arg).toEqual(expect.objectContaining({ name: 'Круасан з мигдалем', quantity: 3, base_price_minor: 4500, regular_price_minor: 9500, photo: 'file:///croissant.jpg' }));
+    expect(arg).toEqual(expect.objectContaining({ name: 'Круасан з мигдалем', quantity: 3, base_price_minor: 4500, regular_price_minor: 9500 }));
     expect(new Date(arg.pickup_from!).getHours()).toBe(19);
     expect(new Date(arg.pickup_to).getHours()).toBe(21);
+    // Фото — окремим запитом на сервер, з типом файлу з галереї (аудит В1).
+    const created = await spy.mock.results[0].value;
+    expect(upload).toHaveBeenCalledWith(created.id, { uri: 'file:///croissant.jpg', mimeType: 'image/jpeg' });
+    expect((await backend.lots.get(created.id)).photo).toBe('file:///croissant.jpg');
+  });
+
+  it('сервер не прийняв фото — лот уже є, пояснення, повтор не створює другий лот', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///big.jpg', mimeType: 'image/jpeg', fileSize: 4_000_000 }] });
+    const { user, backend, onSaved } = await setupNew();
+    const create = jest.spyOn(backend.lots, 'create');
+    jest.spyOn(backend.lots, 'uploadPhoto').mockRejectedValueOnce(new LotError('IMAGE_TOO_LARGE'));
+    await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    expect(await screen.findByText('Фото завелике — до 5 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+    expect(onSaved).not.toHaveBeenCalled();
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('повтор після невдалої публікації оновлює вже створений лот, а не створює другий', async () => {
+    const { user, backend, onPublished } = await setupNew();
+    const create = jest.spyOn(backend.lots, 'create');
+    const update = jest.spyOn(backend.lots, 'update');
+    jest.spyOn(backend.lots, 'publish').mockRejectedValueOnce(new Error('offline'));
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const created = await create.mock.results[0].value;
+    expect(onPublished).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '40');
+    await user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(onPublished).toHaveBeenCalledWith(created.id));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(created.id, expect.objectContaining({ base_price_minor: 4000 }));
+    expect((await backend.lots.get(created.id)).base_price_minor).toBe(4000);
   });
 
   it('опублікувати одразу', async () => {

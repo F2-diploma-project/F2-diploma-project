@@ -264,7 +264,8 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     async uploadPhoto(id, photo) {
       await wait();
       const lot = find(id);
-      if (!lot.is_surprise) throw new LotError('INVALID_STATE');
+      // Як на сервері: власне фото — у сюрпризу й лота поза меню, у чернетці чи на продажу.
+      if (lot.status !== 'draft' && lot.status !== 'active') throw new LotError('INVALID_STATE');
       return save({ ...lot, photo: photo.uri });
     },
   };

@@ -6,7 +6,8 @@ import { ThemeProvider } from '../../../theme';
 import { SurpriseWizardScreen } from '../SurpriseWizardScreen';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })) }));
+const mockPick = jest.fn((_options?: object) => Promise.resolve<{ canceled: boolean; assets: { uri: string; mimeType: string; fileSize: number }[] | null }>({ canceled: true, assets: null }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: (o: object) => mockPick(o) }));
 
 function setup(lots?: (base: LotsService) => LotsService) {
   const backend = createMockBackend({ delayMs: 0 });
@@ -24,6 +25,16 @@ async function fillStepOne(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Майстер «Новий сюрприз»', () => {
+  it('фото пакунка понад 5 МБ відхиляється ще до надсилання; галерея стискає фото', async () => {
+    mockPick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///big.jpg', mimeType: 'image/jpeg', fileSize: 6_000_000 }] });
+    const t = setup();
+    await t.show();
+    await t.user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    expect(await screen.findByText('Фото завелике — до 5 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+    expect(mockPick).toHaveBeenCalledWith(expect.objectContaining({ quality: 0.7 }));
+    expect(screen.queryByRole('button', { name: 'Змінити фото' })).toBeNull();
+  });
+
   it('1/2: категорія дає назву, галочки — «Може містити»; без позицій «Далі» пояснює чому (TC-1.1 – TC-1.4, П10, П14)', async () => {
     const t = setup();
     await t.show();
@@ -155,6 +166,34 @@ describe('Майстер «Новий сюрприз»', () => {
     await waitFor(() => expect(t.onSaved).toHaveBeenCalledTimes(1));
     expect(create).toHaveBeenCalledTimes(1);
     expect(t.onSaved.mock.calls[0]?.[1]).toBe(true);
+    expect((await t.service.list('active')).filter((l) => l.is_surprise)).toHaveLength(1);
+  });
+
+  it('зміна ціни після невдалої публікації йде на сервер, а не губиться', async () => {
+    let fail = true;
+    const t = setup((base) => ({
+      ...base,
+      publish: (id) => {
+        if (fail) {
+          fail = false;
+          return Promise.reject(new LotError('NETWORK'));
+        }
+        return base.publish(id);
+      },
+    }));
+    await t.show();
+    await fillStepOne(t.user);
+    await t.user.press(screen.getByRole('button', { name: 'Далі' }));
+    await waitFor(() => expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('71,00'));
+    await t.user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    expect(await screen.findByText('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await t.user.clear(screen.getByLabelText('Ціна пакунка'));
+    await t.user.type(screen.getByLabelText('Ціна пакунка'), '60');
+    await t.user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(t.onSaved).toHaveBeenCalledTimes(1));
+    const [lot] = t.onSaved.mock.calls[0] as [{ id: string; base_price_minor: number }];
+    expect(lot.base_price_minor).toBe(6000);
+    expect((await t.service.get(lot.id)).base_price_minor).toBe(6000);
     expect((await t.service.list('active')).filter((l) => l.is_surprise)).toHaveLength(1);
   });
 

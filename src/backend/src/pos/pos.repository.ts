@@ -430,6 +430,15 @@ export const posRepository = {
     return result.rows.map((row) => ({ id: row.id, venueId: row.venue_id }));
   },
 
+  /** Running runs started before `before`: candidates for a stuck run left without a job. */
+  async staleRunningRuns(db: Db, before: Date): Promise<{ id: string; venueId: string }[]> {
+    const result = await db.query<{ id: string; venue_id: string }>(
+      `SELECT id, venue_id FROM pos_import_runs WHERE status = 'running' AND started_at < $1 ORDER BY started_at LIMIT 100`,
+      [before],
+    );
+    return result.rows.map((row) => ({ id: row.id, venueId: row.venue_id }));
+  },
+
   /** Moves a queued (or retried running) run to running; null when it is gone or already finished. */
   async startRun(db: Db, runId: string): Promise<{ venueId: string; kind: PosImportKind } | null> {
     const result = await db.query<{ venue_id: string; kind: PosImportKind }>(

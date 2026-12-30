@@ -41,13 +41,17 @@ export class RecognitionService {
 
   /** Order of EF-01C: job id, then the photo, then the job row, then the queue. */
   async createJob(userId: string, venueId: string, photo: Buffer | undefined): Promise<string> {
-    const used = await this.limiter.peek(photosKey(userId));
-    if (used.totalHits >= PHOTOS_LIMIT) {
+    const mimeType = photo ? detectImageType(photo) : null;
+    if (!photo || mimeType === null) throw ApiError.invalidImage();
+    // The photo is counted before any work (atomic INCR), so parallel uploads cannot all pass the limit;
+    // a refused or failed upload gives its place back.
+    const limitKey = photosKey(userId);
+    const used = await this.limiter.increment(limitKey, PHOTOS_WINDOW_MS, PHOTOS_LIMIT);
+    if (used.isBlocked) {
+      await this.limiter.decrement(limitKey);
       this.logger.warn(JSON.stringify({ event: 'rate_limit.exceeded', tracker: `snap:u:${userId}` }));
       throw ApiError.rateLimited(used.timeToExpire);
     }
-    const mimeType = photo ? detectImageType(photo) : null;
-    if (!photo || mimeType === null) throw ApiError.invalidImage();
 
     const jobId = await recognitionRepository.newJobId(this.pool);
     const key = imageKey(venueId, jobId);
@@ -55,6 +59,7 @@ export class RecognitionService {
       await this.storage.put(key, photo, mimeType);
     } catch (error) {
       this.logger.error(JSON.stringify({ event: 'recognition.storage_failed', job_id: jobId, error: describeError(error) }));
+      await this.limiter.decrement(limitKey);
       throw ApiError.serviceUnavailable();
     }
     try {
@@ -67,15 +72,15 @@ export class RecognitionService {
         );
       });
       this.logger.error(JSON.stringify({ event: 'recognition.insert_failed', job_id: jobId, error: describeError(error) }));
+      await this.limiter.decrement(limitKey);
       throw ApiError.serviceUnavailable();
     }
-    await this.limiter.increment(photosKey(userId), PHOTOS_WINDOW_MS, PHOTOS_LIMIT);
     try {
       await this.queue.enqueue(jobId, venueId);
     } catch (error) {
-      // The job stays 'queued'; maintenance re-queues stale queued jobs by enqueued_at.
+      // The job is durable as 'queued' and maintenance re-queues it, so the photo is accepted: a 503 here would
+      // make the cashier upload it again and get two sets of drafts.
       this.logger.error(JSON.stringify({ event: 'recognition.enqueue_failed', job_id: jobId, error: describeError(error) }));
-      throw ApiError.serviceUnavailable();
     }
     this.logger.log(JSON.stringify({ event: 'recognition.job_queued', job_id: jobId, user_id: userId }));
     return jobId;

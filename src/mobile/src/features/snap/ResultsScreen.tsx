@@ -321,7 +321,7 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
         onCancel={() => setConfirmExit(false)}
       />
       {items === null && !error ? (
-        <View style={styles.center}><ActivityIndicator color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} /></View>
       ) : (
         <>
           {tabs.length > 1 ? (
