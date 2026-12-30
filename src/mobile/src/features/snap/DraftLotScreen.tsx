@@ -4,7 +4,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
+import { AppButton, Banner, ButtonRow, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type PhotoFile, type StaffLot } from '../../data/types';
@@ -357,10 +357,10 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
-        <AppButton variant="outlined" label={isDraft ? 'Зберегти чернетку' : 'Зберегти'} onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} style={styles.flex} />
-        {isDraft ? <AppButton label="Опублікувати" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} style={styles.flex} /> : null}
-      </View>
+      <ButtonRow style={{ padding: t.space.lg }}>
+        <AppButton variant="outlined" label={isDraft ? 'Зберегти чернетку' : 'Зберегти'} onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} />
+        {isDraft ? <AppButton label="Опублікувати" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} /> : null}
+      </ButtonRow>
     </SafeAreaView>
   );
 }

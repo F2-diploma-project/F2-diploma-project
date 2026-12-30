@@ -26,6 +26,6 @@ describe('Службова сторінка «Тема»', () => {
 
   it('кнопки мають достатню зону натискання', async () => {
     await renderShowcase();
-    expect(screen.getByTestId('cta').children[0]).toHaveStyle({ height: 56 });
+    expect(screen.getByTestId('cta-content')).toHaveStyle({ minHeight: 56 });
   });
 });
