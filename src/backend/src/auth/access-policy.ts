@@ -1,6 +1,7 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
 import { ApiError } from '../common/api-error';
 import { HttpRequest } from '../common/http-types';
+import type { ApiClient } from './api-keys';
 
 export const ROLES = ['admin', 'cashier', 'operator', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
@@ -80,6 +81,13 @@ export const CurrentUser = createParamDecorator((_data: unknown, context: Execut
   const user = context.switchToHttp().getRequest<HttpRequest>().user as Principal | undefined;
   if (!user || user.role === 'operator' || user.role === 'owner') throw ApiError.forbidden();
   return user;
+});
+
+/** The B2C API key of the request, set by ApiKeyGuard on `@ApiKeyAuth()` routes. */
+export const CurrentApiClient = createParamDecorator((_data: unknown, context: ExecutionContext): ApiClient => {
+  const client = context.switchToHttp().getRequest<HttpRequest>().apiClient as ApiClient | undefined;
+  if (!client) throw ApiError.unauthorized();
+  return client;
 });
 
 /** The signed-in platform operator, set by JwtAuthGuard; anyone else is refused. */

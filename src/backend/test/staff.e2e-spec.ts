@@ -22,6 +22,7 @@ describe('Venue staff accounts', () => {
   let adminToken: string;
   let cashierToken: string;
   let cashierId: string;
+  let adminId: string;
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -34,7 +35,7 @@ describe('Venue staff accounts', () => {
   beforeEach(async () => {
     await t.reset();
     venueId = await t.createVenue();
-    await t.createStaff({ venueId, login: 'admin.maria', role: 'admin', displayName: 'Марія Гуцуляк' });
+    adminId = await t.createStaff({ venueId, login: 'admin.maria', role: 'admin', displayName: 'Марія Гуцуляк' });
     cashierId = await t.createStaff({ venueId, login: 'cashier.olena', role: 'cashier', displayName: 'Олена Коваль' });
     adminToken = (await t.login('admin.maria')).access_token;
     cashierToken = (await t.login('cashier.olena')).access_token;
@@ -233,6 +234,44 @@ describe('Venue staff accounts', () => {
 
     it('forbids the cashier role', async () => {
       await t.http().patch(`/v1/venue/staff/${cashierId}`).set(...asAdmin(cashierToken)).send({ is_active: false }).expect(403);
+    });
+  });
+
+  describe('admins are managed by the platform operator only', () => {
+    it('refuses to deactivate another admin with 403 FORBIDDEN and leaves the account working', async () => {
+      const otherAdminId = await t.createStaff({ venueId, login: 'admin.taras', role: 'admin' });
+      const otherAdminToken = (await t.login('admin.taras')).access_token;
+
+      const response = await t.http().patch(`/v1/venue/staff/${otherAdminId}`).set(...asAdmin(adminToken)).send({ is_active: false }).expect(403);
+
+      expect((response.body as ErrorBody).code).toBe('FORBIDDEN');
+      await t.http().get('/v1/venue/staff').set(...asAdmin(otherAdminToken)).expect(200);
+    });
+
+    it('refuses to deactivate oneself with 403 FORBIDDEN', async () => {
+      await t.http().patch(`/v1/venue/staff/${adminId}`).set(...asAdmin(adminToken)).send({ is_active: false }).expect(403);
+
+      await t.http().get('/v1/venue/staff').set(...asAdmin(adminToken)).expect(200);
+    });
+
+    it('refuses to reactivate an admin the operator switched off', async () => {
+      const otherAdminId = await t.createStaff({ venueId, login: 'admin.taras', role: 'admin', isActive: false });
+
+      await t.http().patch(`/v1/venue/staff/${otherAdminId}`).set(...asAdmin(adminToken)).send({ is_active: true }).expect(403);
+    });
+
+    it('refuses to anonymize an admin, oneself included, with 403 FORBIDDEN', async () => {
+      const otherAdminId = await t.createStaff({ venueId, login: 'admin.taras', role: 'admin' });
+
+      await t.http().post(`/v1/venue/staff/${otherAdminId}/anonymize`).set(...asAdmin(adminToken)).expect(403);
+      await t.http().post(`/v1/venue/staff/${adminId}/anonymize`).set(...asAdmin(adminToken)).expect(403);
+      await t.login('admin.taras');
+    });
+
+    it('still lets an admin rename another admin', async () => {
+      const otherAdminId = await t.createStaff({ venueId, login: 'admin.taras', role: 'admin' });
+
+      await t.http().patch(`/v1/venue/staff/${otherAdminId}`).set(...asAdmin(adminToken)).send({ display_name: 'Тарас Бойко' }).expect(200);
     });
   });
 

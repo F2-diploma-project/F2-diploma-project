@@ -111,13 +111,16 @@ export class OrdersService {
     return this.getForVenue(venueId, orderId, 'admin');
   }
 
-  /** Idempotent by order_id: a repeat with the same data returns the first result and takes nothing more. */
-  async confirm(body: OrderConfirmationRequest): Promise<ConfirmResult> {
+  /**
+   * Idempotent by order_id: a repeat with the same data from the same API key returns the first result and takes
+   * nothing more. Another key gets ORDER_ID_CONFLICT, so it never sees the order's confirmation code.
+   */
+  async confirm(body: OrderConfirmationRequest, apiKeyId: string): Promise<ConfirmResult> {
     const orderId = body.order_id.toLowerCase();
     const hash = requestHash(body);
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await this.tryConfirm(orderId, body, hash);
+        return await this.tryConfirm(orderId, body, hash, apiKeyId);
       } catch (error) {
         // Two requests with a new order_id (or one new code) at once: the loser re-reads and retries.
         if (!isUniqueViolation(error) || attempt >= MAX_ATTEMPTS) throw error;
@@ -125,9 +128,10 @@ export class OrdersService {
     }
   }
 
-  async getQr(orderId: string): Promise<OrderQr> {
+  /** Only for the API key that confirmed the order; any other key gets the same 404 as for an unknown order. */
+  async getQr(orderId: string, apiKeyId: string): Promise<OrderQr> {
     const order = await ordersRepository.find(this.pool, orderId.toLowerCase());
-    if (!order) throw ApiError.orderNotFound(orderId);
+    if (!order || order.apiKeyId !== apiKeyId) throw ApiError.orderNotFound(orderId);
     const lot = toLotResponse(await this.lots.getPublished(order.lotId));
     const { token } = deriveOrderSecrets(this.qrSecret, order.orderId);
     const receipts = this.reader ? await this.reader.findForOrders(order.venueId, [order.orderId]) : null;
@@ -156,11 +160,11 @@ export class OrdersService {
     return code;
   }
 
-  private async tryConfirm(orderId: string, body: OrderConfirmationRequest, hash: Buffer): Promise<ConfirmResult> {
+  private async tryConfirm(orderId: string, body: OrderConfirmationRequest, hash: Buffer, apiKeyId: string): Promise<ConfirmResult> {
     const result = await withTransaction(this.pool, async (client) => {
       const existing = await ordersRepository.find(client, orderId);
       if (existing) {
-        if (!existing.requestHash.equals(hash)) throw ApiError.orderIdConflict(orderId);
+        if (!existing.requestHash.equals(hash) || existing.apiKeyId !== apiKeyId) throw ApiError.orderIdConflict(orderId);
         return { created: false, confirmation: toConfirmation(existing) };
       }
 
@@ -184,6 +188,7 @@ export class OrdersService {
         confirmationCode: code,
         remainingQuantity: remaining,
         status: 'confirmed',
+        apiKeyId,
       };
       await ordersRepository.insert(client, {
         ...order,

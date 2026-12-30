@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { PasswordHasher } from '../auth/password-hasher';
 import { refreshTokensRepository } from '../auth/refresh-tokens.repository';
 import { ApiError } from '../common/api-error';
@@ -46,9 +46,14 @@ export class StaffService {
     }
   }
 
-  /** Renames or (de)activates an account; deactivation revokes its refresh tokens in the same transaction. */
+  /**
+   * Renames or (de)activates an account; deactivation revokes its refresh tokens in the same transaction.
+   * Only a cashier can be switched off or on here: admins, the acting admin included, are managed by the
+   * platform operator, so one admin cannot lock the others out (security review 2026-12-29).
+   */
   async update(actorId: string, venueId: string, staffId: string, changes: StaffChanges): Promise<StaffRecord> {
     const updated = await withTransaction(this.pool, async (client) => {
+      if (changes.isActive !== undefined) await this.requireCashier(client, actorId, venueId, staffId);
       const staff = await usersRepository.update(client, venueId, staffId, changes);
       if (staff && changes.isActive === false) await refreshTokensRepository.revokeAllForUser(client, staffId);
       return staff;
@@ -58,13 +63,23 @@ export class StaffService {
     return updated;
   }
 
+  /** 404 for an unknown account (or another venue's), 403 FORBIDDEN for an admin. */
+  private async requireCashier(db: PoolClient, actorId: string, venueId: string, staffId: string): Promise<void> {
+    const staff = await usersRepository.findInVenue(db, venueId, staffId);
+    if (!staff) throw this.notFound(actorId, staffId);
+    if (staff.role !== 'cashier') {
+      this.logger.warn(JSON.stringify({ event: 'staff.admin_change_refused', staff_id: staffId, user_id: actorId }));
+      throw ApiError.forbidden();
+    }
+  }
+
   /** Another venue's id answers like a missing one, and the attempt goes to the security log. */
   private notFound(actorId: string, staffId: string): ApiError {
     this.logger.warn(JSON.stringify({ event: 'resource.not_found', resource: 'staff', id: staffId, user_id: actorId }));
     return ApiError.notFound();
   }
 
-  /** GDPR art. 17: random login and password, neutral name, deactivated, sessions revoked. */
+  /** GDPR art. 17: random login and password, neutral name, deactivated, sessions revoked. Cashiers only. */
   async anonymize(actorId: string, venueId: string, staffId: string): Promise<void> {
     const values = {
       login: `anonymized-${randomBytes(12).toString('hex')}`,
@@ -72,6 +87,7 @@ export class StaffService {
       passwordHash: await this.hasher.hash(randomBytes(32).toString('base64url')),
     };
     const found = await withTransaction(this.pool, async (client) => {
+      await this.requireCashier(client, actorId, venueId, staffId);
       const changed = await usersRepository.anonymize(client, venueId, staffId, values);
       if (changed) await refreshTokensRepository.revokeAllForUser(client, staffId);
       return changed;

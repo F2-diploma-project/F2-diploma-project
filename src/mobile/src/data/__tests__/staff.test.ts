@@ -40,6 +40,15 @@ describe('персонал (заглушка /v1/venue/staff)', () => {
     await expect(backend.staff.update('nope', { is_active: false })).rejects.toEqual(new StaffError('NOT_FOUND'));
   });
 
+  it('адміністратора, зокрема себе, не вимкнути й не знеособити — як на сервері (403); імʼя змінити можна', async () => {
+    const backend = make();
+    const [admin] = (await backend.staff.list()).filter((s) => s.role === 'admin');
+    await expect(backend.staff.update(admin.id, { is_active: false })).rejects.toEqual(new StaffError('FORBIDDEN'));
+    await expect(backend.staff.anonymize(admin.id)).rejects.toEqual(new StaffError('FORBIDDEN'));
+    expect((await backend.staff.list()).find((s) => s.id === admin.id)?.is_active).toBe(true);
+    expect((await backend.staff.update(admin.id, { display_name: 'Марія Гуцуляк' })).display_name).toBe('Марія Гуцуляк');
+  });
+
   it('знеособлення: ім\'я «Знеособлений працівник», службовий логін, вимкнений', async () => {
     const backend = make();
     const [anna] = (await backend.staff.list()).filter((s) => s.login === 'cashier.anna');

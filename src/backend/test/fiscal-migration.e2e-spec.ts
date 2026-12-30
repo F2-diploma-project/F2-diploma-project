@@ -6,7 +6,7 @@ import { TEST_DB_SCHEMA } from './support/test-env';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_fismig`;
 /** Migrations newer than the fiscal one (venue network), rolled back first. */
-const MIGRATIONS_AFTER_FISCAL = 2;
+const MIGRATIONS_AFTER_FISCAL = 3;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {
