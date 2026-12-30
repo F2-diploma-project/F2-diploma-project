@@ -336,7 +336,7 @@ describe('Оператор: збої й додаткові дії', () => {
     await waitFor(() => expect(setPhoto).toHaveBeenCalledWith(expect.stringMatching(/^venue-new-/), { uri: 'file:///venue.jpg', mimeType: 'image/png' }));
   });
 
-  it('новий заклад: фото не збереглося — картка закладу дізнається про це, а не мовчить', async () => {
+  it('новий заклад: фото не завантажилося — картка закладу дізнається про це, а не мовчить', async () => {
     const svc = service();
     jest.spyOn(svc, 'setVenuePhoto').mockRejectedValueOnce(new PlatformError('NETWORK'));
     picker.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///venue.jpg', mimeType: 'image/png' }] });
@@ -359,6 +359,7 @@ describe('Оператор: збої й додаткові дії', () => {
   it('картка закладу після невдалого фото пояснює, що його можна додати знову', async () => {
     await wrap(<VenueDetailScreen service={service()} venueId="venue-zhyto" photoFailed onBack={jest.fn()} onEdit={jest.fn()} onAddAdmin={jest.fn()} onResetPassword={jest.fn()} />);
     expect(await screen.findByText(VENUE_PHOTO_FAILED_TEXT)).toBeOnTheScreen();
+    expect(VENUE_PHOTO_FAILED_TEXT).toBe('Заклад створено, але фото не завантажилося. Додайте його ще раз через „Змінити заклад“.');
   });
 
   it('введена адреса переносить точку', async () => {
