@@ -7,7 +7,7 @@ import { TEST_DB_SCHEMA } from './support/test-env';
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_offmig`;
 const MIGRATIONS = join(__dirname, '..', 'migrations');
 
-/** `down` rolls back the newest migration only; order-api-key comes after this one. */
+/** `down` rolls back the newest migration only; order-api-key and lot-regular-price come after this one. */
 function migrate(direction: 'up' | 'down', schema: string): void {
   const args = [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction];
   const result = spawnSync(process.execPath, args, { env: { ...process.env, DB_SCHEMA: schema }, encoding: 'utf8' });
@@ -36,14 +36,19 @@ describe('Offline redemptions migration', () => {
     await pool.end();
   });
 
-  it('is followed only by the order-api-key migration', () => {
+  it('is followed only by the order-api-key and lot-regular-price migrations', () => {
     const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
-    expect(files.slice(-2)).toEqual([expect.stringMatching(/_offline-redemptions\.sql$/), expect.stringMatching(/_order-api-key\.sql$/)]);
+    expect(files.slice(-3)).toEqual([
+      expect.stringMatching(/_offline-redemptions\.sql$/),
+      expect.stringMatching(/_order-api-key\.sql$/),
+      expect.stringMatching(/_lot-regular-price\.sql$/),
+    ]);
   });
 
   it('fills received_at of old rows, keeps the log append-only, and down drops only the new columns', async () => {
     await pool.query(`DROP SCHEMA IF EXISTS ${s} CASCADE`);
     migrate('up', s);
+    migrate('down', s); // lot-regular-price
     migrate('down', s); // order-api-key
     migrate('down', s);
     expect(await columnNames(pool)).not.toContain('received_at');
@@ -86,6 +91,7 @@ describe('Offline redemptions migration', () => {
     const names = constraints.rows.map((r) => r.conname);
     expect(names).toEqual(expect.arrayContaining(['redemption_log_client_action_id_key', 'redemption_log_received_after_redeemed_ck']));
 
+    migrate('down', s); // lot-regular-price
     migrate('down', s); // order-api-key
     migrate('down', s);
     expect(await columnNames(pool)).toEqual(expect.not.arrayContaining(['received_at', 'offline', 'client_action_id']));

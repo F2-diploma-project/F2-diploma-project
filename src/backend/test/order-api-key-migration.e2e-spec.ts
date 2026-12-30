@@ -7,7 +7,7 @@ import { TEST_DB_SCHEMA } from './support/test-env';
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_keymig`;
 const MIGRATIONS = join(__dirname, '..', 'migrations');
 
-/** `down` rolls back the newest migration only. */
+/** `down` rolls back the newest migration only; lot-regular-price comes after this one. */
 function migrate(direction: 'up' | 'down', schema: string): void {
   const args = [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction];
   const result = spawnSync(process.execPath, args, { env: { ...process.env, DB_SCHEMA: schema }, encoding: 'utf8' });
@@ -31,12 +31,13 @@ describe('Order API key migration', () => {
   beforeEach(async () => {
     await pool.query(`DROP SCHEMA IF EXISTS ${s} CASCADE`);
     migrate('up', s);
+    migrate('down', s); // lot-regular-price
     migrate('down', s);
   });
 
-  it('is the newest migration', () => {
+  it('is followed only by the lot-regular-price migration', () => {
     const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
-    expect(files.at(-1)).toMatch(/_order-api-key\.sql$/);
+    expect(files.slice(-2)).toEqual([expect.stringMatching(/_order-api-key\.sql$/), expect.stringMatching(/_lot-regular-price\.sql$/)]);
   });
 
   async function oldOrder(): Promise<string> {
@@ -78,6 +79,7 @@ describe('Order API key migration', () => {
       pool.query(`UPDATE ${s}.orders SET api_key_id = '00000000-0000-4000-8000-0000000000ff' WHERE order_id = $1`, [orderId]),
     ).rejects.toThrow(/foreign key/);
 
+    migrate('down', s); // lot-regular-price
     migrate('down', s);
     const columns = await pool.query(
       "SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'orders' AND column_name = 'api_key_id'",
