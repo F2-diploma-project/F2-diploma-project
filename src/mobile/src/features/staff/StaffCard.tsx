@@ -10,7 +10,7 @@ type Status = 'active' | 'off' | 'anonymized';
 
 export const statusOf = (s: Staff): Status => (isAnonymized(s) ? 'anonymized' : s.is_active ? 'active' : 'off');
 export const STATUS_LABEL: Record<Status, string> = { active: 'Активний', off: 'Вимкнений', anonymized: 'Знеособлений' };
-const STATUS_ICON: Record<Status, IconName> = { active: 'check_circle', off: 'block', anonymized: 'person_off' };
+const STATUS_ICON: Record<Status, IconName> = { active: 'check_circle', off: 'person_off', anonymized: 'person_off' };
 
 /** Позначка стану: колір + іконка + текст (колір не єдиний носій стану). */
 export function StatusPill({ status }: { status: Status }) {
