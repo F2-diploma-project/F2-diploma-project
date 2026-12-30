@@ -174,19 +174,21 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
     if (!check.ok || !range || pickupError) return;
     setBusy(publish ? 'publish' : 'draft');
     try {
-      let lot = created.current;
-      if (!lot && original) {
+      // Уже збережений лот (повтор після помилки) чи відкритий для правки: надсилаємо лише змінене відносно нього.
+      const prev = created.current ?? original;
+      let lot: StaffLot | null = null;
+      if (prev) {
         // Лише змінене: позиції меню, видалені з меню, у списку вже не показані (TC-13.8).
         const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
-        const base = original.pickup_from ?? original.pickup_to;
-        lot = await lots.updateSurprise(original.id, {
-          version: original.version,
-          ...(check.input.surprise_hint !== original.surprise_hint ? { surprise_hint: check.input.surprise_hint } : {}),
-          ...(description.trim() !== (original.description ?? '') ? { description: description.trim() || null } : {}),
-          ...(same(check.input.menu_item_ids, original.menu_item_ids ?? []) ? {} : { menu_item_ids: check.input.menu_item_ids }),
-          ...(value !== null && value !== suggestedValue && check.input.estimated_value_minor !== original.estimated_value_minor ? { estimated_value_minor: check.input.estimated_value_minor } : {}),
-          ...(price !== null && price !== suggestedPrice && check.input.base_price_minor !== original.base_price_minor ? { base_price_minor: check.input.base_price_minor } : {}),
-          ...(check.input.quantity !== original.quantity ? { quantity: check.input.quantity } : {}),
+        const base = prev.pickup_from ?? prev.pickup_to;
+        lot = await lots.updateSurprise(prev.id, {
+          version: prev.version,
+          ...(check.input.surprise_hint !== prev.surprise_hint ? { surprise_hint: check.input.surprise_hint } : {}),
+          ...(description.trim() !== (prev.description ?? '') ? { description: description.trim() || null } : {}),
+          ...(same(check.input.menu_item_ids, prev.menu_item_ids ?? []) ? {} : { menu_item_ids: check.input.menu_item_ids }),
+          ...(value !== null && value !== suggestedValue && check.input.estimated_value_minor !== prev.estimated_value_minor ? { estimated_value_minor: check.input.estimated_value_minor } : {}),
+          ...(price !== null && price !== suggestedPrice && check.input.base_price_minor !== prev.base_price_minor ? { base_price_minor: check.input.base_price_minor } : {}),
+          ...(check.input.quantity !== prev.quantity ? { quantity: check.input.quantity } : {}),
           pickup_from: todayAt(range[0], base),
           pickup_to: todayAt(range[1], base),
         });
@@ -210,6 +212,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
       if (photo) {
         try {
           lot = await lots.uploadPhoto(lot.id, photo);
+          created.current = lot;
         } catch (e) {
           const text = e instanceof LotError ? PHOTO_PROBLEM[e.code] : undefined;
           if (text) {
@@ -221,7 +224,10 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
           throw e;
         }
       }
-      if (publish && lot.status === 'draft') lot = await lots.publish(lot.id);
+      if (publish && lot.status === 'draft') {
+        lot = await lots.publish(lot.id);
+        created.current = lot;
+      }
       onSaved(lot, publish);
     } catch {
       setProblem('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.');
