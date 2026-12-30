@@ -14,6 +14,12 @@ const now = () => new Date('2026-12-21T20:05:00');
 const service = (opts: Parameters<typeof createMockBackend>[0] = {}) => createMockBackend({ delayMs: 0, now, ...opts }).analytics;
 
 describe('Експорт для бухгалтера', () => {
+  it('тестовий файл підписує залишок «Не продано», як сервер (словник термінів)', async () => {
+    const csv = await service().exportCsv('2026-12-15', '2026-12-21');
+    expect(csv).toContain(';Не продано;');
+    expect(csv).not.toContain('Списання');
+  });
+
   it('7 днів: таблиця з усіма колонками й рядками файла', async () => {
     await wrap(<ExportScreen service={service()} now={now} onBack={jest.fn()} share={jest.fn()} />);
     expect(await screen.findByText('15–21 грудня · 29 рядків')).toBeOnTheScreen();

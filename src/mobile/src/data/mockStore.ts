@@ -719,7 +719,7 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       for (const r of [...journalBetween(from, to)].reverse()) {
         const time = new Date(r.purchased_at);
         lines.push([r.purchased_date, `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`, 'Продаж', r.lot_name, String(r.quantity), money(r.unit_price_minor), money(r.total_minor), r.state === 'redeemed' ? 'так' : 'ні', 'ні']);
-        if (r.state === 'not_picked_up') lines.push([r.purchased_date, '21:00', 'Списання', r.lot_name, '2', money(r.unit_price_minor), money(2 * r.unit_price_minor), '', 'ні']);
+        if (r.state === 'not_picked_up') lines.push([r.purchased_date, '21:00', 'Не продано', r.lot_name, '2', money(r.unit_price_minor), money(2 * r.unit_price_minor), '', 'ні']);
       }
       return `\uFEFF${lines.map((l) => l.map((c) => (/[;"\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\r\n')}\r\n`;
     },

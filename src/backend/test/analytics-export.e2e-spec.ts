@@ -63,8 +63,8 @@ describe('Export for the accountant: GET /v1/venue/analytics/export', () => {
     expect(lines[0]).toBe(HEADER);
     expect(lines).toContain(`${today};${await localTime(boughtAt)};Продаж;Круасан;2;47,50;95,00;так;ні`);
     expect(lines.filter((l) => l.includes(';Продаж;Круасан;1;47,50;47,50;ні;ні'))).toHaveLength(1);
-    expect(lines).toContain(`${today};${await localTime(ended)};Списання;Круасан;4;50,00;200,00;;ні`);
-    expect(lines.filter((l) => l.includes(`;Списання;"'=HYPERLINK(""x"")";2;10,00;20,00;;ні`))).toHaveLength(1);
+    expect(lines).toContain(`${today};${await localTime(ended)};Не продано;Круасан;4;50,00;200,00;;ні`);
+    expect(lines.filter((l) => l.includes(`;Не продано;"'=HYPERLINK(""x"")";2;10,00;20,00;;ні`))).toHaveLength(1);
     expect(text).not.toContain('Ще в продажу');
     expect(lines.at(-1)).toBe('');
     expect(lines).toHaveLength(6);
@@ -83,7 +83,7 @@ describe('Export for the accountant: GET /v1/venue/analytics/export', () => {
     expect(lines[0]).toBe(HEADER);
     for (const line of lines) expect(line.split(';')).toHaveLength(9);
     expect(lines.filter((l) => l.includes(';Продаж;Сюрприз · =1+1;2;130,00;260,00;ні;так'))).toHaveLength(1);
-    expect(lines.filter((l) => l.includes(';Списання;Сюрприз · =1+1;1;130,00;130,00;;так'))).toHaveLength(1);
+    expect(lines.filter((l) => l.includes(';Не продано;Сюрприз · =1+1;1;130,00;130,00;;так'))).toHaveLength(1);
     expect(lines.filter((l) => l.includes(';Продаж;Круасан;1;50,00;50,00;ні;ні'))).toHaveLength(1);
   });
 

@@ -175,7 +175,7 @@ export class AnalyticsService {
       ...rows.map((row) => [
         row.date,
         row.time,
-        row.kind === 'sale' ? 'Продаж' : row.kind === 'refunded' ? 'Повернено' : 'Списання',
+        row.kind === 'sale' ? 'Продаж' : row.kind === 'refunded' ? 'Повернено' : 'Не продано',
         row.name,
         String(row.quantity),
         formatMoney(row.priceMinor),
