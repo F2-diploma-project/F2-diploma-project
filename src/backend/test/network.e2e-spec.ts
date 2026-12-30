@@ -207,6 +207,8 @@ describe('Venue networks', () => {
     });
 
     it('exports one CSV of the network with the point first', async () => {
+      const ended = new Date(Date.now() - 60_000);
+      await insertLot(t.pool, { venueId: podil, name: 'Бублик', priceMinor: 2000, quantity: 3, pickupFrom: new Date(ended.getTime() - HOUR), pickupTo: ended });
       const today = new Date().toISOString().slice(0, 10);
       const yesterday = new Date(Date.now() - 24 * HOUR).toISOString().slice(0, 10);
       const response = await t.http().get(`/v1/network/analytics/export?from=${yesterday}&to=${today}`).set(...bearer(owner.access_token)).expect(200);
@@ -217,6 +219,7 @@ describe('Venue networks', () => {
       expect(csv).toContain('Хліб — Печерськ;');
       expect(csv).not.toContain('Капучино');
       expect(csv).not.toContain('Пиріг');
+      expect(csv).toContain(';Не продано;Бублик;3;20,00;60,00;;ні');
     });
 
     it('copies the closing discount from one point to every other, suspended ones too', async () => {
