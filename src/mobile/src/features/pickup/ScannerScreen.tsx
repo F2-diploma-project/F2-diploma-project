@@ -7,7 +7,8 @@ import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
 import { AppButton, Banner, EmptyState, ScreenHeader } from '../../components/ui';
 import type { PickupRef } from '../../data/pickup';
-import { useTheme } from '../../theme';
+import { opacity, useTheme } from '../../theme';
+import { withAlpha } from '../../theme/paperTheme';
 import { AttentionList } from '../offline/AttentionList';
 import { ConnectionBanner } from '../offline/ConnectionBanner';
 
@@ -106,7 +107,7 @@ export function ScannerScreen({ active, onScanned, onManual, devToken, pending }
           accessibilityRole="button"
           accessibilityLabel={torch ? 'Вимкнути ліхтарик' : 'Увімкнути ліхтарик'}
           onPress={() => setTorch((v) => !v)}
-          style={[styles.round, { width: t.size.touchMin, height: t.size.touchMin }]}
+          style={({ pressed }) => [styles.round, { width: t.size.touchMin, height: t.size.touchMin, borderRadius: t.radius.full, backgroundColor: withAlpha(c.cameraOnBg, 0.12), opacity: pressed ? opacity.pressed : 1 }]}
         >
           <Icon name={torch ? 'flashlight_off' : 'flashlight_on'} color={c.cameraOnBg} />
         </Pressable>

@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } fr
 import { Icon, type IconName } from '../../components/icons/Icon';
 import { Tag } from '../../components/ui';
 import { lotsLine, venueCounts, type PlatformService, type PlatformVenue, type VenueStatus } from '../../data/platform';
-import { shadow, useTheme } from '../../theme';
+import { opacity, shadow, useTheme } from '../../theme';
 
 export const STATUS_LABEL: Record<VenueStatus, string> = { active: 'Активний', suspended: 'Призупинено' };
 const STATUS_ICON: Record<VenueStatus, IconName> = { active: 'check_circle', suspended: 'pause_circle' };
@@ -70,7 +70,7 @@ export function VenueCard({ venue, service, onPress, action }: { venue: Platform
         accessibilityLabel={`${venue.name}, ${STATUS_LABEL[venue.status]}`}
         onPress={onPress}
         disabled={!onPress}
-        style={({ pressed }) => [styles.row, { gap: t.space.md, opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.row, { gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}
       >
         <VenuePhoto source={photo} size={t.size.thumb} suspended={venue.status === 'suspended'} />
         <View style={[styles.flex, { gap: 2 }]}>

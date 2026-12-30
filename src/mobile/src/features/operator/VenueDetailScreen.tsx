@@ -110,7 +110,7 @@ export function VenueDetailScreen({ service, venueId, photoFailed = false, onBac
         {photoFailed ? <Banner kind="warn" icon="photo_camera" text={VENUE_PHOTO_FAILED_TEXT} /> : null}
         {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
         <View style={[card, { paddingVertical: t.space.xs, marginTop: suspended || problem ? t.space.sm : 0 }]}>
-          <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
+          <View style={[styles.row, { padding: t.space.md, gap: t.space.md }]}>
             <VenuePhoto source={photo} size={t.size.thumbLg} suspended={suspended} />
             <View style={[styles.flex, { gap: 2 }]}>
               <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{venue.name}</Text>

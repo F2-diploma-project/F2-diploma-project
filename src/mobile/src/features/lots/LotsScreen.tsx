@@ -158,7 +158,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
             tab === 'draft' && load.lots.length > 0 && !searching ? (
-              <View style={{ marginBottom: t.space.sm }}>
+              <View style={{ marginBottom: t.space.lg }}>
                 <Banner kind="info" icon="photo_camera" text="Чернетки з фото вітрини. Перевірте назву, кількість і ціну — і публікуйте." />
               </View>
             ) : undefined

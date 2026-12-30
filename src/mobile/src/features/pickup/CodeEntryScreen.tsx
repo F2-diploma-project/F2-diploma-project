@@ -5,7 +5,7 @@ import { Icon } from '../../components/icons/Icon';
 import { plural } from '../../data/format';
 import { CODE_LENGTH, codeLength, isCompleteCode, normalizeCode } from '../../data/pickup';
 import { size, useTheme } from '../../theme';
-import { AppButton, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, TopBar } from '../../components/ui';
 
 /** Введення коду з-під QR вручну: пояснення зверху, одразу під ним клітинки коду (рішення Марії, 2026-12-10), кнопка — внизу біля клавіатури; пошук — сам після 6 символів. */
 export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string) => void; onBack: () => void }) {
@@ -88,9 +88,9 @@ export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string)
           </View>
         </View>
 
-        <View style={[styles.bottom, { padding: t.space.lg }]}>
+        <BottomActions style={styles.bottom}>
           <AppButton label="Знайти замовлення" disabled={!complete} onPress={() => onSubmit(code)} />
-        </View>
+        </BottomActions>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

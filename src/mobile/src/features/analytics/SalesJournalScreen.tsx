@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EmptyRow, EmptyState, FilterChip, SegmentTabs, Tag, TopBar } from '../../components/ui';
+import { AppButton, EmptyRow, EmptyState, FilterChip, SegmentTabs, Tag, TopBar } from '../../components/ui';
 import type { AnalyticsService, SaleRecord, SaleState, SalesJournal } from '../../data/analytics';
 import { formatMoney, formatTime, plural } from '../../data/format';
 import { receiptTag } from '../../data/orders';
@@ -234,9 +234,10 @@ export function SalesJournalScreen({
           load.more === 'loading' ? (
             <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
           ) : load.more === 'failed' ? (
-            <Text accessibilityRole="button" onPress={() => loadMore(true)} style={[t.type.labelLarge, styles.retry, { color: c.primary }]}>
-              Не вдалося завантажити ще. Спробувати ще раз
-            </Text>
+            <View style={[styles.retry, { gap: t.space.xs }]}>
+              <Text style={[t.type.bodyMedium, styles.retryText, { color: c.onSurfaceVariant }]}>Не вдалося завантажити ще.</Text>
+              <AppButton variant="text" size="medium" icon="refresh" label="Спробувати ще раз" onPress={() => loadMore(true)} />
+            </View>
           ) : undefined
         }
       />
@@ -251,5 +252,6 @@ const styles = StyleSheet.create({
   stretch: { alignItems: 'stretch' },
   start: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 160 },
-  retry: { textAlign: 'center', minHeight: 48, textAlignVertical: 'center' },
+  retry: { alignItems: 'center' },
+  retryText: { textAlign: 'center' },
 });

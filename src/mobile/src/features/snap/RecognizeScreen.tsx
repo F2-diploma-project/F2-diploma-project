@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, TopBar } from '../../components/ui';
 import { imageSource } from '../../data/format';
 import { isFinished, type RecognitionErrorCode, type RecognitionJobStatus, type RecognitionService } from '../../data/recognition';
 import { useTheme } from '../../theme';
@@ -93,9 +93,9 @@ export function RecognizeScreen({ jobId, service, pollMs = 1500, onResult, onFai
         </View>
         <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Можна не чекати: чернетки зʼявляться у вкладці «Чернетки».</Text>
       </ScrollView>
-      <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.md, paddingBottom: t.space.lg }}>
+      <BottomActions>
         <AppButton variant="tonal" label="Повернутися до лотів" onPress={onBack} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

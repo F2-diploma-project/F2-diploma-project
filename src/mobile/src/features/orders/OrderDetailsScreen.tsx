@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, EmptyState, Tag, Toast, TopBar, type TagTone } from '../../components/ui';
+import { AppButton, BottomActions, Banner, ConfirmDialog, EmptyState, Tag, Toast, TopBar, type TagTone } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { OrdersError, type OrdersService, type VenueOrder } from '../../data/orders';
 import { FiscalReceiptBlock } from './FiscalReceiptBlock';
@@ -114,11 +114,11 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>
           </View>
           <View style={[styles.row, { gap: t.space.md }]}>
-            <View style={[styles.thumb, { borderRadius: t.radius.sm, backgroundColor: c.surfaceVariant }]}>
+            <View style={[styles.thumb, { borderRadius: t.radius.thumb, backgroundColor: c.surfaceVariant }]}>
               {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={t.size.iconSm} />}
             </View>
             <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
-            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
+            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
           </View>
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />
           <View style={[styles.row, { backgroundColor: c.surfaceVariant, borderRadius: t.radius.lg, padding: t.space.sm, gap: t.space.sm }]}>
@@ -141,10 +141,10 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
       <TopBar title="Замовлення" onClose={onClose} />
       <View style={styles.flex}>{body}</View>
       {showActions ? (
-        <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: t.space.xl, gap: t.space.md }}>
+        <BottomActions>
           <AppButton variant="filled" label="Сканувати QR-код" icon="qr_code_scanner" onPress={onScan} />
           <AppButton variant="tonal" label="Ввести код вручну" icon="keyboard" onPress={onManual} />
-        </View>
+        </BottomActions>
       ) : null}
       {toast ? (
         <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg }}>
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center' },
-  thumb: { width: size.thumbSm, height: size.thumbSm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: size.thumb, height: size.thumb, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed' },
   plate: { width: size.plateSm, height: size.plateSm, alignItems: 'center', justifyContent: 'center' },

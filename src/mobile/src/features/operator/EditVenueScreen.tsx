@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, TopBar } from '../../components/ui';
 import { PlatformError, validatePlace, type PlatformService, type PlatformVenueDetail, type VenueChanges } from '../../data/platform';
 import { useTheme } from '../../theme';
 import { PhotoRow, PlaceFields, pickPhoto, type PlaceDraft } from './PlaceFields';
@@ -105,9 +105,9 @@ export function EditVenueScreen({ service, venueId, onClose, onSaved }: { servic
               />
             </ScrollView>
           </KeyboardAvoidingView>
-          <View style={{ padding: t.space.lg }}>
+          <BottomActions>
             <AppButton label="Зберегти" onPress={save} loading={busy} disabled={busy} />
-          </View>
+          </BottomActions>
         </>
       )}
     </SafeAreaView>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, Banner, EmptyState, Tag, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, EmptyState, Tag, TopBar } from '../../components/ui';
 import { formatPrice, formatTime, imageSource } from '../../data/format';
 import { nameBesideSurpriseTag } from '../../data/surprise';
 import { isLate, PickupError, type OrderPreview, type PickupRef, type PickupService, type Redemption } from '../../data/pickup';
@@ -183,7 +183,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
             <Text style={[t.type.titleLarge, { color: c.primary }]}>{formatPrice(order.total_minor)}</Text>
           </View>
           <View style={[styles.row, { gap: t.space.md }]}>
-            <View style={[styles.thumb, { borderRadius: t.radius.sm, backgroundColor: c.surfaceVariant }]}>
+            <View style={[styles.thumb, { borderRadius: t.radius.thumb, backgroundColor: c.surfaceVariant }]}>
               {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={t.size.iconSm} />}
             </View>
             {/* Сюрприз: мітка «Сюрприз» і категорія, без переліку позицій (PRD 4.13.2; поруч із міткою слово не повторюємо). */}
@@ -220,7 +220,7 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
       <TopBar title="Замовлення" onClose={onClose} />
       <View style={styles.flex}>{body}</View>
-      {actions.length ? <View style={{ padding: t.space.lg, gap: t.space.md }}>{actions}</View> : null}
+      {actions.length ? <BottomActions>{actions}</BottomActions> : null}
     </SafeAreaView>
   );
 }
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   card: {},
   row: { flexDirection: 'row', alignItems: 'center' },
-  thumb: { width: size.thumbSm, height: size.thumbSm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: size.thumb, height: size.thumb, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed' },
   plate: { width: size.plateSm, height: size.plateSm, alignItems: 'center', justifyContent: 'center' },

@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { ThemeProvider } from '../../../theme';
 import { CameraScreen } from '../CameraScreen';
+import { withAlpha } from '../../../theme/paperTheme';
+import { colors } from '../../../theme/tokens';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 
@@ -39,6 +41,11 @@ describe('Камера Snap & Sell', () => {
   it('робить статус-бар світлим на темному тлі камери', async () => {
     await setup();
     expect(mockStatusBar).toHaveBeenCalledWith('light');
+  });
+
+  it('ліхтарик — кругла тональна кнопка, а не гола іконка (design.md, «Дії в шапці»)', async () => {
+    await setup();
+    expect(screen.getByRole('button', { name: 'Увімкнути ліхтарик' })).toHaveStyle({ backgroundColor: withAlpha(colors.light.cameraOnBg, 0.12), borderRadius: 1000, width: 48, height: 48 });
   });
 
   it('ліхтарик — іконка ліхтарика, а не блискавка, яку має знак Snap & Sell (аудит іконок, 2026-12-21)', async () => {

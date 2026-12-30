@@ -8,15 +8,30 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
 import { AppButton, Banner } from '../../components/ui';
 import { checkImage, IMAGE_PROBLEM_TEXT, type PickedImage } from '../../data/recognition';
-import { size, useTheme } from '../../theme';
+import { opacity, radius, size, useTheme } from '../../theme';
+import { withAlpha } from '../../theme/paperTheme';
 
 const TOO_MANY_TEXT = 'Забагато спроб. Зачекайте хвилину й спробуйте ще раз.';
 
 const SAMPLE_SHOWCASE: number = require('../../../assets/photos/croissant_b.jpg');
 
-/** Кнопка-іконка дизайн-системи (M3 «Icon button», зона 48) на темному тлі камери. */
-function RoundButton({ icon, label, onPress, color }: { icon: IconName; label: string; onPress: () => void; color: string }) {
-  return <IconButton accessibilityLabel={label} onPress={onPress} size={size.icon} style={styles.round} icon={() => <Icon name={icon} color={color} />} />;
+/**
+ * Кнопка-іконка дизайн-системи (M3 «Icon button», зона 48) на темному тлі камери.
+ * Дія в шапці (ліхтарик) — кругла тональна (design.md «Дії в шапці»): плашка — білий 12 %, як `icon-plate` у темній темі.
+ * Закриття — без плашки, як хрестик у `TopBar`.
+ */
+function RoundButton({ icon, label, onPress, color, tonal = false }: { icon: IconName; label: string; onPress: () => void; color: string; tonal?: boolean }) {
+  if (!tonal) return <IconButton accessibilityLabel={label} onPress={onPress} size={size.icon} style={styles.round} icon={() => <Icon name={icon} color={color} />} />;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.round, styles.plate, { borderRadius: radius.full, backgroundColor: withAlpha(color, 0.12), opacity: pressed ? opacity.pressed : 1 }]}
+    >
+      <Icon name={icon} color={color} />
+    </Pressable>
+  );
 }
 
 /** Екран камери Snap & Sell: знімок вітрини або фото з галереї (з перевіркою типу й розміру). */
@@ -75,7 +90,7 @@ export function CameraScreen({ onPhoto, onClose }: { onPhoto: (image: PickedImag
       <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={[styles.top, { padding: t.space.sm }]}>
         <Text accessibilityRole="header" style={[t.type.titleLarge, styles.title, { color: c.cameraOnBg, paddingLeft: t.space.sm }]}>Фото вітрини</Text>
-        {granted ? <RoundButton icon={torch ? 'flashlight_off' : 'flashlight_on'} label={torch ? 'Вимкнути ліхтарик' : 'Увімкнути ліхтарик'} onPress={() => setTorch((v) => !v)} color={c.cameraOnBg} /> : null}
+        {granted ? <RoundButton icon={torch ? 'flashlight_off' : 'flashlight_on'} label={torch ? 'Вимкнути ліхтарик' : 'Увімкнути ліхтарик'} onPress={() => setTorch((v) => !v)} color={c.cameraOnBg} tonal /> : null}
         <RoundButton icon="close" label="Закрити камеру" onPress={onClose} color={c.cameraOnBg} />
       </SafeAreaView>
 
@@ -139,6 +154,7 @@ const styles = StyleSheet.create({
   viewfinder: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tag: { flexDirection: 'row', alignItems: 'center', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: size.tagPadRight },
   center: { textAlign: 'center' },
+  plate: { alignItems: 'center', justifyContent: 'center' },
   problem: { alignSelf: 'stretch' },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },

@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, TextField, Toast, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, TextField, Toast, TopBar } from '../../components/ui';
 import { PlatformError, validateKeyName, type CreatedApiKey, type PlatformService } from '../../data/platform';
 import { useTheme } from '../../theme';
 
@@ -79,10 +79,10 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
             <Toast text={toast} icon="content_copy" />
           </View>
         ) : null}
-        <View style={{ padding: t.space.lg, gap: t.space.sm }}>
+        <BottomActions>
           <AppButton variant="outlined" icon="content_copy" label="Скопіювати ключ" onPress={copy} />
           <AppButton label="Готово" onPress={onDone} />
-        </View>
+        </BottomActions>
       </SafeAreaView>
     );
   }
@@ -97,9 +97,9 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
           <TextField label="Назва" background="surface" value={name} error={error} onChangeText={setName} autoCapitalize="sentences" />
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         <AppButton label="Створити ключ" onPress={create} loading={busy} disabled={busy} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }
