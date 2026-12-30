@@ -231,8 +231,10 @@ export function createApiClient({ baseUrl, storage, fetchFn = (input, init) => f
     },
 
     async switchVenue(venueId) {
-      // Як і тихе оновлення: дочекатися його, щоб передати вже новий довгий ключ.
+      // Як і тихе оновлення: дочекатися його, щоб передати вже новий довгий ключ. Короткий ключ сплив — спершу оновити,
+      // бо оновлення змінює й довгий ключ, а сервер старий довгий ключ уже не прийме.
       await refreshing?.catch(() => undefined);
+      await validAccessToken();
       const refreshToken = await storage.getItem(REFRESH_TOKEN_KEY);
       if (!refreshToken) return expire();
       await accept(await request('POST', '/v1/auth/switch-venue', { refresh_token: refreshToken, venue_id: venueId }));
