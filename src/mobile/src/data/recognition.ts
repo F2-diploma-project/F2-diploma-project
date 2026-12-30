@@ -85,6 +85,8 @@ export function reviewReason(item: Pick<RecognitionItem, 'confidence' | 'menu_it
 }
 
 export const MAX_IMAGE_BYTES = 10_485_760;
+/** Фото лота (і сюрпризу) — та сама межа, що й на сервері (`SURPRISE_PHOTO_MAX_BYTES`). */
+export const LOT_PHOTO_MAX_BYTES = 5_242_880;
 const ALLOWED = ['image/jpeg', 'image/png'];
 
 export type ImageProblem = 'TYPE' | 'SIZE' | null;
@@ -93,9 +95,9 @@ export type ImageProblem = 'TYPE' | 'SIZE' | null;
  * Перевірка перед завантаженням: тип за MIME від системи (не за іменем файлу) і розмір.
  * Сервер додатково перевіряє сигнатуру файлу.
  */
-export function checkImage(image: PickedImage): ImageProblem {
+export function checkImage(image: PickedImage, maxBytes: number = MAX_IMAGE_BYTES): ImageProblem {
   if (!image.mimeType || !ALLOWED.includes(image.mimeType.toLowerCase())) return 'TYPE';
-  if (image.fileSize != null && image.fileSize > MAX_IMAGE_BYTES) return 'SIZE';
+  if (image.fileSize != null && image.fileSize > maxBytes) return 'SIZE';
   return null;
 }
 

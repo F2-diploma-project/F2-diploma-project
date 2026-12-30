@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
-import { checkImage, type ImageProblem } from '../../data/recognition';
+import { checkImage, LOT_PHOTO_MAX_BYTES, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type PhotoFile, type StaffLot } from '../../data/types';
 import { FORBIDDEN_TEXT } from '../../data/staff';
 import { size, space, useTheme } from '../../theme';
@@ -19,7 +19,7 @@ export const DASH = '–';
 /** Пояснення для фото з галереї (Snap & Sell радить камеру застосунку — тут камери немає). */
 const PHOTO_PROBLEM_TEXT: Record<Exclude<ImageProblem, null>, string> = {
   TYPE: 'Підходять лише фото JPEG або PNG.',
-  SIZE: 'Фото завелике — до 10 МБ. Виберіть інше фото.',
+  SIZE: 'Фото завелике — до 5 МБ. Виберіть інше фото.',
 };
 /** Сервер не прийняв фото лота (ті самі тексти, що й у фото сюрпризу). */
 const SERVER_PHOTO_PROBLEM: Partial<Record<LotError['code'], string>> = {
@@ -220,7 +220,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
     if (result.canceled || !result.assets?.length) return;
     const a = result.assets[0];
-    const issue = checkImage({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null });
+    const issue = checkImage({ uri: a.uri, mimeType: a.mimeType ?? null, fileSize: a.fileSize ?? null }, LOT_PHOTO_MAX_BYTES);
     if (issue) {
       setError(PHOTO_PROBLEM_TEXT[issue]);
       return;
