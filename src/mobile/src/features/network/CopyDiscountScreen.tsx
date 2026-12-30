@@ -68,7 +68,7 @@ export function CopyDiscountScreen({ service, onBack, onClose }: { service: Netw
   if (load.state === 'loading') {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator color={c.primary} size="large" />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
       </View>
     );
   } else if (load.state === 'error') {
@@ -87,7 +87,7 @@ export function CopyDiscountScreen({ service, onBack, onClose }: { service: Netw
             <SettingsRow icon="schedule" title={source.venue.name} subtitle={ruleLabel(source.rule)} onPress={busy ? undefined : () => setConfirm(source)} />
           </View>
         ))}
-        {busy ? <ActivityIndicator color={c.primary} /> : null}
+        {busy ? <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} /> : null}
       </ScrollView>
     );
   }

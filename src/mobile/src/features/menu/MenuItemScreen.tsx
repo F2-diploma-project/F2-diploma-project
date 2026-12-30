@@ -91,7 +91,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
         <TopBar title={title} onBack={onBack} />
         <View style={[styles.flex, styles.center]}>
           {load.state === 'loading' ? (
-            <ActivityIndicator color={c.primary} size="large" />
+            <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} size="large" />
           ) : (
             <EmptyState {...menuLoadError(load.code, 'Не вдалося відкрити позицію. Перевірте звʼязок і спробуйте ще раз.')} actionLabel="Спробувати ще раз" onAction={() => { setLoad({ state: 'loading' }); setReloadKey((k) => k + 1); }} />
           )}

@@ -271,6 +271,25 @@ describe('Нова чернетка (лот вручну)', () => {
     expect(new Date(arg.pickup_to).getHours()).toBe(21);
   });
 
+  it('повтор після невдалої публікації оновлює вже створений лот, а не створює другий', async () => {
+    const { user, backend, onPublished } = await setupNew();
+    const create = jest.spyOn(backend.lots, 'create');
+    const update = jest.spyOn(backend.lots, 'update');
+    jest.spyOn(backend.lots, 'publish').mockRejectedValueOnce(new Error('offline'));
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const created = await create.mock.results[0].value;
+    expect(onPublished).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText('Нова ціна, ₴'));
+    await user.type(screen.getByLabelText('Нова ціна, ₴'), '40');
+    await user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(onPublished).toHaveBeenCalledWith(created.id));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(created.id, expect.objectContaining({ base_price_minor: 4000 }));
+    expect((await backend.lots.get(created.id)).base_price_minor).toBe(4000);
+  });
+
   it('опублікувати одразу', async () => {
     const { user, backend, onPublished } = await setupNew();
     await fill(user);

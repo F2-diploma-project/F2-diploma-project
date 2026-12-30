@@ -158,6 +158,34 @@ describe('Майстер «Новий сюрприз»', () => {
     expect((await t.service.list('active')).filter((l) => l.is_surprise)).toHaveLength(1);
   });
 
+  it('зміна ціни після невдалої публікації йде на сервер, а не губиться', async () => {
+    let fail = true;
+    const t = setup((base) => ({
+      ...base,
+      publish: (id) => {
+        if (fail) {
+          fail = false;
+          return Promise.reject(new LotError('NETWORK'));
+        }
+        return base.publish(id);
+      },
+    }));
+    await t.show();
+    await fillStepOne(t.user);
+    await t.user.press(screen.getByRole('button', { name: 'Далі' }));
+    await waitFor(() => expect(screen.getByLabelText('Ціна пакунка')).toHaveDisplayValue('71,00'));
+    await t.user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    expect(await screen.findByText('Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    await t.user.clear(screen.getByLabelText('Ціна пакунка'));
+    await t.user.type(screen.getByLabelText('Ціна пакунка'), '60');
+    await t.user.press(screen.getByRole('button', { name: 'Опублікувати' }));
+    await waitFor(() => expect(t.onSaved).toHaveBeenCalledTimes(1));
+    const [lot] = t.onSaved.mock.calls[0] as [{ id: string; base_price_minor: number }];
+    expect(lot.base_price_minor).toBe(6000);
+    expect((await t.service.get(lot.id)).base_price_minor).toBe(6000);
+    expect((await t.service.list('active')).filter((l) => l.is_surprise)).toHaveLength(1);
+  });
+
   it('меню не завантажилось — «Спробувати ще раз» завантажує його знову', async () => {
     const backend = createMockBackend({ delayMs: 0 });
     const list = backend.menu.list.bind(backend.menu);

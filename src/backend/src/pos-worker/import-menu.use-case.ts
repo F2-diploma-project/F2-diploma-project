@@ -36,12 +36,18 @@ export class ImportMenuUseCase {
     const menu = await this.provider.fetchMenu(token);
 
     const counts = await withTransaction(this.pool, async (client) => {
+      // Disconnected while the menu was being fetched: the items were released to manual ones, keep them so.
+      if (!(await posRepository.lockConnectionForImport(client, run.venueId))) {
+        await posRepository.skipRun(client, runId);
+        return null;
+      }
       const written = await this.menu.upsertFromPos(client, run.venueId, menu.products);
       const result = { ...written, skipped: menu.skipped };
       await posRepository.succeedRun(client, runId, result);
       await posRepository.markConnectionSucceeded(client, run.venueId);
       return result;
     });
+    if (!counts) return;
     this.logger.log(JSON.stringify({ event: 'pos.import_succeeded', run_id: runId, venue_id: run.venueId, kind: 'menu', ...counts }));
   }
 }

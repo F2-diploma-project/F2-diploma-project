@@ -55,9 +55,10 @@ export class IssueReceiptUseCase {
     const refunded = receipt.kind === 'sale' && (await fiscalRepository.orderStatus(this.pool, receipt.orderId)) === 'refunded';
     const known = receipt.submittedAt === null ? null : await withSession((session) => this.provider.getReceipt(session, receipt.id));
     if (known?.state === 'done') return this.finish(receipt, known);
+    // Still processing at the provider: selling again could be refused as a duplicate, and cancelling a refunded
+    // order's sale could leave a registered sale with no refund (security audit M1). Wait for the next attempt.
+    if (known?.state === 'created') throw new FiscalProviderError('provider_unavailable');
     if (refunded) {
-      // Still processing at the provider: cancelling now could leave a registered sale with no refund (security audit M1).
-      if (known?.state === 'created') throw new FiscalProviderError('provider_unavailable');
       await fiscalRepository.markCancelled(this.pool, receipt.id);
       return { receipt, result: 'cancelled', followUpId: null };
     }

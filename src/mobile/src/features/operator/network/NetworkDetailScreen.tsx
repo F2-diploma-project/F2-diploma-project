@@ -57,7 +57,7 @@ export function NetworkDetailScreen({
   if (load.state === 'loading') {
     body = (
       <View style={[styles.flex, styles.center]}>
-        <ActivityIndicator color={c.primary} />
+        <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} />
       </View>
     );
   } else if (load.state === 'error') {

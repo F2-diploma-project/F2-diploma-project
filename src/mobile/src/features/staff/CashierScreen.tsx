@@ -59,7 +59,7 @@ export function CashierScreen({ service, staffId, onBack, onAnonymized }: { serv
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl, gap: t.space.md }}>
         {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
         {!staff ? (
-          problem ? null : <ActivityIndicator color={c.primary} style={{ marginTop: t.space.xl }} />
+          problem ? null : <ActivityIndicator accessibilityLabel="Завантажуємо" color={c.primary} style={{ marginTop: t.space.xl }} />
         ) : (
           <>
             <View style={[card, styles.row, { gap: t.space.lg }]}>

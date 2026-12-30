@@ -14,17 +14,25 @@ export const POS_MAINTENANCE_QUEUE_NAME = 'pos-maintenance';
 export const POS_MAINTENANCE_INTERVAL_MS = 60_000;
 /** A queued run older than this with no pending BullMQ job is considered lost and is enqueued again. */
 export const POS_STALE_QUEUED_AFTER_MS = 2 * 60_000;
+/**
+ * A running run older than this with no pending BullMQ job is considered stuck (the worker died or the database was
+ * down when the last attempt failed) and is failed, so the venue's next import is no longer blocked.
+ * Longer than all retries of one run together.
+ */
+export const POS_STALE_RUNNING_AFTER_MS = 15 * 60_000;
 
 export interface PosMaintenanceReport {
   schedulesSet: number;
   schedulesRemoved: number;
   requeued: number;
+  failedStuck: number;
 }
 
 /**
  * One maintenance pass (architecture review, D-consistency): the database is the source of truth, Redis follows it.
  * Daily schedulers are aligned with pos_connections (import time, venue timezone), schedulers of disconnected
- * venues are removed, and queued runs whose job was lost (Redis was unavailable) are enqueued again.
+ * venues are removed, queued runs whose job was lost (Redis was unavailable) are enqueued again, and running runs
+ * left without a job (worker restart, database outage on the last attempt) are failed so they stop blocking imports.
  * A Redis failure makes the pass throw; the next pass picks up the rest.
  */
 @Injectable()
@@ -37,7 +45,7 @@ export class PosMaintenanceUseCase {
   ) {}
 
   async run(now = new Date()): Promise<PosMaintenanceReport> {
-    const report: PosMaintenanceReport = { schedulesSet: 0, schedulesRemoved: 0, requeued: 0 };
+    const report: PosMaintenanceReport = { schedulesSet: 0, schedulesRemoved: 0, requeued: 0, failedStuck: 0 };
 
     const existing = await this.queue.listSchedules();
     const wanted = new Set<string>();
@@ -63,13 +71,23 @@ export class PosMaintenanceUseCase {
       report.requeued += 1;
     }
 
-    if (report.schedulesSet + report.schedulesRemoved + report.requeued > 0) {
+    const stuckBefore = new Date(now.getTime() - POS_STALE_RUNNING_AFTER_MS);
+    for (const run of await posRepository.staleRunningRuns(this.pool, stuckBefore)) {
+      if (await this.queue.isPending(run.id)) continue;
+      const venueId = await posRepository.failRun(this.pool, run.id, 'internal_error');
+      if (venueId === null) continue;
+      await posRepository.markConnectionFailed(this.pool, venueId, run.id, 'internal_error');
+      report.failedStuck += 1;
+    }
+
+    if (report.schedulesSet + report.schedulesRemoved + report.requeued + report.failedStuck > 0) {
       this.logger.log(
         JSON.stringify({
           event: 'pos.maintenance',
           schedules_set: report.schedulesSet,
           schedules_removed: report.schedulesRemoved,
           requeued: report.requeued,
+          failed_stuck: report.failedStuck,
         }),
       );
     }

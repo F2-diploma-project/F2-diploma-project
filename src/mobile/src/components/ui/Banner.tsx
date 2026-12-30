@@ -19,6 +19,8 @@ export function Banner({ kind, icon, text }: { kind: BannerKind; icon: IconName;
     <View
       testID="banner"
       accessibilityRole={kind === 'error' ? 'alert' : undefined}
+      // Банер, що зʼявився чи змінився (напр. «Немає звʼязку»), програма читання з екрана оголошує сама.
+      accessibilityLiveRegion={kind === 'error' ? 'assertive' : 'polite'}
       style={[styles.box, { backgroundColor: look.bg, borderRadius: t.radius.lg, padding: t.space.md, gap: t.space.md }, kind === 'info' && { borderWidth: 1, borderColor: c.outlineVariant }]}
     >
       <IconChip icon={icon} color={look.icon} background={look.plate} />
