@@ -62,6 +62,7 @@ export type PlatformErrorCode =
   | 'API_KEY_LIMIT_REACHED'
   | 'INVALID_IMAGE'
   | 'IMAGE_TOO_LARGE'
+  | 'LAST_ACTIVE_ADMIN'
   | 'VALIDATION'
   | 'NOT_FOUND'
   | 'FORBIDDEN'
@@ -84,6 +85,8 @@ export interface PlatformService {
   setSuspended(id: string, suspended: boolean): Promise<PlatformVenueDetail>;
   addAdmin(venueId: string, admin: CreateCashierRequest): Promise<Staff>;
   resetAdminPassword(venueId: string, adminId: string, password: string): Promise<void>;
+  /** Вимкнути (`false`) чи знову увімкнути (`true`) адміністратора; останнього активного — `LAST_ACTIVE_ADMIN`. */
+  setAdminActive(venueId: string, adminId: string, active: boolean): Promise<Staff>;
   listApiKeys(): Promise<ApiKey[]>;
   createApiKey(name: string): Promise<CreatedApiKey>;
   revokeApiKey(id: string): Promise<ApiKey>;

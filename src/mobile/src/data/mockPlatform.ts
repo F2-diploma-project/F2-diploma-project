@@ -109,6 +109,18 @@ export function createMockPlatformService({ delayMs = 300, fail = false, empty =
       await wait();
       if (!find(venueId).admins.some((a) => a.id === adminId)) throw new PlatformError('NOT_FOUND');
     },
+    async setAdminActive(venueId, adminId, active) {
+      await wait();
+      const v = find(venueId);
+      const current = v.admins.find((a) => a.id === adminId);
+      if (!current) throw new PlatformError('NOT_FOUND');
+      // Як на сервері: заклад не лишається без активного адміністратора.
+      if (!active && current.is_active && v.admins.filter((a) => a.is_active).length <= 1) throw new PlatformError('LAST_ACTIVE_ADMIN');
+      const next = { ...current, is_active: active };
+      const shift = active === current.is_active ? 0 : active ? 1 : -1;
+      replace({ ...v, admins: v.admins.map((a) => (a.id === adminId ? next : a)), active_staff_count: v.active_staff_count + shift });
+      return { ...next };
+    },
     async listApiKeys() {
       await wait();
       return keys.map((k) => ({ ...k }));

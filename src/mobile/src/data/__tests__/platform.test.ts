@@ -66,6 +66,10 @@ describe('оператор через бекенд', () => {
     const t = await setup({
       'POST /v1/platform/venues/v1/admins': [json(201, { id: 'a1', login: 'admin.b', display_name: 'Б', role: 'admin', is_active: true, created_at: VENUE.created_at })],
       'POST /v1/platform/venues/v1/admins/a1/password': [json(204)],
+      'PATCH /v1/platform/venues/v1/admins/a1': [
+        json(200, { id: 'a1', login: 'admin.b', display_name: 'Б', role: 'admin', is_active: false, created_at: VENUE.created_at }),
+        json(409, { code: 'LAST_ACTIVE_ADMIN', message: 'x' }),
+      ],
       'GET /v1/platform/api-keys': [json(200, { items: [KEY] })],
       'POST /v1/platform/api-keys': [json(201, { ...KEY, key: 'b2c_secret' })],
       'POST /v1/platform/api-keys/k1/revoke': [json(200, { ...KEY, revoked_at: VENUE.created_at })],
@@ -73,6 +77,9 @@ describe('оператор через бекенд', () => {
     expect((await t.platform.addAdmin('v1', { display_name: 'Б', login: 'admin.b', password: 'correct-horse-battery' })).id).toBe('a1');
     await expect(t.platform.resetAdminPassword('v1', 'a1', 'new-secret-pass-1')).resolves.toBeUndefined();
     expect(t.calls.at(-1)?.body).toEqual({ password: 'new-secret-pass-1' });
+    expect((await t.platform.setAdminActive('v1', 'a1', false)).is_active).toBe(false);
+    expect(t.calls.at(-1)).toMatchObject({ method: 'PATCH', body: { is_active: false } });
+    await expect(t.platform.setAdminActive('v1', 'a1', false)).rejects.toEqual(new PlatformError('LAST_ACTIVE_ADMIN'));
     expect(await t.platform.listApiKeys()).toEqual([KEY]);
     expect((await t.platform.createApiKey('Робочий сервер')).key).toBe('b2c_secret');
     expect((await t.platform.revokeApiKey('k1')).revoked_at).not.toBeNull();
@@ -176,11 +183,22 @@ describe('правила й підписи оператора', () => {
 describe('тестові дані оператора', () => {
   const make = (opts: Parameters<typeof createMockPlatformService>[0] = {}) => createMockPlatformService({ delayMs: 0, ...opts });
 
+  it('адміністратора можна вимкнути й увімкнути, але не останнього активного', async () => {
+    const p = make();
+    const admins = (await p.getVenue('venue-zhyto')).admins;
+    expect(admins.filter((a) => a.is_active)).toHaveLength(2);
+    expect((await p.setAdminActive('venue-zhyto', admins[0].id, false)).is_active).toBe(false);
+    await expect(p.setAdminActive('venue-zhyto', admins[1].id, false)).rejects.toEqual(new PlatformError('LAST_ACTIVE_ADMIN'));
+    expect((await p.setAdminActive('venue-zhyto', admins[0].id, true)).is_active).toBe(true);
+    expect((await p.getVenue('venue-zhyto')).admins.every((a) => a.is_active)).toBe(true);
+  });
+
   it('конфлікт версії, невідомий заклад чи адміністратор, ліміт і відкликання ключів', async () => {
     const p = make();
     await expect(p.updateVenue('venue-zhyto', 9, { name: 'x' })).rejects.toEqual(new PlatformError('VERSION_CONFLICT'));
     await expect(p.getVenue('nope')).rejects.toEqual(new PlatformError('NOT_FOUND'));
     await expect(p.resetAdminPassword('venue-zhyto', 'nope', 'x')).rejects.toEqual(new PlatformError('NOT_FOUND'));
+    await expect(p.setAdminActive('venue-zhyto', 'nope', false)).rejects.toEqual(new PlatformError('NOT_FOUND'));
     await expect(p.addAdmin('venue-zhyto', { display_name: 'М', login: 'ADMIN.MARIA', password: 'x' })).rejects.toEqual(new PlatformError('LOGIN_TAKEN'));
     expect((await p.addAdmin('venue-zhyto', { display_name: 'Н', login: 'admin.new', password: 'x' })).role).toBe('admin');
     await p.createApiKey('Другий');

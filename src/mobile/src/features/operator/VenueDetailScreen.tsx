@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, Banner, ConfirmDialog, EmptyState, TopBar } from '../../components/ui';
-import { lotsLine, timezoneLabel, type PlatformService, type PlatformVenueDetail } from '../../data/platform';
+import { lotsLine, PlatformError, timezoneLabel, type PlatformService, type PlatformVenueDetail } from '../../data/platform';
+import type { Staff } from '../../data/staff';
 import { useTheme } from '../../theme';
 import { SettingsDivider, SettingsRow } from '../profile/SettingsRow';
 import { StaffCard } from '../staff/StaffCard';
@@ -12,8 +13,10 @@ type Load = { state: 'loading' } | { state: 'ready'; venue: PlatformVenueDetail 
 
 /**
  * Картка закладу оператора (Figma «04 Заклад», «05 … призупинити», «06 … призупинено»): фото, адреса, часовий пояс,
- * адміністратори зі «Скинути пароль»; унизу «Додати адміністратора» і «Призупинити заклад» / «Відновити заклад».
+ * адміністратори зі «Скинути пароль» і «Вимкнути» / «Увімкнути»; унизу «Додати адміністратора» і «Призупинити заклад» /
+ * «Відновити заклад». Єдиного активного адміністратора вимкнути не можна (заклад лишився б без керування): дії немає.
  */
+const LAST_ADMIN_TEXT = 'Це останній активний адміністратор закладу. Спершу додайте або увімкніть іншого.';
 export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin, onResetPassword }: {
   service: PlatformService;
   venueId: string;
@@ -28,6 +31,8 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
   const [confirm, setConfirm] = useState<'suspend' | 'resume' | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [switchOff, setSwitchOff] = useState<Staff | null>(null);
+  const [switching, setSwitching] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     let alive = true;
@@ -57,6 +62,23 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
     }
   };
 
+  const setAdminActive = async (admin: Staff, active: boolean) => {
+    setSwitchOff(null);
+    setProblem(null);
+    setSwitching(admin.id);
+    try {
+      const updated = await service.setAdminActive(venueId, admin.id, active);
+      setLoad((current) =>
+        current.state === 'ready' ? { state: 'ready', venue: { ...current.venue, admins: current.venue.admins.map((a) => (a.id === updated.id ? updated : a)) } } : current,
+      );
+    } catch (e) {
+      if (e instanceof PlatformError && e.code === 'LAST_ACTIVE_ADMIN') setProblem(LAST_ADMIN_TEXT);
+      else setProblem(active ? 'Не вдалося увімкнути адміністратора. Перевірте звʼязок і спробуйте ще раз.' : 'Не вдалося вимкнути адміністратора. Перевірте звʼязок і спробуйте ще раз.');
+    } finally {
+      setSwitching(null);
+    }
+  };
+
   if (!venue) {
     return (
       <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
@@ -73,6 +95,7 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
   }
 
   const suspended = venue.status === 'suspended';
+  const activeAdmins = venue.admins.filter((a) => a.is_active).length;
   const card = { backgroundColor: c.card, borderRadius: t.radius.card };
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
@@ -102,14 +125,41 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
             key={a.id}
             staff={a}
             trailing={
-              <AppButton
-                variant="text"
-                size="medium"
-                color={c.error}
-                label="Скинути пароль"
-                accessibilityLabel={`Скинути пароль: ${a.display_name}`}
-                onPress={() => onResetPassword(a.id, a.display_name)}
-              />
+              <View style={[styles.actions, { gap: t.space.xs }]}>
+                {a.is_active ? (
+                  <AppButton
+                    variant="text"
+                    size="medium"
+                    color={c.error}
+                    label="Скинути пароль"
+                    accessibilityLabel={`Скинути пароль: ${a.display_name}`}
+                    onPress={() => onResetPassword(a.id, a.display_name)}
+                  />
+                ) : null}
+                {a.is_active && activeAdmins > 1 ? (
+                  <AppButton
+                    variant="text"
+                    size="medium"
+                    color={c.error}
+                    label="Вимкнути"
+                    accessibilityLabel={`Вимкнути: ${a.display_name}`}
+                    onPress={() => setSwitchOff(a)}
+                    loading={switching === a.id}
+                    disabled={switching !== null}
+                  />
+                ) : null}
+                {!a.is_active ? (
+                  <AppButton
+                    variant="text"
+                    size="medium"
+                    label="Увімкнути"
+                    accessibilityLabel={`Увімкнути: ${a.display_name}`}
+                    onPress={() => void setAdminActive(a, true)}
+                    loading={switching === a.id}
+                    disabled={switching !== null}
+                  />
+                ) : null}
+              </View>
             }
           />
         ))}
@@ -134,6 +184,17 @@ export function VenueDetailScreen({ service, venueId, onBack, onEdit, onAddAdmin
         onCancel={() => setConfirm(null)}
       />
       <ConfirmDialog
+        visible={switchOff !== null}
+        icon="person_off"
+        destructive
+        title="Вимкнути адміністратора?"
+        text={switchOff ? `${switchOff.display_name} не зможе увійти в застосунок, відкриті сесії закриються одразу. Увімкнути знову можна тут.` : ''}
+        emphasis={switchOff?.display_name}
+        confirmLabel="Вимкнути"
+        onConfirm={() => switchOff && void setAdminActive(switchOff, false)}
+        onCancel={() => setSwitchOff(null)}
+      />
+      <ConfirmDialog
         visible={confirm === 'resume'}
         icon="check_circle"
         title="Відновити заклад?"
@@ -151,4 +212,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
+  actions: { alignItems: 'flex-end' },
 });
