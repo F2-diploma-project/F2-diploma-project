@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, Banner, BottomActions, ButtonRow, FieldHint, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
 import { formatMoney, formatPrice, formatTime, toMinor } from '../../data/format';
 import type { MenuItem, MenuService } from '../../data/menu';
+import { LOT_PHOTO_MAX_BYTES } from '../../data/recognition';
 import { LotError, type LotsService, type PhotoFile, type StaffLot, type SurpriseQuote } from '../../data/types';
 import { useTheme } from '../../theme';
 import { DASH, parseRange, PhotoTile, todayAt } from '../snap/DraftLotScreen';
@@ -18,11 +19,17 @@ const PHOTO_PROBLEM: Partial<Record<LotError['code'], string>> = {
   IMAGE_TOO_LARGE: 'Фото завелике — до 5 МБ. Виберіть інше фото.',
 };
 
-/** Фото пакунка з галереї; null — людина передумала. Тип і розмір перевіряє сервер (JPEG, PNG, WebP до 5 МБ). */
-async function pickPhoto(): Promise<PhotoFile | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+/**
+ * Фото пакунка з галереї; null — людина передумала, 'too_large' — понад межу сервера.
+ * Галерея стискає фото (quality 0.7, як у лота); розмір перевіряємо тут за тією ж межею 5 МБ, що й сервер,
+ * тип (JPEG, PNG, WebP) — сервер.
+ */
+async function pickPhoto(): Promise<PhotoFile | 'too_large' | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
   const asset = result.canceled ? null : result.assets[0];
-  return asset ? { uri: asset.uri, mimeType: asset.mimeType ?? 'image/jpeg' } : null;
+  if (!asset) return null;
+  if (asset.fileSize != null && asset.fileSize > LOT_PHOTO_MAX_BYTES) return 'too_large';
+  return { uri: asset.uri, mimeType: asset.mimeType ?? 'image/jpeg' };
 }
 
 export interface SurpriseWizardProps {
@@ -251,7 +258,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
           {lotId && !original ? null : step === 1 ? (
             <>
               <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Покупець бачить категорію, фото й орієнтовну вартість, але не знає точного складу пакунка.</Text>
-              <PhotoTile photo={photo?.uri ?? original?.photo ?? null} onPick={() => void pickPhoto().then((p) => p && setPhoto(p))} />
+              <PhotoTile photo={photo?.uri ?? original?.photo ?? null} onPick={() => void pickPhoto().then((p) => { if (p === 'too_large') setProblem(PHOTO_PROBLEM.IMAGE_TOO_LARGE ?? null); else if (p) { setProblem(null); setPhoto(p); } })} />
               <View style={{ gap: t.space.sm }}>
                 <TextField
                   label="Категорія"

@@ -17,8 +17,8 @@ type Load = { state: 'loading' } | { state: 'ready'; venue: PlatformVenueDetail 
  * «Відновити заклад». Єдиного активного адміністратора вимкнути не можна (заклад лишився б без керування): дії немає.
  */
 const LAST_ADMIN_TEXT = 'Це останній активний адміністратор закладу. Спершу додайте або увімкніть іншого.';
-/** Чернетка тексту (на погодження Марії): заклад створено, а фото не завантажилось. */
-export const VENUE_PHOTO_FAILED_TEXT = 'Заклад створено, але фото не збереглося. Додайте його ще раз у «Змінити заклад».';
+/** Заклад створено, а фото не завантажилося (текст погодила Марія, 2026-12-30). */
+export const VENUE_PHOTO_FAILED_TEXT = 'Заклад створено, але фото не завантажилося. Додайте його ще раз через „Змінити заклад“.';
 
 export function VenueDetailScreen({ service, venueId, photoFailed = false, onBack, onEdit, onAddAdmin, onResetPassword }: {
   service: PlatformService;

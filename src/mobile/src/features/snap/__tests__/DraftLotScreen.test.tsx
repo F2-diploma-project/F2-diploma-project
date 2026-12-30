@@ -248,11 +248,11 @@ describe('Нова чернетка (лот вручну)', () => {
     expect(screen.queryByRole('button', { name: 'Змінити фото' })).toBeNull();
   });
 
-  it('фото з галереї: завелике відхиляється', async () => {
-    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///x.jpg', mimeType: 'image/jpeg', fileSize: 20_000_000 }] });
+  it('фото з галереї: завелике відхиляється — межа 5 МБ, як на сервері', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///x.jpg', mimeType: 'image/jpeg', fileSize: 6_000_000 }] });
     const { user } = await setupNew();
     await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
-    expect(await screen.findByText('Фото завелике — до 10 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+    expect(await screen.findByText('Фото завелике — до 5 МБ. Виберіть інше фото.')).toBeOnTheScreen();
   });
 
   it('зберігає чернетку з фото, часом видачі й звичайною ціною', async () => {
@@ -277,7 +277,7 @@ describe('Нова чернетка (лот вручну)', () => {
   });
 
   it('сервер не прийняв фото — лот уже є, пояснення, повтор не створює другий лот', async () => {
-    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///big.jpg', mimeType: 'image/jpeg', fileSize: 7_000_000 }] });
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///big.jpg', mimeType: 'image/jpeg', fileSize: 4_000_000 }] });
     const { user, backend, onSaved } = await setupNew();
     const create = jest.spyOn(backend.lots, 'create');
     jest.spyOn(backend.lots, 'uploadPhoto').mockRejectedValueOnce(new LotError('IMAGE_TOO_LARGE'));
