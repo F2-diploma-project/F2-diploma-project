@@ -1,6 +1,6 @@
 /**
  * Лоти, видача, персонал і меню поверх клієнта API — ті самі інтерфейси, що й у заглушки (`mockStore.ts`).
- * Контракт — `docs/api/openapi.yaml`. Чого в API немає (фото лота, звичайна ціна, одиниця), застосунок не вигадує.
+ * Контракт — `docs/api/openapi.yaml`. Чого в API немає (одиниця), застосунок не вигадує; фото лота — окремим запитом `uploadPhoto`.
  */
 import type { AnalyticsService, AnalyticsSummary, SalesJournal, SalesTrend, ShiftReport } from '../analytics';
 import { MenuError, type Category, type MenuItem, type MenuService } from '../menu';
@@ -172,8 +172,8 @@ export function createApiLotsService(client: ApiClient): LotsService {
           pickup_to: input.pickup_to,
           ...(input.allergens ? { allergens: input.allergens } : {}),
           ...(input.bundle_items ? { bundle_items: input.bundle_items } : {}),
-          // Повна ціна набору — база «Знижки до закриття» (PRD 6); API приймає її лише для набору.
-          ...(input.bundle_items && input.regular_price_minor && input.regular_price_minor >= input.base_price_minor
+          // «Звичайна ціна» набору чи лота поза меню — база «Знижки до закриття» (PRD 6), не нижча за ціну лота.
+          ...(input.regular_price_minor && input.regular_price_minor >= input.base_price_minor
             ? { regular_price_minor: input.regular_price_minor }
             : {}),
         };

@@ -259,6 +259,7 @@ describe('Нова чернетка (лот вручну)', () => {
     mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///croissant.jpg', mimeType: 'image/jpeg', fileSize: 1000 }] });
     const { user, backend, onSaved } = await setupNew();
     const spy = jest.spyOn(backend.lots, 'create');
+    const upload = jest.spyOn(backend.lots, 'uploadPhoto');
     await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
     expect(await screen.findByRole('button', { name: 'Змінити фото' })).toBeOnTheScreen();
     expect(screen.getByText('Чернетка')).toBeOnTheScreen();
@@ -266,9 +267,28 @@ describe('Нова чернетка (лот вручну)', () => {
     await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     const arg = spy.mock.calls[0][0];
-    expect(arg).toEqual(expect.objectContaining({ name: 'Круасан з мигдалем', quantity: 3, base_price_minor: 4500, regular_price_minor: 9500, photo: 'file:///croissant.jpg' }));
+    expect(arg).toEqual(expect.objectContaining({ name: 'Круасан з мигдалем', quantity: 3, base_price_minor: 4500, regular_price_minor: 9500 }));
     expect(new Date(arg.pickup_from!).getHours()).toBe(19);
     expect(new Date(arg.pickup_to).getHours()).toBe(21);
+    // Фото — окремим запитом на сервер, з типом файлу з галереї (аудит В1).
+    const created = await spy.mock.results[0].value;
+    expect(upload).toHaveBeenCalledWith(created.id, { uri: 'file:///croissant.jpg', mimeType: 'image/jpeg' });
+    expect((await backend.lots.get(created.id)).photo).toBe('file:///croissant.jpg');
+  });
+
+  it('сервер не прийняв фото — лот уже є, пояснення, повтор не створює другий лот', async () => {
+    mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///big.jpg', mimeType: 'image/jpeg', fileSize: 7_000_000 }] });
+    const { user, backend, onSaved } = await setupNew();
+    const create = jest.spyOn(backend.lots, 'create');
+    jest.spyOn(backend.lots, 'uploadPhoto').mockRejectedValueOnce(new LotError('IMAGE_TOO_LARGE'));
+    await user.press(screen.getByRole('button', { name: 'Додати фото, виберіть із галереї телефону' }));
+    await fill(user);
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    expect(await screen.findByText('Фото завелике — до 5 МБ. Виберіть інше фото.')).toBeOnTheScreen();
+    expect(onSaved).not.toHaveBeenCalled();
+    await user.press(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('повтор після невдалої публікації оновлює вже створений лот, а не створює другий', async () => {
