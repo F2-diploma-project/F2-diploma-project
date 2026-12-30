@@ -2,6 +2,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockOperatorNetworkService } from '../../../../data/mockNetwork';
 import { ThemeProvider } from '../../../../theme';
+import { typeScale } from '../../../../theme/tokens';
 import { AddNetworkVenueScreen } from '../AddNetworkVenueScreen';
 import { NetworkDetailScreen } from '../NetworkDetailScreen';
 import { NetworksScreen } from '../NetworksScreen';
@@ -42,6 +43,11 @@ describe('мережі оператора (PRD 7)', () => {
     await user.press(screen.getByRole('button', { name: 'Вивести з мережі' }));
     expect(screen.queryByRole('button', { name: /^Пекарня «Хліб» — Поділ/ })).toBeNull();
     expect(screen.getByText('Оксана Мельник')).toBeOnTheScreen();
+  });
+
+  it('заголовки «Точки» й «Власники» — title/small, як інші заголовки розділів', async () => {
+    await wrap(<NetworkDetailScreen service={service()} networkId="network-khlib" onBack={jest.fn()} onAddVenue={jest.fn()} onAddOwner={jest.fn()} onOpenOwner={jest.fn()} />);
+    for (const name of ['Точки', 'Власники']) expect(await screen.findByRole('header', { name })).toHaveStyle({ fontSize: typeScale.titleSmall.fontSize });
   });
 
   it('додати точку: лише вільні заклади', async () => {

@@ -2,6 +2,7 @@ import { render, screen, userEvent, within } from '@testing-library/react-native
 import type { ReactElement } from 'react';
 import { createMockNetworkService } from '../../../data/mockNetwork';
 import { ThemeProvider } from '../../../theme';
+import { typeScale } from '../../../theme/tokens';
 import { CopyDiscountScreen } from '../CopyDiscountScreen';
 import { NetworkScreen } from '../NetworkScreen';
 import { PointsScreen } from '../PointsScreen';
@@ -37,6 +38,11 @@ describe('«Мережа» власника (PRD 7)', () => {
     await user.press(screen.getByRole('button', { name: 'Експорт для бухгалтера, Один файл по всіх точках' }));
     await user.press(screen.getByRole('button', { name: 'Знижка до закриття для всіх точок, Скопіювати правило з однієї точки' }));
     expect(onOpen.mock.calls.map((c) => c[0])).toEqual(['sales', 'export', 'closing-discount']);
+  });
+
+  it('заголовок «Порівняння точок» — title/small, як інші заголовки розділів', async () => {
+    await wrap(<NetworkScreen service={service()} onOpenPoint={jest.fn()} onOpen={jest.fn()} />);
+    expect(await screen.findByRole('header', { name: 'Порівняння точок' })).toHaveStyle({ fontSize: typeScale.titleSmall.fontSize });
   });
 
   it('порожня мережа', async () => {

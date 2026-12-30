@@ -99,7 +99,7 @@ export function NetworkScreen({ service, onOpenPoint, onOpen }: { service: Netwo
           <MetricCard icon="eco" label="Врятовано товарів" value={`${summary.saved_items_count} шт`} delta={null} />
         </View>
         <View style={{ gap: t.space.sm }}>
-          <Text accessibilityRole="header" style={[t.type.titleMedium, { color: c.onSurface }]}>Порівняння точок</Text>
+          <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Порівняння точок</Text>
           {summary.venues.map((venue) => (
             <PointCard key={venue.venue_id} venue={venue} onPress={() => onOpenPoint({ id: venue.venue_id, name: venue.name })} />
           ))}
