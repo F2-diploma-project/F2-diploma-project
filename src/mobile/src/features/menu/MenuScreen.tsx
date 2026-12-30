@@ -102,7 +102,7 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
           ItemSeparatorComponent={() => <View style={{ height: t.space.sm }} />}
           ListHeaderComponent={
             pos.connected && query === null ? (
-              <View style={{ marginBottom: t.space.sm }}>
+              <View style={{ marginBottom: t.space.lg }}>
                 <Banner kind="info" icon="calculate" text={`Меню й залишки імпортуються з каси ${pos.provider ?? ''}. Назву й ціну змінюйте в касі, алергени — тут.`} />
               </View>
             ) : undefined

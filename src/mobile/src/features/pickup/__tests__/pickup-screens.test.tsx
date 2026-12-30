@@ -2,6 +2,7 @@ import { render, screen, userEvent, waitFor, within } from '@testing-library/rea
 import type { ReactElement } from 'react';
 import { ThemeProvider } from '../../../theme';
 import { colors } from '../../../theme/tokens';
+import { withAlpha } from '../../../theme/paperTheme';
 import { createMockBackend, FIXTURE_ORDERS } from '../../../data/mockStore';
 import { CodeEntryScreen } from '../CodeEntryScreen';
 import { IssuedScreen } from '../IssuedScreen';
@@ -27,6 +28,11 @@ const service = () => createMockBackend({ delayMs: 0 }).pickup;
 
 describe('Сканер видачі', () => {
   beforeEach(() => { mockPermission.granted = true; mockScan = undefined; });
+
+  it('ліхтарик — кругла тональна кнопка, а не гола іконка (design.md, «Дії в шапці»)', async () => {
+    await wrap(<ScannerScreen active onScanned={jest.fn()} onManual={jest.fn()} />);
+    expect(screen.getByRole('button', { name: 'Увімкнути ліхтарик' })).toHaveStyle({ backgroundColor: withAlpha(colors.light.cameraOnBg, 0.12), borderRadius: 1000, width: 48, height: 48 });
+  });
 
   it('показує видошукач, мітку й «Ввести код вручну»', async () => {
     const onManual = jest.fn();

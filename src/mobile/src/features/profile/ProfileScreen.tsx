@@ -136,7 +136,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
         <View style={{ gap: t.space.sm }}>
           <Text accessibilityRole="header" style={[t.type.titleSmall, { color: c.onSurface }]}>Сьогодні</Text>
           {/* «Картки показника» на тлі екрана, як на «Аналітиці» (рішення Марії 2026-12-29); ряд розтягує обидві до вищої. */}
-          <View testID="metrics-row" style={[styles.metrics, { gap: t.space.sm }]}>
+          <View testID="metrics-row" style={[styles.metrics, { gap: t.space.md }]}>
             <MetricCard icon="sell" value={String(today.published_lots)} label={published} a11yLabel={`${today.published_lots} ${published}`} delta={null} />
             <MetricCard icon="check_circle" value={String(today.redeemed_orders)} label={redeemed} a11yLabel={`${today.redeemed_orders} ${redeemed}`} delta={null} />
           </View>

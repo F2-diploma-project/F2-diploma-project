@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, TextField, TopBar } from '../../../components/ui';
+import { AppButton, BottomActions, Banner, TextField, TopBar } from '../../../components/ui';
 import { NETWORK_NAME_MAX, type OperatorNetworkService } from '../../../data/network';
 import { useTheme } from '../../../theme';
 
@@ -37,9 +37,9 @@ export function NewNetworkScreen({ service, onClose, onCreated }: { service: Ope
           <TextField label="Назва мережі" value={name} onChangeText={setName} error={touched ? error : null} background="surface" autoFocus />
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         <AppButton label="Створити" onPress={save} loading={busy} disabled={busy} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

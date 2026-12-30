@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, TextField, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, TextField, TopBar } from '../../components/ui';
 import type { PlatformService } from '../../data/platform';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../../data/staff';
 import { useTheme } from '../../theme';
@@ -71,9 +71,9 @@ export function AdminPasswordScreen({ service, venueId, adminId, adminName, onCl
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         <AppButton label="Зберегти пароль" onPress={save} loading={busy} disabled={busy} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

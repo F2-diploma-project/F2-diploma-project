@@ -309,6 +309,6 @@ describe('Зауваження Марії (2026-12-10)', () => {
     await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={jest.fn()} onSaved={jest.fn()} />);
     const category = await screen.findByRole('button', { name: /^Категорія:/ });
     expect(within(category).queryAllByRole('button', { includeHiddenElements: true })).toHaveLength(0);
-    expect(within(category).getByTestId('icon-chevron_right', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(within(category).getByTestId('icon-arrow_drop_down', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 });

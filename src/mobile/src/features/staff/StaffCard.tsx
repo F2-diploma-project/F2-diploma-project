@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { Tag } from '../../components/ui/Tag';
 import { initials } from '../../data/profile';
 import { isAnonymized, type Staff } from '../../data/staff';
-import { useTheme } from '../../theme';
+import { opacity, useTheme } from '../../theme';
 
 type Status = 'active' | 'off' | 'anonymized';
 
@@ -44,7 +44,7 @@ export function StaffCard({ staff, onPress, trailing }: { staff: Staff; onPress?
   const label = `${staff.display_name}, ${STATUS_LABEL[status]}`;
   return (
     <View testID="staff-card" style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.main, { gap: t.space.md, opacity: pressed ? 0.7 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.main, { gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}>
         <Avatar staff={staff} />
         <View style={[styles.text, { gap: 2 }]}>
           <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{staff.display_name}</Text>

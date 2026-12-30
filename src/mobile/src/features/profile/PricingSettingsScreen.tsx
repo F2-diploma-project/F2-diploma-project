@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, EmptyState, TextField, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, EmptyState, TextField, TopBar } from '../../components/ui';
 import { parsePercent, PricingError, validatePricing, type PricingErrorCode, type PricingService } from '../../data/pricing';
 import { FORBIDDEN_TEXT } from '../../data/staff';
 import { useTheme } from '../../theme';
@@ -117,9 +117,9 @@ export function PricingSettingsScreen({ service, onBack, onSaved }: { service: P
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         <AppButton label="Зберегти" onPress={save} loading={busy} disabled={busy} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

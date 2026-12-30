@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Sc
 import { Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ConfirmDialog, EmptyState, FilterChip, MenuOption, TextField, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, ConfirmDialog, EmptyState, FilterChip, MenuOption, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource, toMinor } from '../../data/format';
 import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
@@ -159,7 +159,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
         <Pressable accessibilityRole="button" accessibilityLabel={`Категорія: ${category?.name ?? 'не вибрано'}`} onPress={() => setMenuOpen(true)}>
           {/* Усередині кнопки — лише неінтерактивне поле й декоративний шеврон (без «кнопки в кнопці» у вебі). */}
           <View pointerEvents="none">
-            <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="chevron_right" accessible={false} importantForAccessibility="no-hide-descendants" />
+            <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="arrow_drop_down" accessible={false} importantForAccessibility="no-hide-descendants" />
           </View>
         </Pressable>
       }
@@ -183,7 +183,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
       <TopBar title={title} onBack={back} />
       <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цій позиції меню не збережуться." confirmLabel="Вийти без збереження" cancelLabel="Лишитися" destructive onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.xl }} keyboardShouldPersistTaps="handled">
           {item ? (
             <View style={[styles.photo, { borderRadius: t.radius.photo, backgroundColor: c.surfaceVariant, padding: t.space.md }]}>
               {item.photo !== null ? <Image source={imageSource(item.photo)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
@@ -228,7 +228,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
             </View>
           )}
           </View>
-          <View style={{ gap: t.space.sm }}>
+          <View style={{ gap: t.space.md }}>
             <View style={{ gap: t.space.xs }}>
               <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
               <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Покупець бачить їх на картці лота.</Text>
@@ -241,9 +241,9 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         <AppButton label="Зберегти" onPress={save} loading={busy} disabled={busy} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

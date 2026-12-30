@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, ConfirmDialog, EmptyState, TextField, Toggle, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, ConfirmDialog, EmptyState, TextField, Toggle, TopBar } from '../../components/ui';
 import { FiscalError, validFiscalConnect, type FiscalConnection, type FiscalErrorCode, type FiscalService } from '../../data/fiscal';
 import { FORBIDDEN_TEXT } from '../../data/staff';
 import { useTheme } from '../../theme';
@@ -125,13 +125,12 @@ export function FiscalScreen({ service, onBack }: { service: FiscalService; onBa
       <TopBar title="Фіскальні чеки" onBack={onBack} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
-          {error ?? stateError ? <Banner kind="error" icon="error" text={error ?? stateError ?? ''} /> : null}
-          <Banner kind="info" icon="receipt_long" text="Після кожної оплати система видає чек через вашу касу Checkbox." />
+          {error ?? stateError ? <Banner kind="error" icon="error" text={error ?? stateError ?? ''} /> : <Banner kind="info" icon="receipt_long" text="Після кожної оплати система видає чек через вашу касу Checkbox." />}
           <View style={card}>
             <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{working ? 'Каса Checkbox підключена' : 'Не підключено'}</Text>
             {working ? (
               <View style={[styles.row, { gap: t.space.md }]}>
-                <Text style={[styles.flex, t.type.bodyLarge, { color: c.onSurface }]}>Видавати чеки</Text>
+                <Text style={[styles.flex, t.type.titleMedium, { color: c.onSurface }]}>Видавати чеки</Text>
                 <Toggle value={conn.enabled} onValueChange={(next) => void toggle(next)} accessibilityLabel="Видавати чеки" />
               </View>
             ) : (
@@ -164,9 +163,9 @@ export function FiscalScreen({ service, onBack }: { service: FiscalService; onBa
         </ScrollView>
       </KeyboardAvoidingView>
       {working ? null : (
-        <View style={{ padding: t.space.lg }}>
+        <BottomActions>
           <AppButton label="Підключити" onPress={() => void connect()} loading={busy} disabled={busy || !validFiscalConnect(input)} />
-        </View>
+        </BottomActions>
       )}
       <ConfirmDialog
         visible={confirmOff}

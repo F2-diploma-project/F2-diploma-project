@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, TextField, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, TextField, TopBar } from '../../components/ui';
 import { DEFAULT_TIMEZONE, PlatformError, validateAdmin, validatePlace, type PlatformService } from '../../data/platform';
 import { PASSWORD_MIN, type CreateCashierRequest } from '../../data/staff';
 import { useTheme } from '../../theme';
@@ -70,7 +70,7 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       <TopBar title="Новий заклад" onBack={step === 2 ? () => setStep(1) : undefined} onClose={onClose} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.xl }} keyboardShouldPersistTaps="handled">
           {step === 1 ? (
             <>
               {stepLine('Крок 1 з 2 · Заклад')}
@@ -116,9 +116,9 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         {step === 1 ? <AppButton label="Далі" onPress={next} /> : <AppButton label="Створити заклад" onPress={create} loading={busy} disabled={busy} />}
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

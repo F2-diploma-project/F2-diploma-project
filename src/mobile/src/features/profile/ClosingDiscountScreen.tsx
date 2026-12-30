@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, EmptyState, TextField, Toggle, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, EmptyState, TextField, Toggle, TopBar } from '../../components/ui';
 import { CLOSING_STEPS_MAX, hasStepErrors, normalizeTime, validateSteps, type ClosingDiscountService } from '../../data/closingDiscount';
 import { parsePercent, PricingError, type PricingErrorCode } from '../../data/pricing';
 import { FORBIDDEN_TEXT } from '../../data/staff';
@@ -155,9 +155,9 @@ export function ClosingDiscountScreen({ service, onBack, onSaved }: { service: C
           {steps.length < CLOSING_STEPS_MAX ? <AppButton variant="outlined" size="medium" icon="add" label="Додати крок" onPress={add} /> : null}
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={{ padding: t.space.lg }}>
+      <BottomActions>
         <AppButton label="Зберегти" onPress={save} loading={busy} disabled={busy} />
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

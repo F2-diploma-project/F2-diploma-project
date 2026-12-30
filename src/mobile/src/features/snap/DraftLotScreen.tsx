@@ -4,12 +4,12 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
-import { AppButton, Banner, ButtonRow, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
+import { AppButton, BottomActions, Banner, ButtonRow, ConfirmDialog, FilterChip, TextField, Toggle, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, LOT_PHOTO_MAX_BYTES, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type PhotoFile, type StaffLot } from '../../data/types';
 import { FORBIDDEN_TEXT } from '../../data/staff';
-import { size, space, useTheme } from '../../theme';
+import { opacity, size, space, useTheme } from '../../theme';
 
 const ALLERGENS = Object.keys(ALLERGEN_LABEL) as AllergenCode[];
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -105,7 +105,7 @@ export function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo'];
         accessibilityRole="button"
         accessibilityLabel="Додати фото, виберіть із галереї телефону"
         onPress={onPick}
-        style={({ pressed }) => [styles.photo, styles.empty, { borderRadius: t.radius.lg, borderColor: c.outline, gap: t.space.xs, opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.photo, styles.empty, { borderRadius: t.radius.lg, borderColor: c.outline, gap: t.space.xs, opacity: pressed ? opacity.pressed : 1 }]}
       >
         <View style={[styles.circle, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full, marginBottom: t.space.sm }]}>
           <Icon name="photo_library" color={c.primary} />
@@ -305,7 +305,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
       {isNew ? <TopBar title="Нова чернетка" onClose={leave} /> : <TopBar title={isDraft ? 'Чернетка лота' : 'Лот'} onBack={leave} />}
       <ConfirmDialog visible={confirmExit} title="Вийти без збереження?" text="Зміни в цьому лоті не збережуться." confirmLabel="Вийти без збереження" cancelLabel="Лишитися" destructive onConfirm={() => { setConfirmExit(false); onBack(); }} onCancel={() => setConfirmExit(false)} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.xl }} keyboardShouldPersistTaps="handled">
           <PhotoTile photo={isNew ? (photo?.uri ?? lot.photo) : lot.photo} status={isDraft ? 'Чернетка' : 'Опубліковано'} onPick={isNew ? pick : undefined} />
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="draft-fields" style={{ gap: t.space.sm }}>
@@ -336,7 +336,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
             />
           )}
           </View>
-          <View style={{ gap: t.space.sm }}>
+          <View style={{ gap: t.space.md }}>
             <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
             <View style={[styles.chips, { gap: t.space.sm }]}>
               {ALLERGENS.map((a) => (
@@ -357,10 +357,12 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
-      <ButtonRow style={{ padding: t.space.lg }}>
-        <AppButton variant="outlined" label={isDraft ? 'Зберегти чернетку' : 'Зберегти'} onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} />
-        {isDraft ? <AppButton label="Опублікувати" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} /> : null}
-      </ButtonRow>
+      <BottomActions>
+        <ButtonRow>
+          <AppButton variant="outlined" label={isDraft ? 'Зберегти чернетку' : 'Зберегти'} onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} />
+          {isDraft ? <AppButton label="Опублікувати" onPress={() => save('publish')} loading={busy === 'publish'} disabled={Boolean(busy)} /> : null}
+        </ButtonRow>
+      </BottomActions>
     </SafeAreaView>
   );
 }

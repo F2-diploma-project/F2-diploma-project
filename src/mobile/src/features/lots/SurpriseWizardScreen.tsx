@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, Banner, ButtonRow, FieldHint, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
+import { AppButton, Banner, BottomActions, ButtonRow, FieldHint, LotCard, SelectRow, TextField, TopBar } from '../../components/ui';
 import { formatMoney, formatPrice, formatTime, toMinor } from '../../data/format';
 import type { MenuItem, MenuService } from '../../data/menu';
 import { LOT_PHOTO_MAX_BYTES } from '../../data/recognition';
@@ -250,7 +250,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
     <SafeAreaView style={[styles.flex, { backgroundColor: c.screen }]}>
       <TopBar title={`${lotId ? 'Змінити сюрприз' : 'Новий сюрприз'} · ${step}/2`} onBack={step === 2 ? () => setStep(1) : undefined} onClose={onClose} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.xl }} keyboardShouldPersistTaps="handled">
           {loadProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося відкрити сюрприз. Перевірте звʼязок і спробуйте ще раз." /> : null}
           {loadProblem ? <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={retry} /> : null}
           {lotId && !original && !loadProblem ? <ActivityIndicator color={c.primary} accessibilityLabel="Завантаження сюрпризу" /> : null}
@@ -270,7 +270,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                 />
                 <TextField label="Опис (необовʼязково)" background="screen" value={description} onChangeText={setDescription} />
               </View>
-              <View style={{ gap: t.space.sm }}>
+              <View style={{ gap: t.space.md }}>
                 {section('Що може потрапити в пакунок')}
                 {items === null && !menuProblem ? <ActivityIndicator color={c.primary} accessibilityLabel="Завантаження меню" /> : null}
                 {menuProblem ? <Banner kind="error" icon="cloud_off" text="Не вдалося завантажити меню. Перевірте звʼязок і спробуйте ще раз." /> : null}
@@ -325,7 +325,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                 </View>
               </View>
               {preview ? (
-                <View style={{ gap: t.space.sm }}>
+                <View style={{ gap: t.space.md }}>
                   {section('Підсумок')}
                   <LotCard lot={preview} showSurpriseTag />
                 </View>
@@ -334,7 +334,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={[styles.row, { padding: t.space.lg, gap: t.space.md }]}>
+      <BottomActions style={styles.row}>
         {step === 1 ? (
           <View style={styles.flex}>
             <AppButton label="Далі" onPress={next} />
@@ -345,7 +345,7 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
             <AppButton label={original && original.status !== 'draft' ? 'Зберегти' : 'Опублікувати'} onPress={() => void save(true)} loading={busy === 'publish'} disabled={busy !== null} />
           </ButtonRow>
         )}
-      </View>
+      </BottomActions>
     </SafeAreaView>
   );
 }

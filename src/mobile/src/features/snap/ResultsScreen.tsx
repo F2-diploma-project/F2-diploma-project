@@ -3,7 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons/Icon';
-import { AppButton, ButtonRow, Banner, ConfirmDialog, LotCard, SegmentTabs, Tag, TextField, TopBar, type SegmentItem } from '../../components/ui';
+import { AppButton, BottomActions, ButtonRow, Banner, ConfirmDialog, LotCard, SegmentTabs, Tag, TextField, TopBar, type SegmentItem } from '../../components/ui';
 import { formatDiscount, formatPrice, imageSource, plural, toMinor } from '../../data/format';
 import { cropLayout, reviewReason, type BundleSuggestion, type PhotoBox, type RecognitionItem, type RecognitionService } from '../../data/recognition';
 import type { MenuService } from '../../data/menu';
@@ -330,12 +330,12 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
             </View>
           ) : null}
           <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.sm }}>
-          {error ? <Banner kind="error" icon="error" text={error} /> : null}
+          {error ? <View style={{ marginBottom: t.space.sm }}><Banner kind="error" icon="error" text={error} /></View> : null}
           {loadFailed ? (
             <AppButton variant="tonal" size="medium" icon="refresh" label="Спробувати ще раз" onPress={retryLoad} />
           ) : null}
-          {tab === 'dishes' && n > 0 ? <Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /> : null}
-          {tab === 'dishes' && bundleAdded ? <Banner kind="info" icon="bolt" text="Набір додано до чернеток" /> : null}
+          {tab === 'dishes' && n > 0 ? <View style={{ marginBottom: t.space.sm }}><Banner kind="ok" icon="check_circle" text={`Розпізнано ${n} ${plural(n, ['позицію', 'позиції', 'позицій'])}. Перевірте й опублікуйте.`} /></View> : null}
+          {tab === 'dishes' && bundleAdded ? <View style={{ marginBottom: t.space.sm }}><Banner kind="info" icon="bolt" text="Набір додано до чернеток" /></View> : null}
           {/* Невпевнені позиції («Перевірте») — найпершими, вони чекають рішення касира (рішення Марії, 2026-12-10). */}
           {tab === 'dishes' && pending.map((i) => (
             <ReviewCard key={i.id} item={i} photo={recognition.photoOf(jobId)} onDecide={(d, fix) => decide(i, d, fix)} />
@@ -381,10 +381,12 @@ export function ResultsScreen({ jobId, recognition, lots, menu, onOpenLot, onSav
           </ScrollView>
         </>
       )}
-      <ButtonRow style={{ padding: t.space.lg }}>
-        <AppButton variant="outlined" label="Готово" onPress={onSaved} />
-        <AppButton label="Опублікувати всі" onPress={publishAll} loading={busy} disabled={busy || n === 0} />
-      </ButtonRow>
+      <BottomActions>
+        <ButtonRow>
+          <AppButton variant="outlined" label="Готово" onPress={onSaved} />
+          <AppButton label="Опублікувати всі" onPress={publishAll} loading={busy} disabled={busy || n === 0} />
+        </ButtonRow>
+      </BottomActions>
     </SafeAreaView>
   );
 }
