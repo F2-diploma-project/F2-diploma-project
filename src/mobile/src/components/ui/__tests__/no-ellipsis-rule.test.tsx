@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '../../../theme';
 import { SalesChart } from '../../../features/analytics/SalesChart';
 import { AppButton } from '../AppButton';
@@ -101,11 +101,7 @@ describe('Правило тексту: без обрізання трьома к
 
   it('поле з довгим підписом: підпис над полем, без обрізання ніде в дереві', async () => {
     const { container } = await render(<ThemeProvider><TextField label="Собівартість однієї порції, ₴" value="" onChangeText={() => {}} /></ThemeProvider>);
-    // Без цього рішення сама бібліотека обрізала б підпис — перевірка справді його бачить.
-    expect(truncated(container).length).toBeGreaterThan(0);
-    await act(async () => {
-      fireEvent(screen.getByTestId('text-field-label-measure', { includeHiddenElements: true }), 'textLayout', { nativeEvent: { lines: [{}, {}] } });
-    });
+    expect(screen.getByTestId('text-field-label')).toHaveTextContent('Собівартість однієї порції, ₴');
     expect(truncated(container)).toEqual([]);
   });
 

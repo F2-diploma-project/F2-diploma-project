@@ -82,7 +82,7 @@ export function CodeEntryScreen({ onSubmit, onBack }: { onSubmit: (code: string)
                 style={styles.hiddenInput}
               />
             </Pressable>
-            <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>
+            <Text style={[t.type.bodyMedium, styles.center, { color: c.onSurfaceVariant }]}>
               {complete ? 'Шукаємо замовлення…' : `Ще ${left} ${plural(left, ['символ', 'символи', 'символів'])} — і замовлення знайдеться саме`}
             </Text>
           </View>

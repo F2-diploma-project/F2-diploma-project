@@ -34,7 +34,7 @@ export function NewNetworkScreen({ service, onClose, onCreated }: { service: Ope
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
-          <TextField label="Назва мережі" value={name} onChangeText={setName} error={touched ? error : null} background="surface" autoFocus />
+          <TextField label="Назва мережі" value={name} onChangeText={setName} error={touched ? error : null} autoFocus />
         </ScrollView>
       </KeyboardAvoidingView>
       <BottomActions>

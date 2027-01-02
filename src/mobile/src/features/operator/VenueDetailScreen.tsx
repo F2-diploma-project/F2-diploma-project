@@ -112,9 +112,9 @@ export function VenueDetailScreen({ service, venueId, photoFailed = false, onBac
         <View style={[card, { paddingVertical: t.space.xs, marginTop: suspended || problem ? t.space.sm : 0 }]}>
           <View style={[styles.row, { padding: t.space.md, gap: t.space.md }]}>
             <VenuePhoto source={photo} size={t.size.thumbLg} suspended={suspended} />
-            <View style={[styles.flex, { gap: 2 }]}>
+            <View style={[styles.flex, { gap: t.space.xs }]}>
               <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{venue.name}</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{suspended ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)}</Text>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{suspended ? 'Лоти приховано від покупців' : lotsLine(venue.active_lot_count)}</Text>
               <View style={{ marginTop: t.space.xs }}>
                 <VenueStatusLabel status={venue.status} />
               </View>

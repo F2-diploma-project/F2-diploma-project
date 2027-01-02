@@ -95,7 +95,6 @@ export function PricingSettingsScreen({ service, onBack, onSaved }: { service: P
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View style={{ gap: t.space.sm }}>
             <TextField
-              background="surface"
               label="Знижка закладу, %"
               value={discount}
               onChangeText={setDiscount}
@@ -105,7 +104,6 @@ export function PricingSettingsScreen({ service, onBack, onSaved }: { service: P
               hint="Діє, якщо в позиції меню не задано свою знижку"
             />
             <TextField
-              background="surface"
               label="Мінімальна націнка над собівартістю, %"
               value={markup}
               onChangeText={setMarkup}

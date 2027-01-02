@@ -119,7 +119,6 @@ export function ClosingDiscountScreen({ service, onBack, onSaved }: { service: C
               <View key={step.key} style={{ gap: t.space.sm }}>
                 <View style={[styles.row, styles.top, { gap: t.space.sm }]}>
                   <TextField
-                    background="surface"
                     label="Час"
                     accessibilityLabel={`Час, крок ${n}`}
                     placeholder="20:00"
@@ -131,7 +130,6 @@ export function ClosingDiscountScreen({ service, onBack, onSaved }: { service: C
                     containerStyle={styles.flex}
                   />
                   <TextField
-                    background="surface"
                     label="Знижка, %"
                     accessibilityLabel={`Знижка, %, крок ${n}`}
                     value={step.percent}

@@ -46,7 +46,7 @@ export function StaffCard({ staff, onPress, trailing }: { staff: Staff; onPress?
     <View testID="staff-card" style={[styles.card, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.main, { gap: t.space.md, opacity: pressed ? opacity.pressed : 1 }]}>
         <Avatar staff={staff} />
-        <View style={[styles.text, { gap: 2 }]}>
+        <View style={[styles.text, { gap: t.space.xs }]}>
           <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{staff.display_name}</Text>
           <View style={{ marginTop: t.space.xs }}>
             <StatusPill status={status} />

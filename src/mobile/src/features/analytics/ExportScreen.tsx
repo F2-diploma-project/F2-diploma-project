@@ -114,7 +114,7 @@ export function ExportScreen({
       <Text
         key={i}
         style={[
-          header ? t.type.labelMedium : t.type.bodySmall,
+          header ? t.type.labelMedium : t.type.bodyMedium,
           { width: venueColumn && i === 0 ? VENUE_WIDTH : (WIDTHS[i - shift] ?? 64), textAlign: RIGHT.has(i - shift) ? 'right' : 'left', color: header ? c.onSurfaceVariant : c.onSurface },
         ]}
       >
@@ -126,12 +126,12 @@ export function ExportScreen({
         {shareFailed ? <Banner kind="error" icon="error" text="Не вдалося поділитися файлом. Спробуйте ще раз." /> : null}
         <View style={{ backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }}>
           <View style={[styles.row, { gap: t.space.md }]}>
-            <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.sm }]}>
+            <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.md }]}>
               <Icon name="receipt_long" color={c.primary} size={t.size.iconSm} />
             </View>
             <View style={styles.flex}>
               <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Продажі й непродане</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`${dateRange(load.from, load.to)} · ${dataRows} ${plural(dataRows, ['рядок', 'рядки', 'рядків'])}`}</Text>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{`${dateRange(load.from, load.to)} · ${dataRows} ${plural(dataRows, ['рядок', 'рядки', 'рядків'])}`}</Text>
             </View>
           </View>
           <View style={{ borderWidth: 1, borderColor: c.outlineVariant, borderRadius: t.radius.md, overflow: 'hidden' }}>

@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { createMockBackend } from '../../../data/mockStore';
@@ -142,7 +143,7 @@ describe('Новий касир', () => {
     expect(screen.getByTestId('cashier-fields')).toHaveStyle({ gap: 8 });
     expect(screen.queryByTestId('hint-display_name', { includeHiddenElements: true })).toBeNull();
     // у підказки немає нижнього відступу — після неї той самий проміжок, що й між полями
-    expect(screen.getByTestId('hint-login')).toHaveStyle({ paddingBottom: 0 });
+    expect(StyleSheet.flatten(screen.getByTestId('hint-login').props.style).paddingBottom).toBeUndefined();
     await user.press(screen.getByRole('button', { name: 'Закрити' }));
     expect(onClose).toHaveBeenCalled();
   });

@@ -52,7 +52,7 @@ function ItemCard({ item }: { item: ShiftReportItem }) {
             <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{item.is_surprise ? nameBesideSurpriseTag(item.lot_name) : item.lot_name}</Text>
             <LotTag item={item} />
           </View>
-          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`Видача до ${formatTime(item.pickup_to)}`}</Text>
+          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{`Видача до ${formatTime(item.pickup_to)}`}</Text>
           {/* Сюрприз — звичайна позиція з міткою, без окремого підсумку (рішення Марії, PRD 4.15.1–4.15.2). */}
           {item.is_surprise ? (
             <View style={styles.tagRow}>

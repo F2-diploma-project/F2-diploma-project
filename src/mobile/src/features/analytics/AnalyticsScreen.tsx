@@ -164,7 +164,7 @@ export function AnalyticsScreen({ service, now = systemNow, onOpen }: { service:
             <SettingsRow icon="receipt_long" title="Експорт для бухгалтера" subtitle="Таблиця продажів і непроданого для Excel" onPress={() => onOpen('export')} />
           </View>
         ) : null}
-        {!refreshFailed ? <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`Оновлено сьогодні о ${generated}`}</Text> : null}
+        {!refreshFailed ? <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{`Оновлено сьогодні о ${generated}`}</Text> : null}
       </ScrollView>
     );
   }
