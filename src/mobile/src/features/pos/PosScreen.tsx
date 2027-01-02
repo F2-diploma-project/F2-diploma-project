@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon, type IconName } from '../../components/icons/Icon';
+import type { IconName } from '../../components/icons/Icon';
 import { AppButton, Banner, ConfirmDialog, EmptyRow, EmptyState, FieldHint, IconChip, Tag, TextField, Toggle, TopBar } from '../../components/ui';
 import { normalizePosterAccount, PosError, validatePosConnect, type PosConnection, type PosErrorCode, type PosImportRun, type PosRunErrorCode, type PosService, type PosSettingsInput } from '../../data/pos';
 import { formatTime } from '../../data/format';
@@ -85,10 +84,10 @@ function RunCard({ run }: { run: PosImportRun }) {
   const icon: IconName = failed ? 'error' : busy ? 'schedule' : run.status === 'skipped' ? 'block' : 'check_circle';
   return (
     <View style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
-      <IconChip icon={icon} color={failed ? c.error : c.primary} background={failed ? c.errorContainer : c.primaryContainer} radius={t.radius.plate} />
+      <IconChip icon={icon} color={failed ? c.error : c.primary} background={failed ? c.errorContainer : c.primaryContainer} />
       <View style={[styles.flex, { gap: t.space.xs }]}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{runDate(run.created_at)}</Text>
-        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{runSummary(run)}</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{runSummary(run)}</Text>
         {run.floor_applied > 0 ? <Tag tone="warning" icon="sell" label={`Ціну піднято до собівартості · ${run.floor_applied}`} /> : null}
         {run.warning_code ? <Tag tone="warning" icon="warning" label={WARNING[run.warning_code]} /> : null}
       </View>
@@ -312,7 +311,6 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
             <View style={{ gap: t.space.sm }}>
               <TextField
                 label="Акаунт Poster"
-                background="surface"
                 value={account}
                 onChangeText={setAccount}
                 hint="Частина адреси до .joinposter.com"
@@ -324,7 +322,6 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
               />
               <TextField
                 label="Ключ інтеграції"
-                background="surface"
                 value={token}
                 onChangeText={setToken}
                 hint="Кабінет Poster → Доступ → Інтеграції"
@@ -334,14 +331,7 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
                 autoCorrect={false}
                 autoComplete="off"
                 textContentType="none"
-                right={
-                  <TextInput.Icon
-                    icon={() => <Icon name={showToken ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} />}
-                    onPress={() => setShowToken((v) => !v)}
-                    accessibilityLabel={showToken ? 'Сховати ключ' : 'Показати ключ'}
-                    accessibilityRole="button"
-                  />
-                }
+                action={{ icon: showToken ? 'visibility_off' : 'visibility', label: showToken ? 'Сховати ключ' : 'Показати ключ', onPress: () => setShowToken((v) => !v) }}
               />
             </View>
           </ScrollView>
@@ -393,11 +383,11 @@ export function PosScreen({ service, onBack }: { service: PosService; onBack: ()
           <View style={[styles.row, { gap: t.space.md }]}>
             <View style={[styles.flex, { gap: t.space.xs }]}>
               <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Публікувати одразу</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Якщо вимкнути, лоти спершу стануть чернетками.</Text>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Якщо вимкнути, лоти спершу стануть чернетками.</Text>
             </View>
             <Toggle value={conn.publish_immediately} onValueChange={togglePublish} accessibilityLabel="Публікувати одразу" />
           </View>
-          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>
+          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>
             Лоти створюються з товарів, що мають залишок у Poster. Страви з техкартою додавайте через Snap & Sell.
           </Text>
           {settingsError ? <FieldHint type="error">{settingsError}</FieldHint> : null}

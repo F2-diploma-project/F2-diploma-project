@@ -262,13 +262,12 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
               <View style={{ gap: t.space.sm }}>
                 <TextField
                   label="Категорія"
-                  background="screen"
                   value={hint}
                   onChangeText={setHint}
                   error={touched[1] ? stepOneErrors.hint : null}
                   hint={hint.trim() ? `Назва лота: «Сюрприз · ${hint.trim()}»` : undefined}
                 />
-                <TextField label="Опис (необовʼязково)" background="screen" value={description} onChangeText={setDescription} />
+                <TextField label="Опис (необовʼязково)" value={description} onChangeText={setDescription} />
               </View>
               <View style={{ gap: t.space.md }}>
                 {section('Що може потрапити в пакунок')}
@@ -303,7 +302,6 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
               <View style={{ gap: t.space.sm }}>
                 <TextField
                   label="Орієнтовна вартість"
-                  background="screen"
                   value={fields.value}
                   onChangeText={setValue}
                   keyboardType="decimal-pad"
@@ -312,7 +310,6 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                 />
                 <TextField
                   label="Ціна пакунка"
-                  background="screen"
                   value={fields.price}
                   onChangeText={setPrice}
                   keyboardType="decimal-pad"
@@ -320,8 +317,8 @@ export function SurpriseWizardScreen({ lots, menu, initialMenuItemIds = [], sugg
                   hint={priceHint ?? `Вартість мінус знижка закладу ${quote?.discount_percent ?? 50} %, округлено до гривні.`}
                 />
                 <View style={[styles.row, { gap: t.space.md, alignItems: 'flex-start' }]}>
-                  <TextField label="Кількість пакунків" background="screen" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
-                  <TextField label="Час видачі" background="screen" containerStyle={styles.flex} value={pickup} onChangeText={setPickup} keyboardType="numbers-and-punctuation" error={touched[2] ? pickupError : null} />
+                  <TextField label="Кількість пакунків" containerStyle={styles.flex} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" error={touched[2] ? errors.quantity : null} />
+                  <TextField label="Час видачі" containerStyle={styles.flex} value={pickup} onChangeText={setPickup} keyboardType="numbers-and-punctuation" error={touched[2] ? pickupError : null} />
                 </View>
               </View>
               {preview ? (

@@ -75,7 +75,7 @@ export function SalesChart({ points, period }: { points: TrendPoint[]; period: '
           </View>
         )}
       </View>
-      {bestText ? <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{bestText.trim()}</Text> : null}
+      {bestText ? <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{bestText.trim()}</Text> : null}
     </View>
   );
 }

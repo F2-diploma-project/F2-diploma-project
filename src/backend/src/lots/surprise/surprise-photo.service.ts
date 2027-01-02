@@ -75,8 +75,8 @@ export class SurprisePhotoService {
     return bytes;
   }
 
-  /** An old or orphaned file; a failure only leaves a file behind, so it is logged, not thrown. */
-  private async removeFile(key: string): Promise<void> {
+  /** An old or orphaned file (also of a deleted draft); a failure only leaves a file behind, so it is logged, not thrown. */
+  async removeFile(key: string): Promise<void> {
     try {
       await this.storage.delete(key);
     } catch (error) {

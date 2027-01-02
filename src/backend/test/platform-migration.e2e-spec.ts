@@ -5,7 +5,7 @@ import { TEST_DB_SCHEMA } from './support/test-env';
 
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_opmig`;
 /** Migrations newer than the platform-operator one, rolled back first (newest first): venue network, fiscal receipts, closing discount, surprise lots, POS integration. */
-const MIGRATIONS_AFTER_PLATFORM = 8;
+const MIGRATIONS_AFTER_PLATFORM = 9;
 
 function migrate(direction: 'up' | 'down', schema: string): void {
   const result = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction], {

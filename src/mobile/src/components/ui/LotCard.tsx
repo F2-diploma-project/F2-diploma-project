@@ -47,7 +47,7 @@ export function LotCard({ lot, onPress, showSurpriseTag = false, duplicate = fal
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{showSurpriseTag ? nameBesideSurpriseTag(lot.name) : lot.name}</Text>
         {showSurpriseTag ? <Tag testID="surprise-tag" icon="shopping_bag" label="Сюрприз" tone="info" /> : null}
         <View style={[styles.meta, { columnGap: t.space.sm, rowGap: t.space.xs }]}>
-          <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{subtitle}</Text>
+          <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{subtitle}</Text>
           {tags.map((x) => (
             <Tag key={x.id} testID={x.id} icon={x.icon} label={x.label} tone={x.tone} />
           ))}

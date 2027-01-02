@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { AppButton, Banner, EmptyRow, EmptyState, FilterChip, ScreenHeader } from '../../components/ui';
+import { AppButton, Banner, EmptyRow, EmptyState, FilterChip, ScreenHeader, Toast } from '../../components/ui';
 import { filterByName } from '../../data/search';
 import { MenuError, menuLoadError, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
@@ -19,12 +19,16 @@ export interface MenuScreenProps {
   onOpenItem: (id: string) => void;
   onAddManual: () => void;
   onConnectPos: () => void;
+  /** «Керувати категоріями» — кнопка в кінці списку після «Додати позицію вручну» (кадр Figma 50). */
+  onManageCategories?: () => void;
+  /** Сповіщення після дії на попередньому екрані («Позицію видалено.»). */
+  notice?: string;
 }
 
 const ALL = 'all';
 
 /** «Меню» адміністратора: фільтри-категорії закріплені під шапкою, прокручується лише список. */
-export function MenuScreen({ service, posService, onOpenItem, onAddManual, onConnectPos }: MenuScreenProps) {
+export function MenuScreen({ service, posService, onOpenItem, onAddManual, onConnectPos, onManageCategories, notice }: MenuScreenProps) {
   const t = useTheme();
   const c = t.colors;
   const bottomInset = useBottomNavInset();
@@ -33,6 +37,13 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
   const [reloadKey, setReloadKey] = useState(0);
   // null — пошук закритий; рядок — пошук відкритий (може бути порожнім).
   const [query, setQuery] = useState<string | null>(null);
+  const [toast, setToast] = useState(notice ?? null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     let alive = true;
@@ -123,7 +134,12 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
               <EmptyRow text="У цій категорії ще немає позицій." />
             )
           }
-          ListFooterComponent={<View style={{ marginTop: t.space.sm }}>{addButton}</View>}
+          ListFooterComponent={
+            <View style={{ marginTop: t.space.sm, gap: t.space.sm }}>
+              {addButton}
+              {onManageCategories ? <AppButton variant="outlined" icon="category" label="Керувати категоріями" onPress={onManageCategories} /> : null}
+            </View>
+          }
           contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: bottomInset }}
         />
       </>
@@ -140,6 +156,11 @@ export function MenuScreen({ service, posService, onOpenItem, onAddManual, onCon
       />
       <ConnectionBanner />
       {body}
+      {toast ? (
+        <View pointerEvents="box-none" style={[styles.footer, { bottom: bottomInset, paddingHorizontal: t.space.lg }]}>
+          <Toast text={toast} />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -150,4 +171,5 @@ const styles = StyleSheet.create({
   // flexShrink 0: інакше список під фільтрами стискає ряд чипів і обрізає їх знизу.
   chipsBar: { flexGrow: 0, flexShrink: 0 },
   emptyWrap: { paddingTop: space.xl },
+  footer: { position: 'absolute', left: 0, right: 0 },
 });

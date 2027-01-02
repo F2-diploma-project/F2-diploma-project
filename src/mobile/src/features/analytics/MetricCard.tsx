@@ -12,13 +12,13 @@ export function MetricCard({ icon, label, value, delta, tone = 'primary', a11yLa
   return (
     <View testID="metric" accessible accessibilityLabel={a11yLabel ?? [label, value, delta].filter(Boolean).join(', ')} style={[styles.metric, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.sm }]}>
       <View testID="metric-head" style={[styles.row, { gap: t.space.sm }]}>
-        <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.sm }]}>
+        <View style={[styles.plate, { backgroundColor: c.primaryContainer, borderRadius: t.radius.md }]}>
           <Icon name={icon} color={c.primary} size={t.size.iconSm} />
         </View>
         <Text style={[t.type.bodyMedium, styles.flex, { color: c.onSurface }]}>{label}</Text>
       </View>
       <Text style={[t.type.headlineMedium, { color: c.onSurface }]}>{value}</Text>
-      {delta ? <Text style={[t.type.bodySmall, { color: tone === 'primary' ? c.primary : c.onSurfaceVariant }]}>{delta}</Text> : null}
+      {delta ? <Text style={[t.type.bodyMedium, { color: tone === 'primary' ? c.primary : c.onSurfaceVariant }]}>{delta}</Text> : null}
     </View>
   );
 }

@@ -1049,6 +1049,54 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Venue lots]
+      operationId: deleteVenueLot
+      summary: Видалення чернетки лота
+      description: |
+        Роль: `admin` або `cashier` свого закладу (рішення Марії 2026-12-31). Видаляється лише лот у статусі `draft`
+        разом із його складом набору, позиціями сюрпризу, історією статусів і власним фото. Опублікований, знятий
+        з продажу чи розпроданий лот не видаляється — `409 LOT_NOT_DRAFT`: він потрібен для замовлень, чеків і
+        аналітики (його можна лише зняти з продажу чи повернути в чернетки). Чернетка зі Snap & Sell зникає, а
+        розпізнавання лишається в історії: у позиції розпізнавання `lot_id` стає `null`, ліміт фото не
+        повертається. Лот іншого закладу, неіснуючий і вже видалений — `404`. Покупець (B2C) чернеток не бачить,
+        тож для нього нічого не змінюється.
+      parameters:
+        - $ref: '#/components/parameters/LotId'
+      responses:
+        '204':
+          description: Чернетку видалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Лот не є чернеткою (або на нього вже є замовлення).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notDraft:
+                  summary: Лот уже опубліковано, знято з продажу чи розпродано
+                  value:
+                    code: LOT_NOT_DRAFT
+                    message: 'Only a draft lot can be deleted: a published lot is kept for orders, receipts and analytics.'
+                    details:
+                      current: active
+                hasOrders:
+                  summary: На лот уже є замовлення
+                  value:
+                    code: LOT_HAS_ORDERS
+                    message: Lot already has orders and can only be withdrawn.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /v1/venue/lots/{lotId}/photo:
     put:
@@ -4170,6 +4218,7 @@ components:
             - VERSION_CONFLICT
             - INVALID_STATE_TRANSITION
             - LOT_HAS_ORDERS
+            - LOT_NOT_DRAFT
             - LOT_NOT_FOUND
             - ORDER_NOT_FOUND
             - FISCAL_RECEIPT_NOT_RETRYABLE

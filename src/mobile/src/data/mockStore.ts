@@ -193,6 +193,12 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       if (lot.status !== 'draft') throw new LotError('INVALID_STATE');
       return save({ ...lot, status: 'active', note: undefined, version: lot.version + 1 });
     },
+    // Як на сервері (#120): видаляється лише чернетка; опублікований, знятий чи проданий лот — LOT_NOT_DRAFT.
+    async remove(id) {
+      await wait();
+      if (find(id).status !== 'draft') throw new LotError('LOT_NOT_DRAFT');
+      data = data.filter((l) => l.id !== id);
+    },
     async unpublish(id) {
       await wait();
       const lot = find(id);
@@ -490,12 +496,18 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
     if (!found) throw new MenuError('NOT_FOUND');
     return found;
   };
+  let categories: Category[] = FIXTURE_CATEGORIES.map((c) => ({ ...c }));
+  const categoryKey = (name: string) => name.trim().toLocaleLowerCase('uk');
+  const checkCategoryName = (name: string, exceptId?: string) => {
+    if (!name.trim()) throw new MenuError('VALIDATION');
+    if (categories.some((c) => c.id !== exceptId && categoryKey(c.name) === categoryKey(name))) throw new MenuError('CATEGORY_NAME_TAKEN');
+  };
   const menuWait = () => new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new MenuError('NETWORK')) : resolve()), delayMs));
 
   const menuService: MenuService = {
     async categories() {
       await menuWait();
-      return FIXTURE_CATEGORIES.map((c) => ({ ...c }));
+      return categories.map((c) => ({ ...c }));
     },
     async list(categoryId) {
       await menuWait();
@@ -524,6 +536,33 @@ export function createMockBackend({ lots = FIXTURE_LOTS, delayMs = 400, fail = f
       const next: MenuItem = { ...current, ...patch, version: current.version + 1, updated_at: now().toISOString() };
       menu = menu.map((m) => (m.id === id ? next : m));
       return { ...next };
+    },
+    // Позицію з каси видаляють у касі — як і назву й ціну.
+    async remove(id) {
+      await menuWait();
+      if (findItem(id).source === 'pos') throw new MenuError('READ_ONLY');
+      menu = menu.filter((m) => m.id !== id);
+    },
+    async createCategory(name) {
+      await menuWait();
+      checkCategoryName(name);
+      const created: Category = { id: `category-new-${++seq}`, name: name.trim() };
+      categories = [...categories, created];
+      return { ...created };
+    },
+    async renameCategory(id, name) {
+      await menuWait();
+      if (!categories.some((c) => c.id === id)) throw new MenuError('NOT_FOUND');
+      checkCategoryName(name, id);
+      categories = categories.map((c) => (c.id === id ? { ...c, name: name.trim() } : c));
+      return { id, name: name.trim() };
+    },
+    // Як на сервері: категорію з позиціями не видаляємо (CATEGORY_NOT_EMPTY).
+    async deleteCategory(id) {
+      await menuWait();
+      if (!categories.some((c) => c.id === id)) throw new MenuError('NOT_FOUND');
+      if (menu.some((m) => m.category_id === id)) throw new MenuError('CATEGORY_NOT_EMPTY');
+      categories = categories.filter((c) => c.id !== id);
     },
   };
 

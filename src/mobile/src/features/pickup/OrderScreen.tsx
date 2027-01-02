@@ -201,12 +201,12 @@ export function OrderScreen({ service, pickupRef, onIssued, onClose, onScan, onM
                 </View>
               ) : null}
             </View>
-            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
+            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
             <Text style={[t.type.bodyMedium, { color: c.onSurface }]}>{formatPrice(order.total_minor)}</Text>
           </View>
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />
           <View style={[styles.row, { backgroundColor: c.surfaceVariant, borderRadius: t.radius.lg, padding: t.space.sm, gap: t.space.sm }]}>
-            <View style={[styles.plate, { backgroundColor: c.iconPlate, borderRadius: t.radius.sm }]}>
+            <View style={[styles.plate, { backgroundColor: c.iconPlate, borderRadius: t.radius.md }]}>
               <Icon name="schedule" color={c.onSurface} size={t.size.iconSm} />
             </View>
             <Text style={[t.type.bodyMedium, styles.flex, { color: c.onSurface }]}>{deadline}</Text>

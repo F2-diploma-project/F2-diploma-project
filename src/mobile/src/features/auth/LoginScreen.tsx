@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, Banner, TextField } from '../../components/ui';
@@ -100,13 +99,7 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
                   returnKeyType="go"
                   onSubmitEditing={submit}
                   error={passwordError}
-                  right={
-                    <TextInput.Icon
-                      accessibilityLabel={showPassword ? 'Сховати пароль' : 'Показати пароль'}
-                      onPress={() => setShowPassword((v) => !v)}
-                      icon={({ color }) => <Icon name={showPassword ? 'visibility_off' : 'visibility'} color={color} />}
-                    />
-                  }
+                  action={{ icon: showPassword ? 'visibility_off' : 'visibility', label: showPassword ? 'Сховати пароль' : 'Показати пароль', onPress: () => setShowPassword((v) => !v) }}
                 />
               </View>
               <View style={styles.forgot}>
@@ -114,7 +107,7 @@ export function LoginScreen({ service, onSignedIn }: { service: AuthService; onS
               </View>
               <AppButton label="Увійти" onPress={submit} loading={busy} disabled={busy} />
             </View>
-            <Text style={[t.type.bodySmall, styles.center, { color: c.onSurfaceVariant }]}>Роль визначиться автоматично.</Text>
+            <Text style={[t.type.bodyMedium, styles.center, { color: c.onSurfaceVariant }]}>Роль визначиться автоматично.</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
