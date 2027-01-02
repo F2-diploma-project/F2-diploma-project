@@ -1,4 +1,4 @@
-import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
+import { createParamDecorator, SetMetadata } from '@nestjs/common';
 import { ApiError } from '../common/api-error';
 import { HttpRequest } from '../common/http-types';
 import type { ApiClient } from './api-keys';
@@ -77,28 +77,28 @@ export const OwnerAccess = (): MethodDecorator & ClassDecorator => SetMetadata(O
 export const Roles = (...roles: Role[]): MethodDecorator & ClassDecorator => SetMetadata(ROLES_KEY, roles);
 
 /** The signed-in employee of a venue, set by JwtAuthGuard; anyone else is refused, even if @Roles() lets them in. */
-export const CurrentUser = createParamDecorator((_data: unknown, context: ExecutionContext): AuthenticatedUser => {
+export const CurrentUser = createParamDecorator((_data: unknown, context): AuthenticatedUser => {
   const user = context.switchToHttp().getRequest<HttpRequest>().user as Principal | undefined;
   if (!user || user.role === 'operator' || user.role === 'owner') throw ApiError.forbidden();
   return user;
 });
 
 /** The B2C API key of the request, set by ApiKeyGuard on `@ApiKeyAuth()` routes. */
-export const CurrentApiClient = createParamDecorator((_data: unknown, context: ExecutionContext): ApiClient => {
+export const CurrentApiClient = createParamDecorator((_data: unknown, context): ApiClient => {
   const client = context.switchToHttp().getRequest<HttpRequest>().apiClient as ApiClient | undefined;
   if (!client) throw ApiError.unauthorized();
   return client;
 });
 
 /** The signed-in platform operator, set by JwtAuthGuard; anyone else is refused. */
-export const CurrentOperator = createParamDecorator((_data: unknown, context: ExecutionContext): OperatorUser => {
+export const CurrentOperator = createParamDecorator((_data: unknown, context): OperatorUser => {
   const user = context.switchToHttp().getRequest<HttpRequest>().user as Principal | undefined;
   if (user?.role !== 'operator') throw ApiError.forbidden();
   return user;
 });
 
 /** The signed-in network owner (either mode), set by JwtAuthGuard; anyone else is refused. */
-export const CurrentOwner = createParamDecorator((_data: unknown, context: ExecutionContext): OwnerContext => {
+export const CurrentOwner = createParamDecorator((_data: unknown, context): OwnerContext => {
   const owner = context.switchToHttp().getRequest<HttpRequest>().owner as OwnerContext | undefined;
   if (!owner) throw ApiError.forbidden();
   return owner;
