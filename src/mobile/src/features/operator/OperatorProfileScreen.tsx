@@ -28,9 +28,9 @@ export function OperatorProfileScreen({ login, roleLabel = 'Оператор п�
           <View style={[styles.avatar, { width: t.size.thumb, height: t.size.thumb, borderRadius: t.size.thumb / 2, backgroundColor: c.primaryContainer }]}>
             <Icon name="person" color={c.onPrimaryContainer} />
           </View>
-          <View style={[styles.flex, { gap: 2 }]}>
+          <View style={[styles.flex, { gap: t.space.xs }]}>
             <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{login}</Text>
-            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{roleLabel}</Text>
+            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{roleLabel}</Text>
           </View>
         </View>
         <View style={[card, { paddingVertical: t.space.xs }]}>

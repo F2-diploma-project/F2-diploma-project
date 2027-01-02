@@ -9,7 +9,7 @@ export function Toast({ text, actionLabel, onAction, icon = 'check_circle' }: { 
   const c = t.colors;
   return (
     <View style={[styles.box, t.shadow.soft, { backgroundColor: c.card, borderRadius: t.radius.card, gap: t.space.md, paddingLeft: t.space.md, paddingRight: t.space.sm, paddingVertical: t.space.sm }]}>
-      <IconChip icon={icon} color={c.primary} background={c.primaryContainer} radius={t.radius.plate} />
+      <IconChip icon={icon} color={c.primary} background={c.primaryContainer} />
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[t.type.bodyLarge, styles.text, { color: c.onSurface }]}>{text}</Text>
       {actionLabel && onAction ? (
         <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onAction} style={[styles.action, { minHeight: t.size.touchMin, borderRadius: t.radius.full, paddingHorizontal: t.space.md }]}>

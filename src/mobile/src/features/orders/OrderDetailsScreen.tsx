@@ -118,11 +118,11 @@ export function OrderDetailsScreen({ service, orderId, onClose, onScan, onManual
               {order.photo !== null ? <Image source={imageSource(order.photo)} style={styles.photo} accessibilityIgnoresInvertColors /> : <Icon name="image" color={c.onSurfaceVariant} size={t.size.iconSm} />}
             </View>
             <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{order.lot_name}</Text>
-            <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
+            <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>× {order.quantity}</Text>
           </View>
           <View style={[styles.dashed, { borderColor: c.outlineVariant }]} />
           <View style={[styles.row, { backgroundColor: c.surfaceVariant, borderRadius: t.radius.lg, padding: t.space.sm, gap: t.space.sm }]}>
-            <View style={[styles.plate, { backgroundColor: c.iconPlate, borderRadius: t.radius.sm }]}>
+            <View style={[styles.plate, { backgroundColor: c.iconPlate, borderRadius: t.radius.md }]}>
               <Icon name="schedule" color={c.onSurface} size={t.size.iconSm} />
             </View>
             <Text style={[t.type.bodyMedium, styles.flex, { color: c.onSurface }]}>

@@ -127,7 +127,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
               </View>
               <View style={[styles.row, styles.shrink, { gap: t.space.sm }]}>
                 {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
-                <Text style={[t.type.bodySmall, styles.shrink, { color: c.onSurfaceVariant }]}>{networkPoint?.name ?? me.venue.name}</Text>
+                <Text style={[t.type.bodyMedium, styles.shrink, { color: c.onSurfaceVariant }]}>{networkPoint?.name ?? me.venue.name}</Text>
               </View>
             </View>
           </View>

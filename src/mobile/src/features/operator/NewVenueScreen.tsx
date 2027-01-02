@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
 import { AppButton, BottomActions, Banner, TextField, TopBar } from '../../components/ui';
 import { DEFAULT_TIMEZONE, PlatformError, validateAdmin, validatePlace, type PlatformService } from '../../data/platform';
 import { PASSWORD_MIN, type CreateCashierRequest } from '../../data/staff';
@@ -88,11 +86,10 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
               <Banner kind="info" icon="info" text="Пароль видно лише зараз. Передайте логін і пароль адміністратору особисто." />
               {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
               <View style={{ gap: t.space.sm }}>
-                <TextField label="Імʼя" background="surface" value={admin.display_name} error={adminError('display_name')} onChangeText={(display_name) => setAdmin((a) => ({ ...a, display_name }))} autoCapitalize="words" autoComplete="off" textContentType="none" />
-                <TextField label="Логін" background="surface" value={admin.login} error={adminError('login')} hint="Латинські літери, цифри, крапка, дефіс або підкреслення" onChangeText={(login) => setAdmin((a) => ({ ...a, login }))} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
+                <TextField label="Імʼя" value={admin.display_name} error={adminError('display_name')} onChangeText={(display_name) => setAdmin((a) => ({ ...a, display_name }))} autoCapitalize="words" autoComplete="off" textContentType="none" />
+                <TextField label="Логін" value={admin.login} error={adminError('login')} hint="Латинські літери, цифри, крапка, дефіс або підкреслення" onChangeText={(login) => setAdmin((a) => ({ ...a, login }))} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" />
                 <TextField
                   label="Тимчасовий пароль"
-                  background="surface"
                   value={admin.password}
                   error={adminError('password')}
                   hint={`Щонайменше ${PASSWORD_MIN} символів`}
@@ -102,14 +99,7 @@ export function NewVenueScreen({ service, onClose, onCreated }: { service: Platf
                   autoCorrect={false}
                   autoComplete="off"
                   textContentType="none"
-                  right={
-                    <TextInput.Icon
-                      icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} />}
-                      onPress={() => setVisible((v) => !v)}
-                      accessibilityLabel={visible ? 'Сховати пароль' : 'Показати пароль'}
-                      accessibilityRole="button"
-                    />
-                  }
+                  action={{ icon: visible ? 'visibility_off' : 'visibility', label: visible ? 'Сховати пароль' : 'Показати пароль', onPress: () => setVisible((v) => !v) }}
                 />
               </View>
             </>

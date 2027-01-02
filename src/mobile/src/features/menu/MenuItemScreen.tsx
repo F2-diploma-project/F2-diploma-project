@@ -147,7 +147,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
   };
 
   const priceField = (
-    <TextField background="surface" containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
+    <TextField containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
   );
   const categoryPicker = (
     <Menu
@@ -159,7 +159,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
         <Pressable accessibilityRole="button" accessibilityLabel={`Категорія: ${category?.name ?? 'не вибрано'}`} onPress={() => setMenuOpen(true)}>
           {/* Усередині кнопки — лише неінтерактивне поле й декоративний шеврон (без «кнопки в кнопці» у вебі). */}
           <View pointerEvents="none">
-            <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="arrow_drop_down" accessible={false} importantForAccessibility="no-hide-descendants" />
+            <TextField label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="arrow_drop_down" accessible={false} importantForAccessibility="no-hide-descendants" />
           </View>
         </Pressable>
       }
@@ -202,16 +202,15 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
           ) : null}
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="menu-fields" style={{ gap: t.space.sm }}>
-          <TextField background="surface" label="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={show('name')} maxLength={MENU_NAME_MAX} />
+          <TextField label="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={show('name')} maxLength={MENU_NAME_MAX} />
           {admin ? (
             <>
               <View style={[styles.row, styles.top, { gap: t.space.md }]}>
                 {priceField}
-                <TextField background="surface" containerStyle={styles.flex} label="Собівартість, ₴" value={form.cost} onChangeText={(cost) => set({ cost })} disabled={fromPos} keyboardType="decimal-pad" error={show('cost')} />
+                <TextField containerStyle={styles.flex} label="Собівартість, ₴" value={form.cost} onChangeText={(cost) => set({ cost })} disabled={fromPos} keyboardType="decimal-pad" error={show('cost')} />
               </View>
               {categoryPicker}
               <TextField
-                background="surface"
                 label="Знижка для цієї страви, %"
                 value={form.discount}
                 onChangeText={(discount) => set({ discount })}
@@ -231,7 +230,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
           <View style={{ gap: t.space.md }}>
             <View style={{ gap: t.space.xs }}>
               <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Покупець бачить їх на картці лота.</Text>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Покупець бачить їх на картці лота.</Text>
             </View>
             <View style={[styles.chips, { gap: t.space.sm }]}>
               {ALLERGENS.map((a) => (

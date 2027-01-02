@@ -52,7 +52,7 @@ export function NotificationsScreen({ onBack, admin = false, onSimulateOrder }: 
             </View>
           ))}
         </View>
-        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>
           Сповіщення приходять лише на цей телефон. Вимкнути їх повністю можна в налаштуваннях телефона.
         </Text>
         {__DEV__ && onSimulateOrder ? <AppButton variant="text" size="medium" label="Імітувати нове замовлення (розробка)" onPress={onSimulateOrder} /> : null}

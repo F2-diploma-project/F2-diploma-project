@@ -5,7 +5,11 @@ import { IconChip } from './IconChip';
 
 export type BannerKind = 'info' | 'ok' | 'warn' | 'error';
 
-/** Банер: інформація — біла картка з обведенням; успіх, попередження, помилка — кольорові плашки. Поля 12 з усіх боків. */
+/**
+ * Компонент Figma «Банер» (рішення Марії 2026-12-30): без обведення, заокруглення 20, поля й проміжок 12.
+ * Інформація — біла картка `card` із плашкою `primary-container` (варіант А); успіх, попередження, помилка —
+ * кольорові плашки з білою плашкою іконки `icon-plate`. Плашка під іконкою 36, заокруглення 12.
+ */
 export function Banner({ kind, icon, text }: { kind: BannerKind; icon: IconName; text: string }) {
   const t = useTheme();
   const c = t.colors;
@@ -21,7 +25,7 @@ export function Banner({ kind, icon, text }: { kind: BannerKind; icon: IconName;
       accessibilityRole={kind === 'error' ? 'alert' : undefined}
       // Банер, що зʼявився чи змінився (напр. «Немає звʼязку»), програма читання з екрана оголошує сама.
       accessibilityLiveRegion={kind === 'error' ? 'assertive' : 'polite'}
-      style={[styles.box, { backgroundColor: look.bg, borderRadius: t.radius.lg, padding: t.space.md, gap: t.space.md }, kind === 'info' && { borderWidth: 1, borderColor: c.outlineVariant }]}
+      style={[styles.box, { backgroundColor: look.bg, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}
     >
       <IconChip icon={icon} color={look.icon} background={look.plate} />
       <Text style={[t.type.bodyMedium, styles.text, { color: look.fg }]}>{text}</Text>

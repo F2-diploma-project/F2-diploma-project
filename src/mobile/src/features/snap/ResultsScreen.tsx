@@ -140,7 +140,7 @@ function SuggestionCard({ label, icon, title, subtitle, photos, price, compare, 
         </View>
         <View style={styles.flex}>
           <Text style={[t.type.titleMedium, { color: c.onSecondaryContainer }]}>{title}</Text>
-          <Text style={[t.type.bodySmall, { color: c.onSecondaryContainer }]}>{subtitle}</Text>
+          <Text style={[t.type.bodyMedium, { color: c.onSecondaryContainer }]}>{subtitle}</Text>
         </View>
         {price !== null ? (
           <View style={styles.price}>

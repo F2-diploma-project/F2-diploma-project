@@ -111,7 +111,7 @@ export function PhotoTile({ photo, status, onPick }: { photo: StaffLot['photo'];
           <Icon name="photo_library" color={c.primary} />
         </View>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Додати фото</Text>
-        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Виберіть із галереї телефону</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Виберіть із галереї телефону</Text>
       </Pressable>
     );
   }
@@ -297,7 +297,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
     }
   };
 
-  const field = (label: string, key: keyof typeof errors) => ({ label, background: 'surface' as const, error: show(key) });
+  const field = (label: string, key: keyof typeof errors) => ({ label, error: show(key) });
   const isDraft = lot.status === 'draft';
 
   return (
@@ -349,7 +349,7 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
               <View style={[styles.flex, { gap: t.space.xs }]}>
                 <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Знижувати до закриття</Text>
                 {lot.closing_discount && lot.next_price_minor && lot.next_price_at ? (
-                  <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{`О ${formatTime(lot.next_price_at)} ціна стане ${formatPrice(lot.next_price_minor)}`}</Text>
+                  <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{`О ${formatTime(lot.next_price_at)} ціна стане ${formatPrice(lot.next_price_minor)}`}</Text>
                 ) : null}
               </View>
               <Toggle value={lot.closing_discount} onValueChange={switchClosing} disabled={Boolean(busy) || closingBusy} accessibilityLabel="Знижувати до закриття" />

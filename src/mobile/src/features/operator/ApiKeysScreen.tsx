@@ -74,9 +74,9 @@ export function ApiKeysScreen({ service, onAdd }: { service: PlatformService; on
         {load.list.map((k) => (
           <View key={k.id} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
             <IconChip icon="key" color={c.primary} background={c.primaryContainer} />
-            <View style={[styles.flex, { gap: 2 }]}>
+            <View style={[styles.flex, { gap: t.space.xs }]}>
               <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{k.name}</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{createdLabel(k.created_at)}</Text>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{createdLabel(k.created_at)}</Text>
               <View style={{ marginTop: t.space.xs }}>
                 <KeyLabel revoked={k.revoked_at !== null} />
               </View>
