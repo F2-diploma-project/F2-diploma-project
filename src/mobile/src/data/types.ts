@@ -79,7 +79,7 @@ export interface LotCreate {
   photo?: number | string | null;
 }
 
-export type LotErrorCode = 'VERSION_CONFLICT' | 'INVALID_STATE' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN' | 'LOT_HAS_ORDERS' | 'INVALID_IMAGE' | 'IMAGE_TOO_LARGE' | 'NETWORK';
+export type LotErrorCode = 'VERSION_CONFLICT' | 'INVALID_STATE' | 'NOT_FOUND' | 'VALIDATION' | 'FORBIDDEN' | 'LOT_HAS_ORDERS' | 'INVALID_IMAGE' | 'IMAGE_TOO_LARGE' | 'LOT_NOT_DRAFT' | 'NETWORK';
 
 export class LotError extends Error {
   constructor(public readonly code: LotErrorCode) {
@@ -132,4 +132,6 @@ export interface LotsService {
   updateSurprise(lotId: string, patch: SurprisePatch): Promise<StaffLot>;
   /** Фото пакунка: лише замінити (PRD 4.14.4). */
   uploadPhoto(lotId: string, photo: PhotoFile): Promise<StaffLot>;
+  /** Видалити чернетку (`DELETE /v1/venue/lots/{id}`); не чернетку сервер не видаляє — `LOT_NOT_DRAFT`. */
+  remove(lotId: string): Promise<void>;
 }

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons/Icon';
 import { AppButton, BottomActions, Banner, ConfirmDialog, EmptyState, FilterChip, MenuOption, TextField, TopBar } from '../../components/ui';
 import { ALLERGEN_LABEL, imageSource, toMinor } from '../../data/format';
-import { MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
+import { DELETE_FAILED_TEXT, MENU_NAME_MAX, MENU_PRICE_MAX_MINOR, MenuError, menuLoadError, menuSaveErrorText, type Category, type MenuErrorCode, type MenuItem, type MenuService } from '../../data/menu';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
 import { DISCOUNT_RANGE_TEXT, isValidDiscount, parsePercent } from '../../data/pricing';
 import type { AllergenCode } from '../../data/types';
@@ -44,7 +44,7 @@ const parseCost = (v: string) => {
  * «Позиція меню»: для позицій з каси змінюються лише категорія, знижка й алергени; `itemId = 'new'` — нова позиція вручну.
  * Собівартість і знижку позиції сервер повертає лише адміністраторові — без цих ключів полів немає.
  */
-export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }: { itemId: string; service: MenuService; posService: PosService; onBack: () => void; onSaved: () => void }) {
+export function MenuItemScreen({ itemId, service, posService, onBack, onSaved, onDeleted }: { itemId: string; service: MenuService; posService: PosService; onBack: () => void; onSaved: () => void; onDeleted?: () => void }) {
   const t = useTheme();
   const c = t.colors;
   const isNew = itemId === 'new';
@@ -56,6 +56,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
   const [menuOpen, setMenuOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [initial, setInitial] = useState<string | null>(null);
+  const [askDelete, setAskDelete] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
 
   useEffect(() => {
@@ -121,6 +122,23 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
   const show = (key: keyof typeof errors) => (touched ? errors[key] : null);
   const category = categories.find((x) => x.id === form.categoryId);
 
+  // Видалити можна лише позицію, додану вручну (кадри Figma 56, 56a); позицію з каси видаляють у касі (кадр 57).
+  const canDelete = Boolean(item && !fromPos && onDeleted);
+  const remove = async () => {
+    if (!item || !onDeleted) return;
+    setAskDelete(false);
+    setError(null);
+    setBusy(true);
+    try {
+      await service.remove(item.id);
+      onDeleted();
+    } catch {
+      setError(DELETE_FAILED_TEXT);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
     setTouched(true);
     setError(null);
@@ -147,7 +165,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
   };
 
   const priceField = (
-    <TextField background="surface" containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
+    <TextField containerStyle={styles.flex} label="Ціна, ₴" value={form.price} onChangeText={(price) => set({ price })} disabled={fromPos} keyboardType="decimal-pad" error={show('price')} />
   );
   const categoryPicker = (
     <Menu
@@ -159,7 +177,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
         <Pressable accessibilityRole="button" accessibilityLabel={`Категорія: ${category?.name ?? 'не вибрано'}`} onPress={() => setMenuOpen(true)}>
           {/* Усередині кнопки — лише неінтерактивне поле й декоративний шеврон (без «кнопки в кнопці» у вебі). */}
           <View pointerEvents="none">
-            <TextField background="surface" label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="arrow_drop_down" accessible={false} importantForAccessibility="no-hide-descendants" />
+            <TextField label="Категорія" value={category?.name ?? ''} editable={false} trailingIcon="arrow_drop_down" accessible={false} importantForAccessibility="no-hide-descendants" />
           </View>
         </Pressable>
       }
@@ -197,21 +215,20 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
             <Banner
               kind="info"
               icon="calculate"
-              text={admin ? `Назва, ціна й собівартість змінюються в ${provider}. Тут — категорія, знижка й алергени.` : `Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`}
+              text={admin ? `Назва, ціна, собівартість і видалення — у ${provider}. Тут — категорія, знижка й алергени.` : `Назва й ціна змінюються в ${provider}. Тут — категорія й алергени.`}
             />
           ) : null}
           {error ? <Banner kind="error" icon="error" text={error} /> : null}
           <View testID="menu-fields" style={{ gap: t.space.sm }}>
-          <TextField background="surface" label="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={show('name')} maxLength={MENU_NAME_MAX} />
+          <TextField label="Назва" value={form.name} onChangeText={(name) => set({ name })} disabled={fromPos} error={show('name')} maxLength={MENU_NAME_MAX} />
           {admin ? (
             <>
               <View style={[styles.row, styles.top, { gap: t.space.md }]}>
                 {priceField}
-                <TextField background="surface" containerStyle={styles.flex} label="Собівартість, ₴" value={form.cost} onChangeText={(cost) => set({ cost })} disabled={fromPos} keyboardType="decimal-pad" error={show('cost')} />
+                <TextField containerStyle={styles.flex} label="Собівартість, ₴" value={form.cost} onChangeText={(cost) => set({ cost })} disabled={fromPos} keyboardType="decimal-pad" error={show('cost')} />
               </View>
               {categoryPicker}
               <TextField
-                background="surface"
                 label="Знижка для цієї страви, %"
                 value={form.discount}
                 onChangeText={(discount) => set({ discount })}
@@ -231,7 +248,7 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
           <View style={{ gap: t.space.md }}>
             <View style={{ gap: t.space.xs }}>
               <Text style={[t.type.titleSmall, { color: c.onSurface }]}>Алергени</Text>
-              <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>Покупець бачить їх на картці лота.</Text>
+              <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>Покупець бачить їх на картці лота.</Text>
             </View>
             <View style={[styles.chips, { gap: t.space.sm }]}>
               {ALLERGENS.map((a) => (
@@ -239,8 +256,23 @@ export function MenuItemScreen({ itemId, service, posService, onBack, onSaved }:
               ))}
             </View>
           </View>
+          {canDelete ? (
+            <View style={styles.start}>
+              <AppButton variant="text" icon="delete" label="Видалити позицію" disabled={busy} onPress={() => setAskDelete(true)} />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={askDelete}
+        title="Видалити позицію з меню?"
+        text={`${item?.name ?? ''} зникне з меню, відновити позицію не вийде. Опубліковані лоти з нею залишаться до кінця видачі.`}
+        icon="delete"
+        confirmLabel="Видалити"
+        destructive
+        onConfirm={remove}
+        onCancel={() => setAskDelete(false)}
+      />
       <BottomActions>
         <AppButton label="Зберегти" onPress={save} loading={busy} disabled={busy} />
       </BottomActions>
@@ -256,4 +288,5 @@ const styles = StyleSheet.create({
   photo: { height: 180, overflow: 'hidden', justifyContent: 'flex-end' },
   label: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: size.tagPadY, paddingLeft: size.tagPadLeft, paddingRight: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  start: { alignSelf: 'flex-start' },
 });

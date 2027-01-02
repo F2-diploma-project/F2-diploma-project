@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
 import { AppButton, BottomActions, Banner, TextField, TopBar } from '../../components/ui';
 import { FORBIDDEN_TEXT, generatePassword, PASSWORD_MIN, StaffError, validateCashier, type CreateCashierRequest, type Staff, type StaffService } from '../../data/staff';
 import { useTheme } from '../../theme';
@@ -59,7 +57,7 @@ export function NewCashierScreen<T = Staff>({
 
   // Правило форм (рішення Марії, 2026-12-07): проміжок між полями завжди однаковий (space.sm, як на вході);
   // підказка лише тоді, коли є текст, — порожнього місця під полем не лишаємо.
-  const field = (label: string, key: keyof CreateCashierRequest, hint?: string) => ({ label, background: 'surface' as const, error: show(key), hint, hintTestID: `hint-${key}` });
+  const field = (label: string, key: keyof CreateCashierRequest, hint?: string) => ({ label, error: show(key), hint, hintTestID: `hint-${key}` });
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
@@ -81,14 +79,7 @@ export function NewCashierScreen<T = Staff>({
                 autoCorrect={false}
                 autoComplete="off"
                 textContentType="none"
-                right={
-                  <TextInput.Icon
-                    icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} />}
-                    onPress={() => setVisible((v) => !v)}
-                    accessibilityLabel={visible ? 'Сховати пароль' : 'Показати пароль'}
-                    accessibilityRole="button"
-                  />
-                }
+                action={{ icon: visible ? 'visibility_off' : 'visibility', label: visible ? 'Сховати пароль' : 'Показати пароль', onPress: () => setVisible((v) => !v) }}
               />
               <View style={styles.generate}>
                 <AppButton

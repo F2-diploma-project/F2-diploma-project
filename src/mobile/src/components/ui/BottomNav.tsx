@@ -47,7 +47,8 @@ export function useBottomNavInset() {
 }
 
 /**
- * Висяча нижня навігація (варіант B): рівні пункти, активний залитий капсулою.
+ * Висяча нижня навігація (рішення Марії 2026-12-30, варіант В2 «сегмент»): тональна доріжка `surface-variant`,
+ * рівні пункти, активний — біла плашка `card` з іконкою й підписом `primary`.
  * `accessory` — кнопка камери: праворуч у тому ж ряду (касир) або над навігацією біля правого краю (`accessoryAbove`, адміністратор).
  */
 export function BottomNav({ items, active, onPress, accessory, accessoryAbove = false }: { items: NavItem[]; active: string; onPress: (key: string) => void; accessory?: ReactNode; accessoryAbove?: boolean }) {
@@ -62,10 +63,10 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
         <View testID="camera-fab-above" pointerEvents="box-none" style={[styles.above, { paddingRight: t.space.lg - t.space.md, marginBottom: t.space.md }]}>{accessory}</View>
       ) : null}
       <View testID="bottom-nav-row" pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-      <View accessibilityRole="tablist" style={[styles.bar, t.shadow.soft, { width, maxWidth: '100%', backgroundColor: c.card, borderRadius: t.radius.full, padding: t.size.navPad }]}>
+      <View testID="bottom-nav-bar" accessibilityRole="tablist" style={[styles.bar, t.shadow.soft, { width, maxWidth: '100%', backgroundColor: c.surfaceVariant, borderRadius: t.radius.full, padding: t.size.navPad }]}>
         {items.map((item) => {
           const on = item.key === active;
-          const fg = on ? c.onPrimaryContainer : c.onSurfaceVariant;
+          const fg = on ? c.primary : c.onSurfaceVariant;
           return (
             <Pressable
               key={item.key}
@@ -73,7 +74,7 @@ export function BottomNav({ items, active, onPress, accessory, accessoryAbove = 
               accessibilityLabel={item.badge ? `${item.label}, ${item.badgeLabel ?? 'нових'}: ${item.badge}` : item.label}
               accessibilityState={{ selected: on }}
               onPress={() => onPress(item.key)}
-              style={[styles.item, { minHeight: t.size.touchMin, paddingVertical: t.space.sm, borderRadius: t.radius.full, backgroundColor: on ? c.primaryContainer : 'transparent' }]}
+              style={[styles.item, { minHeight: t.size.touchMin, paddingVertical: t.space.sm, borderRadius: t.radius.full, backgroundColor: on ? c.card : 'transparent' }]}
             >
               <View>
                 <Icon name={item.icon} color={fg} />

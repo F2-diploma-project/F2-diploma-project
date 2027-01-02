@@ -94,7 +94,7 @@ describe('Позиція меню', () => {
   it('з каси: назва й ціна лише для читання, пояснення, мітка «з каси Poster»', async () => {
     await wrap(<MenuItemScreen itemId="menu-croissant" {...menuServices(createMockBackend({ delayMs: 0 }))} onBack={jest.fn()} onSaved={jest.fn()} />);
     expect(await screen.findByText('З каси Poster')).toBeOnTheScreen();
-    expect(screen.getByText('Назва, ціна й собівартість змінюються в Poster. Тут — категорія, знижка й алергени.')).toBeOnTheScreen();
+    expect(screen.getByText('Назва, ціна, собівартість і видалення — у Poster. Тут — категорія, знижка й алергени.')).toBeOnTheScreen();
     expect(screen.getByLabelText('Назва')).toHaveDisplayValue('Круасан з мигдалем');
     expect(screen.getByLabelText('Назва')).not.toBeEnabled();
     expect(screen.getByLabelText('Ціна, ₴')).toHaveDisplayValue('95');

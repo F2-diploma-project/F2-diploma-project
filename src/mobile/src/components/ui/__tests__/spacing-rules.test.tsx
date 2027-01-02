@@ -30,9 +30,9 @@ describe('головна кнопка внизу', () => {
 
 /** Одна роль — один стиль (2026-12-29) і мініатюри 56–64 з заокругленням 14 (2026-11-15). */
 describe('ролі тексту й мініатюри замовлень', () => {
-  it('другорядний рядок лота й «× N» у замовленні — body/small, перемикач «Видавати чеки» — title/medium', () => {
-    expect(fs.readFileSync(path.resolve(__dirname, '../LotCard.tsx'), 'utf8')).toMatch(/t\.type\.bodySmall, \{ color: c\.onSurfaceVariant \}\]\}>\{subtitle\}/);
-    expect(source('orders/OrderDetailsScreen.tsx')).toMatch(/t\.type\.bodySmall[^\n]*>× \{order\.quantity\}/);
+  it('другорядний рядок лота й «× N» у замовленні — body/medium, перемикач «Видавати чеки» — title/medium', () => {
+    expect(fs.readFileSync(path.resolve(__dirname, '../LotCard.tsx'), 'utf8')).toMatch(/t\.type\.bodyMedium, \{ color: c\.onSurfaceVariant \}\]\}>\{subtitle\}/);
+    expect(source('orders/OrderDetailsScreen.tsx')).toMatch(/t\.type\.bodyMedium[^\n]*>× \{order\.quantity\}/);
     expect(source('fiscal/FiscalScreen.tsx')).toMatch(/t\.type\.titleMedium[^\n]*>Видавати чеки</);
   });
 

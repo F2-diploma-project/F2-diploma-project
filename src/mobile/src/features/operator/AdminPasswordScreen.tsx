@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '../../components/icons/Icon';
 import { AppButton, BottomActions, Banner, TextField, TopBar } from '../../components/ui';
 import type { PlatformService } from '../../data/platform';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../../data/staff';
@@ -48,15 +46,8 @@ export function AdminPasswordScreen({ service, venueId, adminId, adminName, onCl
     }
   };
 
-  const eye = (
-    <TextInput.Icon
-      icon={() => <Icon name={visible ? 'visibility_off' : 'visibility'} color={c.onSurfaceVariant} />}
-      onPress={() => setVisible((v) => !v)}
-      accessibilityLabel={visible ? 'Сховати пароль' : 'Показати пароль'}
-      accessibilityRole="button"
-    />
-  );
-  const secret = { secureTextEntry: !visible, autoCapitalize: 'none' as const, autoCorrect: false, autoComplete: 'off' as const, textContentType: 'none' as const, background: 'surface' as const, right: eye };
+  const eye = { icon: visible ? ('visibility_off' as const) : ('visibility' as const), label: visible ? 'Сховати пароль' : 'Показати пароль', onPress: () => setVisible((v) => !v) };
+  const secret = { secureTextEntry: !visible, autoCapitalize: 'none' as const, autoCorrect: false, autoComplete: 'off' as const, textContentType: 'none' as const, action: eye };
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>

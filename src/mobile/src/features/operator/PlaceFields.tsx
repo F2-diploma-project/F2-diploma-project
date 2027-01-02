@@ -37,9 +37,9 @@ export function PhotoRow({ source, onPick, hasPhoto }: { source: ImageSourceProp
   return (
     <View style={[styles.row, { gap: t.space.md }]}>
       <VenuePhoto source={source} size={t.size.thumbLg} />
-      <View style={[styles.flex, { gap: 2 }]}>
+      <View style={[styles.flex, { gap: t.space.xs }]}>
         <Text style={[t.type.titleMedium, { color: c.onSurface }]}>Фото закладу</Text>
-        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{hasPhoto ? 'Покупці бачать його в застосунку.' : 'Необовʼязково. Без фото буде іконка.'}</Text>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{hasPhoto ? 'Покупці бачать його в застосунку.' : 'Необовʼязково. Без фото буде іконка.'}</Text>
       </View>
       <AppButton variant="text" size="medium" label={hasPhoto ? 'Змінити фото' : 'Додати фото'} onPress={onPick} />
     </View>
@@ -78,14 +78,13 @@ export function PlaceFields({ value, onChange, errors, withTimezone = false, hin
 
   return (
     <View style={{ gap: t.space.sm }}>
-      <TextField label="Назва закладу" background="surface" value={value.name} error={errors?.name} onChangeText={(name) => onChange({ name })} autoCapitalize="sentences" />
+      <TextField label="Назва закладу" value={value.name} error={errors?.name} onChangeText={(name) => onChange({ name })} autoCapitalize="sentences" />
       <View style={{ gap: t.space.xs, marginTop: t.space.sm }}>
         <VenueMap style={styles.map} point={point} onPick={pick} />
         <FieldHint type={errors?.point ? 'error' : 'info'}>{errors?.point ?? hint}</FieldHint>
       </View>
       <TextField
         label="Адреса"
-        background="surface"
         value={value.address}
         error={errors?.address}
         hint="Підставляється за точкою на мапі. Можна виправити."
@@ -101,7 +100,7 @@ export function PlaceFields({ value, onChange, errors, withTimezone = false, hin
           anchor={
             <Pressable accessibilityRole="button" accessibilityLabel={`Часовий пояс: ${timezoneLabel(value.timezone)}`} onPress={() => setMenu(true)}>
               <View pointerEvents="none">
-                <TextField label="Часовий пояс" background="surface" value={timezoneLabel(value.timezone)} editable={false} trailingIcon="arrow_drop_down" />
+                <TextField label="Часовий пояс" value={timezoneLabel(value.timezone)} editable={false} trailingIcon="arrow_drop_down" />
               </View>
             </Pressable>
           }

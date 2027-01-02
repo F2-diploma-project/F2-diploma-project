@@ -1,5 +1,5 @@
 import { MD3DarkTheme, MD3LightTheme, configureFonts, type MD3Theme } from 'react-native-paper';
-import { colors, typeScale, type Scheme } from './tokens';
+import { colors, scrimOpacity, typeScale, type Scheme } from './tokens';
 
 /** Колір `#RRGGBB` з прозорістю — для станів Material 3 (вимкнене = onSurface 12 % / 38 %). */
 export function withAlpha(hex: string, alpha: number): string {
@@ -45,6 +45,9 @@ export function buildPaperTheme(scheme: Scheme): MD3Theme {
       inverseSurface: c.inverseSurface,
       inverseOnSurface: c.inverseOnSurface,
       inversePrimary: c.inversePrimary,
+      // Затемнення під діалогами — `color/scrim` з прозорістю 32 % (Figma), в обох темах.
+      backdrop: withAlpha(c.scrim, scrimOpacity),
+      shadow: c.shadow,
       // Стани вимкнених елементів — з нашого onSurface, інакше Paper бере фіолетові базові кольори Material 3.
       surfaceDisabled: withAlpha(c.onSurface, 0.12),
       onSurfaceDisabled: withAlpha(c.onSurface, 0.38),

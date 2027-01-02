@@ -216,3 +216,10 @@ describe('Лоти: знахідки UX-оцінки', () => {
     expect(UNDO_MS).toBe(10_000);
   });
 });
+
+describe('сповіщення після видалення чернетки', () => {
+  it('«Чернетку видалено.» на вкладці «Чернетки»', async () => {
+    await render(<ThemeProvider><LotsScreen service={createMockLotsService({ delayMs: 0 })} initialTab="draft" notice="Чернетку видалено." /></ThemeProvider>);
+    expect(await screen.findByText('Чернетку видалено.')).toBeOnTheScreen();
+  });
+});

@@ -116,7 +116,7 @@ export function StaffScreen({ service, added, onBack, onAdd, onOpen }: {
           />
         ))}
         <View style={{ marginTop: t.space.sm }}>{addButton}</View>
-        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant, marginTop: t.space.sm }]}>
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant, marginTop: t.space.sm }]}>
           Вимкнений касир не зможе увійти в застосунок. Його історія видач збережеться.
         </Text>
       </ScrollView>

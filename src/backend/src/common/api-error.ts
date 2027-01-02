@@ -17,6 +17,7 @@ export type ErrorCode =
   | 'LAST_ACTIVE_ADMIN'
   | 'INVALID_STATE_TRANSITION'
   | 'LOT_HAS_ORDERS'
+  | 'LOT_NOT_DRAFT'
   | 'LOT_NOT_FOUND'
   | 'ORDER_NOT_FOUND'
   | 'FISCAL_RECEIPT_NOT_RETRYABLE'
@@ -210,6 +211,15 @@ export class ApiError extends HttpException {
     return new ApiError(HttpStatus.CONFLICT, {
       code: 'LOT_HAS_ORDERS',
       message: 'Lot already has orders and can only be withdrawn.',
+    });
+  }
+
+  /** Only a draft can be deleted: a published lot is kept for orders, receipts and analytics. */
+  static lotNotDraft(current: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, {
+      code: 'LOT_NOT_DRAFT',
+      message: 'Only a draft lot can be deleted: a published lot is kept for orders, receipts and analytics.',
+      details: { current },
     });
   }
 

@@ -72,7 +72,7 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
         <TopBar title="Ключ створено" onClose={onDone} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, gap: t.space.lg }}>
           <Banner kind="ok" icon="check_circle" text="Скопіюйте ключ зараз і передайте розробникам застосунку покупців. Більше його не буде видно." />
-          <TextField label={`Ключ · ${created.name}`} background="surface" value={created.key} editable={false} selectTextOnFocus autoCorrect={false} multiline />
+          <TextField label={`Ключ · ${created.name}`} value={created.key} editable={false} selectTextOnFocus autoCorrect={false} multiline />
         </ScrollView>
         {toast ? (
           <View pointerEvents="none" style={{ paddingHorizontal: t.space.lg }}>
@@ -94,7 +94,7 @@ export function NewApiKeyScreen({ service, onClose, onDone }: { service: Platfor
         <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
           <Banner kind="info" icon="info" text="Назвіть ключ так, щоб було зрозуміло, хто ним користується." />
           {problem ? <Banner kind="error" icon="error" text={problem} /> : null}
-          <TextField label="Назва" background="surface" value={name} error={error} onChangeText={setName} autoCapitalize="sentences" />
+          <TextField label="Назва" value={name} error={error} onChangeText={setName} autoCapitalize="sentences" />
         </ScrollView>
       </KeyboardAvoidingView>
       <BottomActions>

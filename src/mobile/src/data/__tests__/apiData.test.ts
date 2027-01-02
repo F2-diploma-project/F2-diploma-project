@@ -372,3 +372,44 @@ describe('меню через бекенд', () => {
     await expect(t.menu.categories()).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
+
+describe('категорії меню й видалення через бекенд', () => {
+  it('створює, перейменовує й видаляє категорію', async () => {
+    const t = await setup({
+      'POST /v1/venue/categories': [json(201, { id: CATEGORY_ID, name: 'Сезонне' })],
+      [`PATCH /v1/venue/categories/${CATEGORY_ID}`]: [json(200, { id: CATEGORY_ID, name: 'Зимове' })],
+      [`DELETE /v1/venue/categories/${CATEGORY_ID}`]: [json(204)],
+    });
+    await expect(t.menu.createCategory('  Сезонне ')).resolves.toEqual({ id: CATEGORY_ID, name: 'Сезонне' });
+    await expect(t.menu.renameCategory(CATEGORY_ID, 'Зимове')).resolves.toEqual({ id: CATEGORY_ID, name: 'Зимове' });
+    await expect(t.menu.deleteCategory(CATEGORY_ID)).resolves.toBeUndefined();
+    const [create, rename, remove] = t.requests();
+    expect(create).toMatchObject({ method: 'POST', body: { name: 'Сезонне' } });
+    expect(rename).toMatchObject({ method: 'PATCH', body: { name: 'Зимове' } });
+    expect(remove).toMatchObject({ method: 'DELETE' });
+  });
+
+  it.each([
+    ['назва вже є', `POST /v1/venue/categories`, json(409, { code: 'CATEGORY_NAME_TAKEN', message: 'x' }), 'CATEGORY_NAME_TAKEN'],
+    ['категорія не порожня', `DELETE /v1/venue/categories/${CATEGORY_ID}`, json(409, { code: 'CATEGORY_NOT_EMPTY', message: 'x' }), 'CATEGORY_NOT_EMPTY'],
+  ])('помилка категорії: %s', async (_name, route, reply, code) => {
+    const t = await setup({ [route]: [reply] });
+    const call = route.startsWith('POST') ? t.menu.createCategory('Напої') : t.menu.deleteCategory(CATEGORY_ID);
+    await expect(call).rejects.toMatchObject({ code });
+  });
+
+  it('видаляє позицію меню', async () => {
+    const t = await setup({ [`DELETE /v1/venue/menu-items/${ITEM_ID}`]: [json(204)] });
+    await expect(t.menu.remove(ITEM_ID)).resolves.toBeUndefined();
+    expect(t.requests()[0]).toMatchObject({ method: 'DELETE' });
+  });
+
+  it('видаляє чернетку лота; опублікований — LOT_NOT_DRAFT', async () => {
+    const ok = await setup({ [`DELETE /v1/venue/lots/${LOT_ID}`]: [json(204)] });
+    await expect(ok.lots.remove(LOT_ID)).resolves.toBeUndefined();
+    const busy = await setup({ [`DELETE /v1/venue/lots/${LOT_ID}`]: [json(409, { code: 'LOT_NOT_DRAFT', message: 'x' })] });
+    await expect(busy.lots.remove(LOT_ID)).rejects.toMatchObject({ code: 'LOT_NOT_DRAFT' });
+    const offline = await setup({ [`DELETE /v1/venue/lots/${LOT_ID}`]: ['offline'] });
+    await expect(offline.lots.remove(LOT_ID)).rejects.toMatchObject({ code: 'NETWORK' });
+  });
+});

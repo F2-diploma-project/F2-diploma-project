@@ -48,14 +48,15 @@ function SaleCard({ sale, onOpen }: { sale: SaleRecord; onOpen?: (orderId: strin
   return (
     <Pressable testID="sale-card" accessible accessibilityRole={onOpen ? 'button' : undefined} onPress={onOpen ? () => onOpen(sale.order_id) : undefined} accessibilityLabel={`${sale.lot_name}, ${formatMoney(sale.total_minor)}, ${sale.venue_name ? `${sale.venue_name}, ` : ''}${details}`} style={[styles.row, { backgroundColor: c.card, borderRadius: t.radius.card, padding: t.space.md, gap: t.space.md }]}>
       <Thumb photo={sale.photo_url} size={t.size.thumbLg} />
-      <View style={[styles.flex, { gap: t.space.sm }]}>
+      {/* Назва → деталі 4, мітки — 8 під текстом (рішення Марії 2026-12-30). */}
+      <View style={[styles.flex, { gap: t.space.xs }]}>
         <View style={[styles.top, { gap: t.space.md }]}>
           <Text style={[t.type.titleMedium, styles.flex, { color: c.onSurface }]}>{sale.lot_name}</Text>
           <Text style={[t.type.titleMedium, { color: c.onSurface }]}>{formatMoney(sale.total_minor)}</Text>
         </View>
-        {sale.venue_name ? <Text style={[t.type.bodySmall, { color: c.onSurface }]}>{sale.venue_name}</Text> : null}
-        <Text style={[t.type.bodySmall, { color: c.onSurfaceVariant }]}>{details}</Text>
-        <View style={[styles.start, { gap: t.space.sm }]}>
+        {sale.venue_name ? <Text style={[t.type.bodyMedium, { color: c.onSurface }]}>{sale.venue_name}</Text> : null}
+        <Text style={[t.type.bodyMedium, { color: c.onSurfaceVariant }]}>{details}</Text>
+        <View style={[styles.start, { gap: t.space.sm, marginTop: t.space.xs }]}>
           <SaleTag sale={sale} />
           <ReceiptTag sale={sale} />
         </View>

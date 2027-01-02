@@ -65,7 +65,7 @@ export function ThemeShowcase() {
           </View>
         </View>
 
-        <TextField label="Назва" value="Круасан з мигдалем" background="screen" />
+        <TextField label="Назва" value="Круасан з мигдалем" />
 
         <AppButton testID="cta" icon="photo_camera" label="Сфотографувати вітрину" onPress={() => undefined} />
       </ScrollView>

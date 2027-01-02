@@ -17,10 +17,10 @@ const sizeOf = (text: string) => {
 const scale = (name: keyof typeof typeScale) => ({ fontSize: typeScale[name].fontSize, lineHeight: typeScale[name].lineHeight });
 
 describe('стилі тексту за роллю', () => {
-  it('назва рядка налаштувань — title/medium, підпис — body/small', async () => {
+  it('назва рядка налаштувань — title/medium, підпис — body/medium (14)', async () => {
     await render(<ThemeProvider><SettingsRow icon="badge" title="Персонал" subtitle="3 касири" /></ThemeProvider>);
     expect(sizeOf('Персонал')).toEqual(scale('titleMedium'));
-    expect(sizeOf('3 касири')).toEqual(scale('bodySmall'));
+    expect(sizeOf('3 касири')).toEqual(scale('bodyMedium'));
   });
 
   it('картка показника: підпис body/medium, число headline/medium без зменшення шрифту', async () => {

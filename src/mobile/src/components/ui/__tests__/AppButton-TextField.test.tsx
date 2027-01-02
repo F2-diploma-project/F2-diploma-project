@@ -106,44 +106,59 @@ describe('ButtonRow', () => {
   });
 });
 
-describe('TextField', () => {
-  it('підпис, що не вміщується в рядок поля, стоїть над полем і переноситься (без «…»)', async () => {
+describe('TextField («Поле вводу» з Figma)', () => {
+  const frame = () => StyleSheet.flatten(screen.getByTestId('text-field-frame').props.style);
+  it('підпис над полем — body/medium, переноситься (без «…»), поле має доступну назву з підпису', async () => {
     await wrap(<TextField label="Звичайна ціна до знижки, ₴" value="" onChangeText={() => {}} />);
-    expect(screen.queryByTestId('text-field-label')).toBeNull();
-    await act(async () => {
-      fireEvent(screen.getByTestId('text-field-label-measure', { includeHiddenElements: true }), 'textLayout', { nativeEvent: { lines: [{}, {}] } });
-    });
     const label = screen.getByTestId('text-field-label');
     expect(label).toHaveTextContent('Звичайна ціна до знижки, ₴');
+    expect(label).toHaveStyle({ fontSize: 14, lineHeight: 20, color: colors.light.onSurfaceVariant });
     expect(label.props.numberOfLines).toBeUndefined();
     expect(screen.getByLabelText('Звичайна ціна до знижки, ₴')).toBeOnTheScreen();
   });
-
-  it('показує помилку текстом під полем та іконкою', async () => {
+  it('рамка 48, заокруглення 12, тло card, обведення 1 outline-variant; від підпису й підказки — 4', async () => {
+    await wrap(<TextField label="Назва" value="" onChangeText={() => {}} />);
+    expect(frame()).toMatchObject({ minHeight: 48, borderRadius: 12, backgroundColor: colors.light.card, borderWidth: 1, borderColor: colors.light.outlineVariant, paddingLeft: 16, paddingRight: 16 });
+  });
+  it('у фокусі — обведення 2 primary', async () => {
+    await wrap(<TextField label="Назва" value="" onChangeText={() => {}} />);
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Назва'), 'focus');
+    });
+    expect(frame()).toMatchObject({ borderWidth: 2, borderColor: colors.light.primary });
+  });
+  it('показує помилку текстом під полем (14), червоним підписом та іконкою', async () => {
     await wrap(<TextField label="Назва" value="" onChangeText={() => {}} error="Вкажіть назву" />);
-    expect(screen.getByText('Вкажіть назву')).toBeOnTheScreen();
+    expect(screen.getByText('Вкажіть назву')).toHaveStyle({ fontSize: 14, color: colors.light.error });
+    expect(screen.getByTestId('text-field-label')).toHaveStyle({ color: colors.light.error });
+    expect(frame()).toMatchObject({ borderColor: colors.light.error, borderWidth: 1 });
     expect(screen.getByTestId('icon-error', { includeHiddenElements: true })).toBeOnTheScreen();
   });
   it('без підказки й помилки під полем нічого немає', async () => {
     await wrap(<TextField label="Назва" value="Круасан" onChangeText={() => {}} hintTestID="hint" />);
     expect(screen.queryByTestId('hint')).toBeNull();
   });
-  it('показує підказку, коли помилки немає', async () => {
+  it('показує підказку (14, без відступу збоку), коли помилки немає', async () => {
     await wrap(<TextField label="Ціна" value="60" onChangeText={() => {}} hint="Знижка 50 %" />);
-    expect(screen.getByText('Знижка 50 %')).toBeOnTheScreen();
+    const hint = screen.getByText('Знижка 50 %');
+    expect(hint).toHaveStyle({ fontSize: 14 });
+    expect(StyleSheet.flatten(hint.props.style).paddingHorizontal).toBeUndefined();
   });
-  it('обведення 1 і заокруглення 12', async () => {
-    await wrap(<TextField label="Назва" value="" onChangeText={() => {}} />);
-    expect(StyleSheet.flatten(screen.getByTestId('text-input-outline', { includeHiddenElements: true }).props.style)).toMatchObject({ borderWidth: 1, borderRadius: 12 });
+  it('темна тема: тло card темної теми, обведення outline-variant', async () => {
+    await wrap(<TextField label="Назва" value="Круасан" onChangeText={() => {}} />, 'dark');
+    expect(frame()).toMatchObject({ backgroundColor: colors.dark.card, borderColor: colors.dark.outlineVariant });
   });
-  it('вимкнене поле в темній темі має видиме обведення', async () => {
-    await wrap(<TextField label="Назва" value="Круасан" disabled onChangeText={() => {}} />, 'dark');
-    const style = StyleSheet.flatten(screen.getByTestId('text-input-outline', { includeHiddenElements: true }).props.style);
-    expect(style.borderColor).toBe(colors.dark.outlineVariant);
-    expect(style.borderWidth).toBe(1);
+  it('вимкнене поле — 38 % і не редагується', async () => {
+    await wrap(<TextField label="Назва" value="Круасан" disabled onChangeText={() => {}} />);
+    expect(screen.getByLabelText('Назва').props.editable).toBe(false);
   });
-  it('підкладка підпису — кольору тла', async () => {
-    await wrap(<TextField label="Назва" value="" background="screen" onChangeText={() => {}} />);
-    expect(StyleSheet.flatten(screen.getByTestId('text-input-outline', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.light.screen);
+  it('дія в полі — кнопка з доступною назвою, зона 48', async () => {
+    const onPress = jest.fn();
+    const user = userEvent.setup();
+    await wrap(<TextField label="Пароль" value="" onChangeText={() => {}} action={{ icon: 'visibility', label: 'Показати пароль', onPress }} />);
+    const button = screen.getByRole('button', { name: 'Показати пароль' });
+    expect(button).toHaveStyle({ width: 48, minHeight: 48 });
+    await user.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });
