@@ -122,6 +122,7 @@ function toLotError(e: unknown): LotError {
     if (e.code === 'LOT_HAS_ORDERS') return new LotError('LOT_HAS_ORDERS');
     if (e.code === 'INVALID_IMAGE') return new LotError('INVALID_IMAGE');
     if (e.code === 'IMAGE_TOO_LARGE') return new LotError('IMAGE_TOO_LARGE');
+    if (e.code === 'LOT_NOT_DRAFT') return new LotError('LOT_NOT_DRAFT');
     if (e.status === 400) return new LotError('VALIDATION');
     if (e.status === 403) return new LotError('FORBIDDEN');
     if (e.status === 404) return new LotError('NOT_FOUND');
@@ -196,6 +197,10 @@ export function createApiLotsService(client: ApiClient): LotsService {
         // React Native приймає файл як { uri, name, type }; тип сервер визначає за вмістом, імʼя не використовує.
         form.append('image', { uri: photo.uri, name: 'surprise.jpg', type: photo.mimeType } as unknown as Blob);
         return staffLot(await client.request<VenueLot>('PUT', `${lotPath(id)}/photo`, form));
+      }),
+    remove: (id) =>
+      lotCall(async () => {
+        await client.request<unknown>('DELETE', lotPath(id));
       }),
   };
 }
@@ -337,6 +342,8 @@ export function toMenuItem({ photo_url, source, external_id: _externalId, ...ite
 function toMenuError(e: unknown): MenuError {
   if (e instanceof ApiRequestError) {
     if (e.code === 'VERSION_CONFLICT') return new MenuError('VERSION_CONFLICT');
+    if (e.code === 'CATEGORY_NAME_TAKEN') return new MenuError('CATEGORY_NAME_TAKEN');
+    if (e.code === 'CATEGORY_NOT_EMPTY') return new MenuError('CATEGORY_NOT_EMPTY');
     if (e.status === 400) return new MenuError('VALIDATION');
     if (e.status === 403) return new MenuError('FORBIDDEN');
     if (e.status === 404) return new MenuError('NOT_FOUND');
@@ -354,6 +361,7 @@ async function menuCall<T>(fn: () => Promise<T>): Promise<T> {
 
 export function createApiMenuService(client: ApiClient): MenuService {
   const itemPath = (id: string) => `/v1/venue/menu-items/${encodeURIComponent(id)}`;
+  const categoryPath = (id: string) => `/v1/venue/categories/${encodeURIComponent(id)}`;
   return {
     categories: () => menuCall(async () => (await client.get<{ items: Category[] }>('/v1/venue/categories')).items),
     list: (categoryId) =>
@@ -364,6 +372,16 @@ export function createApiMenuService(client: ApiClient): MenuService {
     get: (id) => menuCall(async () => toMenuItem(await client.get<ApiMenuItem>(itemPath(id)))),
     create: (input) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('POST', '/v1/venue/menu-items', input))),
     update: (id, patch) => menuCall(async () => toMenuItem(await client.request<ApiMenuItem>('PATCH', itemPath(id), patch))),
+    remove: (id) =>
+      menuCall(async () => {
+        await client.request<unknown>('DELETE', itemPath(id));
+      }),
+    createCategory: (name) => menuCall(() => client.request<Category>('POST', '/v1/venue/categories', { name: name.trim() })),
+    renameCategory: (id, name) => menuCall(() => client.request<Category>('PATCH', categoryPath(id), { name: name.trim() })),
+    deleteCategory: (id) =>
+      menuCall(async () => {
+        await client.request<unknown>('DELETE', categoryPath(id));
+      }),
   };
 }
 

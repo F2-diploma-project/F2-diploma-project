@@ -8,6 +8,7 @@ import { colors } from '../../../theme/tokens';
 import { Banner } from '../Banner';
 import { BottomNav } from '../BottomNav';
 import { IconChip } from '../IconChip';
+import { Toast } from '../Toast';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
 const wrap = (ui: ReactElement, initialPreference: 'light' | 'dark' = 'light') => render(<ThemeProvider initialPreference={initialPreference}>{ui}</ThemeProvider>);
@@ -74,5 +75,20 @@ describe('рядки списків: назва → другий рядок 4', 
     const src = fs.readFileSync(path.join(features, 'analytics/SalesJournalScreen.tsx'), 'utf8');
     expect(src).toMatch(/styles\.flex, \{ gap: t\.space\.xs \}/);
     expect(src).toMatch(/styles\.start, \{ gap: t\.space\.sm, marginTop: t\.space\.xs \}/);
+  });
+});
+
+describe('мітка ролі в профілі', () => {
+  it('компонент «Мітка», нейтральний варіант — не власна капсула', () => {
+    const src = fs.readFileSync(path.join(features, 'profile/ProfileScreen.tsx'), 'utf8');
+    expect(src).toMatch(/<Tag testID="role-tag" tone="neutral"[^>]*label=\{ROLE_LABEL\[me\.staff\.role\]\}/);
+    expect(src).not.toMatch(/t\.type\.labelMedium[^\n]*ROLE_LABEL/);
+  });
+});
+
+describe('Сповіщення (Figma «Сповіщення»)', () => {
+  it('текст body/medium', async () => {
+    await wrap(<Toast text="Категорію видалено." />);
+    expect(screen.getByText('Категорію видалено.')).toHaveStyle({ fontSize: 14, lineHeight: 20 });
   });
 });

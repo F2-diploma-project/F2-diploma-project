@@ -8,6 +8,7 @@ import { AppButton, BottomActions, Banner, ButtonRow, ConfirmDialog, FilterChip,
 import { ALLERGEN_LABEL, formatDiscount, formatMoney, formatPrice, formatTime, imageSource } from '../../data/format';
 import { checkImage, LOT_PHOTO_MAX_BYTES, type ImageProblem } from '../../data/recognition';
 import { LotError, type AllergenCode, type LotsService, type PhotoFile, type StaffLot } from '../../data/types';
+import { DELETE_FAILED_TEXT } from '../../data/menu';
 import { FORBIDDEN_TEXT } from '../../data/staff';
 import { opacity, size, space, useTheme } from '../../theme';
 
@@ -146,7 +147,7 @@ function belowCostHint(lot: StaffLot, priceMinor: number, admin: boolean): strin
 }
 
 /** Редагування й публікація чернетки лота (з фото вітрини) або нова чернетка вручну (`lotId === 'new'`). */
-export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved, onPublished }: {
+export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved, onPublished, onDeleted }: {
   lotId: string;
   service: LotsService;
   /** Адміністратор бачить поріг «Не в збиток» із сумою. */
@@ -155,6 +156,8 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   /** Статус збереженого лота: опублікований повертає на «Активні», чернетка — на «Чернетки». */
   onSaved: (status: StaffLot['status']) => void;
   onPublished: (lotId: string) => void;
+  /** Після видалення чернетки (кадри Figma 58, 58a); без нього кнопки видалення немає. */
+  onDeleted?: () => void;
 }) {
   const t = useTheme();
   const c = t.colors;
@@ -168,7 +171,8 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmExit, setConfirmExit] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'publish' | 'delete' | null>(null);
+  const [askDelete, setAskDelete] = useState(false);
   const [closingBusy, setClosingBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -300,6 +304,22 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
   const field = (label: string, key: keyof typeof errors) => ({ label, error: show(key) });
   const isDraft = lot.status === 'draft';
 
+  const remove = async () => {
+    if (!onDeleted) return;
+    setAskDelete(false);
+    setError(null);
+    setBusy('delete');
+    try {
+      await service.remove(lot.id);
+      onDeleted();
+    } catch (e) {
+      // Лот щойно опублікував хтось інший — сервер не видаляє (LOT_NOT_DRAFT).
+      setError(e instanceof LotError && e.code === 'LOT_NOT_DRAFT' ? 'Лот уже опубліковано, тому видалити його не можна. Зніміть його з продажу на екрані «Лоти».' : DELETE_FAILED_TEXT);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.surface }]}>
       {isNew ? <TopBar title="Нова чернетка" onClose={leave} /> : <TopBar title={isDraft ? 'Чернетка лота' : 'Лот'} onBack={leave} />}
@@ -355,8 +375,23 @@ export function DraftLotScreen({ lotId, service, admin = false, onBack, onSaved,
               <Toggle value={lot.closing_discount} onValueChange={switchClosing} disabled={Boolean(busy) || closingBusy} accessibilityLabel="Знижувати до закриття" />
             </View>
           ) : null}
+          {!isNew && isDraft && onDeleted ? (
+            <View style={styles.start}>
+              <AppButton variant="text" icon="delete" label="Видалити чернетку" disabled={Boolean(busy)} onPress={() => setAskDelete(true)} />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={askDelete}
+        title="Видалити чернетку?"
+        text={`Чернетка «${lot.name}» зникне, відновити її не вийде.`}
+        icon="delete"
+        confirmLabel="Видалити"
+        destructive
+        onConfirm={remove}
+        onCancel={() => setAskDelete(false)}
+      />
       <BottomActions>
         <ButtonRow>
           <AppButton variant="outlined" label={isDraft ? 'Зберегти чернетку' : 'Зберегти'} onPress={() => save('save')} loading={busy === 'save'} disabled={Boolean(busy)} />
@@ -379,4 +414,5 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: size.tagGap, paddingVertical: space.xs, paddingLeft: space.sm, paddingRight: space.md },
   change: { minHeight: size.plate, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  start: { alignSelf: 'flex-start' },
 });

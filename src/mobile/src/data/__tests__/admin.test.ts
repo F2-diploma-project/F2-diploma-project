@@ -129,3 +129,50 @@ describe('сповіщення адміністратора', () => {
     expect((await loadNotificationPrefs()).importErrors).toBe(true);
   });
 });
+
+describe('категорії меню й видалення (заглушка)', () => {
+  it('нова категорія зʼявляється в списку; таку саму назву вдруге не приймає', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const created = await backend.menu.createCategory(' Сезонне ');
+    expect(created.name).toBe('Сезонне');
+    expect((await backend.menu.categories()).map((c) => c.name)).toContain('Сезонне');
+    await expect(backend.menu.createCategory('напої')).rejects.toMatchObject({ code: 'CATEGORY_NAME_TAKEN' });
+    await expect(backend.menu.createCategory('  ')).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('перейменовує категорію; назву іншої не дає', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const [bakery, drinks] = await backend.menu.categories();
+    await expect(backend.menu.renameCategory(bakery.id, 'Хліб і випічка')).resolves.toMatchObject({ name: 'Хліб і випічка' });
+    await expect(backend.menu.renameCategory(drinks.id, 'Хліб і випічка')).rejects.toMatchObject({ code: 'CATEGORY_NAME_TAKEN' });
+  });
+
+  it('видаляє лише порожню категорію', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const [bakery] = await backend.menu.categories();
+    await expect(backend.menu.deleteCategory(bakery.id)).rejects.toMatchObject({ code: 'CATEGORY_NOT_EMPTY' });
+    const empty = await backend.menu.createCategory('Сезонне');
+    await backend.menu.deleteCategory(empty.id);
+    expect((await backend.menu.categories()).map((c) => c.id)).not.toContain(empty.id);
+  });
+
+  it('видаляє позицію, додану вручну; позицію з каси — ні', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const items = await backend.menu.list();
+    const manual = items.find((i) => i.source === 'manual');
+    const pos = items.find((i) => i.source === 'pos');
+    if (!manual || !pos) throw new Error('fixture');
+    await backend.menu.remove(manual.id);
+    expect((await backend.menu.list()).map((i) => i.id)).not.toContain(manual.id);
+    await expect(backend.menu.remove(pos.id)).rejects.toMatchObject({ code: 'READ_ONLY' });
+  });
+
+  it('видаляє лише чернетку лота', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    const [draft] = await backend.lots.list('draft');
+    const [active] = await backend.lots.list('active');
+    await backend.lots.remove(draft.id);
+    expect((await backend.lots.list('draft')).map((l) => l.id)).not.toContain(draft.id);
+    await expect(backend.lots.remove(active.id)).rejects.toMatchObject({ code: 'LOT_NOT_DRAFT' });
+  });
+});

@@ -36,9 +36,11 @@ export type MenuItemPatch = Pick<MenuItem, 'version'> & Partial<Pick<MenuItem, '
 
 /**
  * `VALIDATION` — 400, сервер не прийняв дані; `FORBIDDEN` — 403, немає доступу; `VERSION_CONFLICT` — позицію щойно
- * змінив хтось інший; `READ_ONLY` — лише заглушка (позиція з каси); `NETWORK` — немає звʼязку або збій сервера.
+ * змінив хтось інший; `READ_ONLY` — лише заглушка (позиція з каси); `CATEGORY_NAME_TAKEN` — категорія з такою назвою вже є
+ * (`409 CATEGORY_NAME_TAKEN`); `CATEGORY_NOT_EMPTY` — у категорії є позиції (`409 CATEGORY_NOT_EMPTY`);
+ * `NETWORK` — немає звʼязку або збій сервера.
  */
-export type MenuErrorCode = 'NETWORK' | 'NOT_FOUND' | 'READ_ONLY' | 'VALIDATION' | 'FORBIDDEN' | 'VERSION_CONFLICT';
+export type MenuErrorCode = 'NETWORK' | 'NOT_FOUND' | 'READ_ONLY' | 'VALIDATION' | 'FORBIDDEN' | 'VERSION_CONFLICT' | 'CATEGORY_NAME_TAKEN' | 'CATEGORY_NOT_EMPTY';
 
 export class MenuError extends Error {
   constructor(public readonly code: MenuErrorCode) {
@@ -52,11 +54,20 @@ export interface MenuService {
   get(id: string): Promise<MenuItem>;
   create(input: MenuItemInput): Promise<MenuItem>;
   update(id: string, patch: MenuItemPatch): Promise<MenuItem>;
+  /** Видалити позицію (`DELETE /v1/venue/menu-items/{id}`); лоти з нею лишаються. */
+  remove(id: string): Promise<void>;
+  /** Категорії (`/v1/venue/categories`): назва обрізається від пробілів; видалити можна лише порожню. */
+  createCategory(name: string): Promise<Category>;
+  renameCategory(id: string, name: string): Promise<Category>;
+  deleteCategory(id: string): Promise<void>;
 }
 
 /** Обмеження з `MenuItemPatch`: назва 1–200 символів, ціна 1…10 000 000 копійок. */
 export const MENU_NAME_MAX = 200;
 export const MENU_PRICE_MAX_MINOR = 10_000_000;
+
+/** Текст збою будь-якого видалення — категорії, позиції, чернетки (таблиця текстів Figma «Тексти · категорії меню й видалення»). */
+export const DELETE_FAILED_TEXT = 'Не вдалося видалити. Перевірте звʼязок і спробуйте ще раз.';
 
 /** Текст помилки збереження позиції для банера на екрані «Позиція меню». */
 export function menuSaveErrorText(code: MenuErrorCode): string {

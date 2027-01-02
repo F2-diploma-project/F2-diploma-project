@@ -18,7 +18,8 @@ export function ConfirmDialog({ visible, title, text, emphasis, icon, confirmLab
   emphasis?: string;
   icon?: IconName;
   confirmLabel: string;
-  cancelLabel?: string;
+  /** `null` — вікно-пояснення з однією дією (напр. «Категорію не можна видалити» → «Зрозуміло»). */
+  cancelLabel?: string | null;
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -46,7 +47,7 @@ export function ConfirmDialog({ visible, title, text, emphasis, icon, confirmLab
           </View>
           <View testID="confirm-dialog-actions" style={[styles.actions, { gap: t.space.sm, paddingTop: t.space.sm }]}>
             <AppButton variant="filled" size="medium" danger={destructive} testID="confirm-dialog-confirm" label={confirmLabel} onPress={onConfirm} />
-            <AppButton variant="outlined" size="medium" testID="confirm-dialog-cancel" label={cancelLabel} onPress={onCancel} />
+            {cancelLabel === null ? null : <AppButton variant="outlined" size="medium" testID="confirm-dialog-cancel" label={cancelLabel} onPress={onCancel} />}
           </View>
         </View>
       </Dialog>

@@ -17,6 +17,8 @@ export interface LotsScreenProps {
   publishedLotId?: string;
   /** Скільки лотів щойно опубліковано разом (без скасування). */
   publishedCount?: number;
+  /** Сповіщення після дії на іншому екрані («Чернетку видалено.»). */
+  notice?: string;
   initialTab?: 'active' | 'draft' | 'sold_out';
   onOpenLot?: (lotId: string) => void;
   /** «Новий сюрприз» — останній рядок «Активних» і «Чернеток» та дія порожнього стану (PRD 4.15.3). */
@@ -38,7 +40,7 @@ const nameKey = (name: string) => name.trim().toLocaleLowerCase('uk');
 /** Скільки тримається повідомлення з «Скасувати»: 10 с — касир із зайнятими руками встигне (П12, WCAG 2.2.1). */
 export const UNDO_MS = 10_000;
 
-export function LotsScreen({ service, publishedLotId, publishedCount, initialTab = 'active', onOpenLot, onNewSurprise, onOpenSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
+export function LotsScreen({ service, publishedLotId, publishedCount, notice, initialTab = 'active', onOpenLot, onNewSurprise, onOpenSurprise, bottomInset: bottomInsetProp }: LotsScreenProps) {
   const navInset = useBottomNavInset();
   const bottomInset = bottomInsetProp ?? navInset;
   const t = useTheme();
@@ -49,6 +51,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
   const [toastFor, setToastFor] = useState<string | undefined>(publishedLotId);
   const [bulkToast, setBulkToast] = useState(Boolean(publishedCount));
   const [undoProblem, setUndoProblem] = useState<string | null>(null);
+  const [noticeToast, setNoticeToast] = useState(notice ?? null);
 
   const [reloadKey, setReloadKey] = useState(0);
   // null — пошук закритий; рядок — пошук відкритий (може бути порожнім).
@@ -84,14 +87,15 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
   };
 
   useEffect(() => {
-    if (!toastFor && !bulkToast && !undoProblem) return;
+    if (!toastFor && !bulkToast && !undoProblem && !noticeToast) return;
     const timer = setTimeout(() => {
       setToastFor(undefined);
       setBulkToast(false);
       setUndoProblem(null);
+      setNoticeToast(null);
     }, UNDO_MS);
     return () => clearTimeout(timer);
-  }, [toastFor, bulkToast, undoProblem]);
+  }, [toastFor, bulkToast, undoProblem, noticeToast]);
 
   const undo = async () => {
     if (!toastFor) return;
@@ -188,6 +192,7 @@ export function LotsScreen({ service, publishedLotId, publishedCount, initialTab
         {toastFor ? <Toast text="Лот опубліковано" actionLabel="Скасувати" onAction={undo} /> : null}
         {bulkToast && publishedCount ? <Toast text={`Опубліковано лотів: ${publishedCount}`} /> : null}
         {undoProblem ? <Toast icon="info" text={undoProblem} /> : null}
+        {noticeToast ? <Toast text={noticeToast} /> : null}
       </View>
     </SafeAreaView>
   );
