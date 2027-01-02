@@ -7,7 +7,7 @@ import { TEST_DB_SCHEMA } from './support/test-env';
 const MIGRATION_SCHEMA = `${TEST_DB_SCHEMA}_keymig`;
 const MIGRATIONS = join(__dirname, '..', 'migrations');
 
-/** `down` rolls back the newest migration only; lot-regular-price comes after this one. */
+/** `down` rolls back the newest migration only; lot-regular-price and draft-lot-delete come after this one. */
 function migrate(direction: 'up' | 'down', schema: string): void {
   const args = [join(__dirname, '..', 'scripts', 'migrate.mjs'), direction];
   const result = spawnSync(process.execPath, args, { env: { ...process.env, DB_SCHEMA: schema }, encoding: 'utf8' });
@@ -31,13 +31,18 @@ describe('Order API key migration', () => {
   beforeEach(async () => {
     await pool.query(`DROP SCHEMA IF EXISTS ${s} CASCADE`);
     migrate('up', s);
+    migrate('down', s); // draft-lot-delete
     migrate('down', s); // lot-regular-price
     migrate('down', s);
   });
 
-  it('is followed only by the lot-regular-price migration', () => {
+  it('is followed only by the lot-regular-price and draft-lot-delete migrations', () => {
     const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
-    expect(files.slice(-2)).toEqual([expect.stringMatching(/_order-api-key\.sql$/), expect.stringMatching(/_lot-regular-price\.sql$/)]);
+    expect(files.slice(-3)).toEqual([
+      expect.stringMatching(/_order-api-key\.sql$/),
+      expect.stringMatching(/_lot-regular-price\.sql$/),
+      expect.stringMatching(/_draft-lot-delete\.sql$/),
+    ]);
   });
 
   async function oldOrder(): Promise<string> {
@@ -79,6 +84,7 @@ describe('Order API key migration', () => {
       pool.query(`UPDATE ${s}.orders SET api_key_id = '00000000-0000-4000-8000-0000000000ff' WHERE order_id = $1`, [orderId]),
     ).rejects.toThrow(/foreign key/);
 
+    migrate('down', s); // draft-lot-delete
     migrate('down', s); // lot-regular-price
     migrate('down', s);
     const columns = await pool.query(
