@@ -411,3 +411,36 @@ describe('Знижка до закриття на екрані лота (TC-3.3)
     expect(screen.queryByText(/^О 21:00 ціна стане/)).toBeNull();
   });
 });
+
+/** Кадри 58, 58a: «Видалити чернетку» (тексти з таблиці Figma, погоджено Марією 2027-01-02). */
+describe('Видалення чернетки', () => {
+  it('питає й видаляє чернетку', async () => {
+    const onDeleted = jest.fn();
+    const backend = createMockBackend({ delayMs: 0 });
+    const user = userEvent.setup();
+    await render(<ThemeProvider><DraftLotScreen lotId="lot-syrnyk" service={backend.lots} onBack={jest.fn()} onSaved={jest.fn()} onPublished={jest.fn()} onDeleted={onDeleted} /></ThemeProvider>);
+    await user.press(await screen.findByRole('button', { name: 'Видалити чернетку' }));
+    expect(screen.getByRole('header', { name: 'Видалити чернетку?' })).toBeOnTheScreen();
+    expect(screen.getByText(/Чернетка «Сирник із родзинками» зникне, відновити її не вийде\./)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Видалити' }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect((await backend.lots.list('draft')).map((l) => l.id)).not.toContain('lot-syrnyk');
+  });
+
+  it('збій — текст помилки видалення', async () => {
+    const backend = createMockBackend({ delayMs: 0 });
+    jest.spyOn(backend.lots, 'remove').mockRejectedValue(new LotError('NETWORK'));
+    const onDeleted = jest.fn();
+    const user = userEvent.setup();
+    await render(<ThemeProvider><DraftLotScreen lotId="lot-syrnyk" service={backend.lots} onBack={jest.fn()} onSaved={jest.fn()} onPublished={jest.fn()} onDeleted={onDeleted} /></ThemeProvider>);
+    await user.press(await screen.findByRole('button', { name: 'Видалити чернетку' }));
+    await user.press(screen.getByRole('button', { name: 'Видалити' }));
+    expect(await screen.findByText('Не вдалося видалити. Перевірте звʼязок і спробуйте ще раз.')).toBeOnTheScreen();
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
+
+  it('опублікований лот — кнопки немає', async () => {
+    await setup('lot-syrnyk', { lot: { status: 'active' } });
+    expect(screen.queryByRole('button', { name: 'Видалити чернетку' })).toBeNull();
+  });
+});

@@ -4,13 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import appConfig from '../../../app.json';
 import { Icon } from '../../components/icons/Icon';
 import { useBottomNavInset } from '../../components/ui/BottomNav';
-import { AppButton, ConfirmDialog, ScreenHeader, SegmentTabs } from '../../components/ui';
+import { AppButton, ConfirmDialog, ScreenHeader, SegmentTabs, Tag } from '../../components/ui';
 import { imageSource, plural } from '../../data/format';
 import { fiscalStatus, type FiscalService } from '../../data/fiscal';
 import { posStatus, type PosService, type PosStatus } from '../../data/pos';
 import { initials, type Me, type ProfileService, type TodaySummary } from '../../data/profile';
 import { isAnonymized, type StaffService } from '../../data/staff';
-import { size, space, useTheme, type ThemePreference } from '../../theme';
+import { size, useTheme, type ThemePreference } from '../../theme';
 import { MetricCard } from '../analytics/MetricCard';
 import { SettingsDivider, SettingsRow } from './SettingsRow';
 
@@ -122,9 +122,7 @@ export function ProfileScreen({ variant = 'cashier', login, service, posService,
             <Text style={[t.type.titleLarge, { color: c.onSurface }]}>{me.staff.display_name}</Text>
             {/* Довга назва закладу переходить під мітку ролі й переноситься, а не обрізається (рішення Марії 2026-12-29). */}
             <View style={[styles.row, styles.wrap, { gap: t.space.sm }]}>
-              <View style={[styles.chip, { backgroundColor: c.primaryContainer, borderRadius: t.radius.full }]}>
-                <Text style={[t.type.labelMedium, { color: c.onPrimaryContainer }]}>{ROLE_LABEL[me.staff.role]}</Text>
-              </View>
+              <Tag testID="role-tag" tone="neutral" icon="badge" label={ROLE_LABEL[me.staff.role]} />
               <View style={[styles.row, styles.shrink, { gap: t.space.sm }]}>
                 {me.venue.photo !== null ? <Image source={imageSource(me.venue.photo)} style={[styles.venuePhoto, { borderRadius: t.radius.full }]} aria-hidden /> : null}
                 <Text style={[t.type.bodyMedium, styles.shrink, { color: c.onSurfaceVariant }]}>{networkPoint?.name ?? me.venue.name}</Text>
@@ -224,7 +222,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   avatar: { width: size.thumb, height: size.thumb, alignItems: 'center', justifyContent: 'center' },
-  chip: { paddingHorizontal: space.sm, paddingVertical: 2 },
   venuePhoto: { width: size.iconSm, height: size.iconSm },
   metrics: { flexDirection: 'row', alignItems: 'stretch' },
   plate: { width: size.plate, height: size.plate, alignItems: 'center', justifyContent: 'center' },
