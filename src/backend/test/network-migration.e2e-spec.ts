@@ -46,6 +46,7 @@ describe('Venue network migration', () => {
       pool.query(`INSERT INTO ${MIGRATION_SCHEMA}.users (login, display_name, password_hash, role) VALUES ('o', 'o', 'x', 'owner')`),
     ).rejects.toThrow(/users_role_scope_ck/);
 
+    migrate('down', MIGRATION_SCHEMA); // draft-lot-delete
     migrate('down', MIGRATION_SCHEMA); // lot-regular-price
     migrate('down', MIGRATION_SCHEMA); // order-api-key
     migrate('down', MIGRATION_SCHEMA); // offline-redemptions (PRD 8)

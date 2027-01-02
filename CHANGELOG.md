@@ -9,6 +9,12 @@ All notable changes to this project, newest first. Entries are grouped by UTC da
 **Summary:** Оновлено одну службову бібліотеку, у якій знайшли серйозну вразливість; перевірки безпеки знову проходять.
 **Details:** npm audit почав позначати бібліотеку ws (непряма залежність сервера й застосунку) як «high» через дві вразливості DoS. Оновлено лише файли блокування версій у сервері й застосунку (npm audit fix, без нових залежностей і без зміни package.json). Тести застосунку (964), typecheck і build сервера зелені.
 
+### Видалення чернетки лота на сервері — 09:24 UTC
+
+**Summary:** Касир чи адміністратор тепер може видалити чернетку лота; опублікований лот видалити не можна.
+**Details:** Новий запит на сервері видаляє лише чернетку свого закладу — разом зі складом набору, позиціями сюрпризу, історією і власним фото. Опублікований, знятий чи проданий лот лишається для замовлень, чеків і аналітики — сервер відмовляє з поясненням. Чернетка зі Snap & Sell зникає, а розпізнавання лишається в історії. Покупець нічого не помічає. Екрани застосунку — окремо, після погодження макетів.
+**Technical details:** One new role-gated staff API endpoint (delete a draft lot), documented in the OpenAPI contract with a new conflict code. One small database migration: recognition items now lose their lot link instead of blocking the delete. B2C contract and app screens unchanged.
+
 ## 2026-12-30
 
 ### Фото й звичайна ціна лота, доданого вручну — 19:51 UTC

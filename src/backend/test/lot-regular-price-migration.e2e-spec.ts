@@ -37,13 +37,14 @@ describe('Lot regular price migration', () => {
     await pool.end();
   });
 
-  it('is the newest migration', () => {
+  it('is followed only by the draft-lot-delete migration', () => {
     const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
-    expect(files.at(-1)).toMatch(/_lot-regular-price\.sql$/);
+    expect(files.slice(-2)).toEqual([expect.stringMatching(/_lot-regular-price\.sql$/), expect.stringMatching(/_draft-lot-delete\.sql$/)]);
   });
 
   it('keeps old lots without a regular price, refuses a non-positive one, and down drops the column', async () => {
     const venue = await pool.query<{ id: string }>(`INSERT INTO ${s}.venues (name, address, latitude, longitude) VALUES ('V', 'A', 50.45, 30.52) RETURNING id`);
+    migrate('down', s); // draft-lot-delete
     migrate('down', s);
     const lot = await pool.query<{ id: string }>(
       `INSERT INTO ${s}.lots (venue_id, name, base_price_minor, quantity, pickup_from, pickup_to)
@@ -55,6 +56,7 @@ describe('Lot regular price migration', () => {
     expect(row.rows[0]?.regular_price_minor).toBeNull();
     await expect(pool.query(`UPDATE ${s}.lots SET regular_price_minor = 0 WHERE id = $1`, [lot.rows[0]?.id])).rejects.toThrow(/lots_regular_price_check/);
 
+    migrate('down', s); // draft-lot-delete
     migrate('down', s);
     expect(await hasColumn()).toBe(false);
     migrate('up', s);
