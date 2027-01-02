@@ -428,6 +428,21 @@ export const lotsRepository = {
     );
   },
 
+  /**
+   * Deletes a lot locked by the caller, with its status history; bundle and surprise items go by ON DELETE CASCADE,
+   * a Snap & Sell item keeps its history with the link cleared (ON DELETE SET NULL). Returns the own photo's key.
+   */
+  async delete(client: PoolClient, venueId: string, lotId: string): Promise<{ photoKey: string | null }> {
+    await client.query('DELETE FROM lot_status_history WHERE lot_id = $1', [lotId]);
+    const result = await client.query<{ photo_key: string | null }>(
+      'DELETE FROM lots WHERE venue_id = $1 AND id = $2 RETURNING photo_key',
+      [venueId, lotId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Lot disappeared inside its own transaction');
+    return { photoKey: row.photo_key };
+  },
+
   async insertStatusChange(
     client: PoolClient,
     lotId: string,

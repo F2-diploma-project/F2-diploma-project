@@ -8,6 +8,7 @@ import { lotPrice } from './domain/lot-price';
 import { decodeFeedCursor, decodeVenueCursor, encodeFeedCursor, encodeVenueCursor } from './lot-cursor';
 import { CreateLotRequest, UpdateLotRequest, VENUE_PAGE_DEFAULT } from './lots.dto';
 import { FeedLotRecord, LotFields, LotRecord, LotStatus, lotsRepository } from './lots.repository';
+import { SurprisePhotoService } from './surprise/surprise-photo.service';
 import { SurpriseService } from './surprise/surprise.service';
 
 export interface Page<T> {
@@ -109,6 +110,7 @@ export class LotsService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly surprises: SurpriseService,
+    private readonly photos: SurprisePhotoService,
   ) {}
 
   async create(userId: string, venueId: string, body: CreateLotRequest): Promise<LotRecord> {
@@ -327,6 +329,22 @@ export class LotsService {
     return this.transition(userId, venueId, lotId, 'active', 'draft', async (lot, client) => {
       if (await lotsRepository.hasOrders(client, lot.id)) throw ApiError.lotHasOrders();
     });
+  }
+
+  /**
+   * Deletes a draft of the venue (Maria, 2026-12-31). A lot that was ever sold stays: it is needed for orders,
+   * receipts and analytics, so anything but a draft is 409. The lot row stays locked from the checks to the delete,
+   * and a purchase or a publication locks the same row first. The own photo is removed after the commit.
+   */
+  async remove(userId: string, venueId: string, lotId: string): Promise<void> {
+    const { photoKey } = await withTransaction(this.pool, async (client) => {
+      const lot = await this.lockForChange(client, userId, venueId, lotId);
+      if (lot.status !== 'draft') throw ApiError.lotNotDraft(lot.status);
+      if (await lotsRepository.hasOrders(client, lot.id)) throw ApiError.lotHasOrders();
+      return lotsRepository.delete(client, venueId, lot.id);
+    });
+    if (photoKey !== null) await this.photos.removeFile(photoKey);
+    this.logger.log(JSON.stringify({ event: 'lot.deleted', lot_id: lotId, user_id: userId }));
   }
 
   /** Counter of GET /v1/venue/me/today. */

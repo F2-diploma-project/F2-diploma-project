@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/access-policy';
 import { CurrentUser, Roles } from '../auth/access-policy';
 import { ApiError } from '../common/api-error';
@@ -62,6 +62,13 @@ export class VenueLotsController {
         ? await this.surprises.update(user.userId, user.venueId, lotId, input.body)
         : await this.lots.update(user.userId, user.venueId, lotId, input.body);
     return this.surprises.decorateVenueOne(toVenueLotResponse(lot, user.role));
+  }
+
+  /** Only a draft (409 LOT_NOT_DRAFT otherwise); another venue's lot is 404 like a missing one. */
+  @Delete(':lotId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@CurrentUser() user: AuthenticatedUser, @Param('lotId', lotIdPipe) lotId: string): Promise<void> {
+    await this.lots.remove(user.userId, user.venueId, lotId);
   }
 
   @Post(':lotId/publish')

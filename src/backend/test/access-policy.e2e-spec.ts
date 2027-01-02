@@ -100,6 +100,7 @@ describe('Access policy (deny by default)', () => {
       'GET /v1/venue/lots/:lotId/photo',
       'GET /v1/venue/lots/:lotId',
       'PATCH /v1/venue/lots/:lotId',
+      'DELETE /v1/venue/lots/:lotId',
       'POST /v1/venue/lots/:lotId/publish',
       'POST /v1/venue/lots/:lotId/withdraw',
       'GET /v1/venue/categories',
