@@ -1,6 +1,7 @@
+import { StyleSheet } from 'react-native';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '../../../theme';
-import { colors, radius, size, typeScale } from '../../../theme/tokens';
+import { colors, radius, size, space, typeScale } from '../../../theme/tokens';
 import { ConfirmDialog } from '../ConfirmDialog';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'light' }));
@@ -31,6 +32,26 @@ describe('ConfirmDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     await user.press(screen.getByRole('button', { name: 'Вийти без збереження' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('відступ зверху такий самий, як з боків і знизу (24), попри відступ, який додає Dialog', async () => {
+    await setup();
+    const card = StyleSheet.flatten(screen.getByTestId('confirm-dialog-card').props.style);
+    expect(card.marginTop ?? 0).toBe(0);
+    expect(card.paddingTop ?? card.paddingVertical ?? card.padding).toBe(space.xl);
+    expect(card.paddingBottom ?? card.paddingVertical ?? card.padding).toBe(space.xl);
+    expect(card.paddingLeft ?? card.paddingHorizontal ?? card.padding).toBe(space.xl);
+  });
+
+  it('проміжки як у Figma: плашка → заголовок 16, заголовок → текст 8, текст → кнопки 16 + 8', async () => {
+    await setup();
+    const card = StyleSheet.flatten(screen.getByTestId('confirm-dialog-card').props.style);
+    expect(card.gap).toBe(space.lg);
+    const texts = StyleSheet.flatten(screen.getByTestId('confirm-dialog-texts').props.style);
+    expect(texts.gap).toBe(space.sm);
+    const actions = StyleSheet.flatten(screen.getByTestId('confirm-dialog-actions').props.style);
+    expect(actions.paddingTop).toBe(space.sm);
+    expect(actions.gap).toBe(space.sm);
   });
 
   it('прихований, поки visible = false', async () => {
